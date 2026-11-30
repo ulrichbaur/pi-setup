@@ -1,7 +1,8 @@
 // A stand-in for `pi --mode rpc`. The mode selects the behavior:
 // "complete" finishes each prompt, "crash" exits during a prompt,
 // "hang" waits until it receives an abort command, and "linger" keeps
-// running after stdin closes. "partial" streams text and waits for abort;
+// running after stdin closes. "linger-briefly" exits LINGER_MS after stdin
+// closes. "partial" streams text and waits for abort;
 // "partial-after-message" first finishes one message. On abort, both send a
 // notification and end the streaming message with its text and cost.
 import { createLineSplitter } from "../../../../extensions/background-work/subagents/rpc.ts";
@@ -11,10 +12,12 @@ const MODES = [
   "crash",
   "hang",
   "linger",
+  "linger-briefly",
   "partial",
   "partial-after-message",
 ];
 const STREAMED = "unfinished answer";
+const LINGER_MS = 1_200;
 
 // Tests that start the fake pass the mode as the first argument. The
 // extension starts it like Pi, with Pi's arguments; then FAKE_PI_MODE
@@ -114,12 +117,20 @@ const splitter = createLineSplitter((line) => {
 });
 
 process.stdin.on("data", (chunk: Buffer) => splitter.write(chunk));
+function finish(): void {
+  splitter.end();
+  process.stderr.write(`commands: ${seen.join(",")}\n`);
+  process.exit(0);
+}
+
 process.stdin.on("end", () => {
   if (mode === "linger") {
     setInterval(() => {}, 1_000);
     return;
   }
-  splitter.end();
-  process.stderr.write(`commands: ${seen.join(",")}\n`);
-  process.exit(0);
+  if (mode === "linger-briefly") {
+    setTimeout(finish, LINGER_MS);
+    return;
+  }
+  finish();
 });

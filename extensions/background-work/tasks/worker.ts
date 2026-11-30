@@ -11,7 +11,7 @@ export type WorkerEvent =
   // After a stop: no process of the job is left.
   | { type: "stopped" };
 
-const STOP_GRACE_MS = 5_000;
+const DEFAULT_STOP_GRACE_MS = 5_000;
 const POLL_MS = 50;
 
 /** Whether any process of the group is left, zombies included. */
@@ -32,7 +32,7 @@ function signalGroup(group: number, signal: NodeJS.Signals): void {
   }
 }
 
-function run(dir: string): void {
+function run(dir: string, graceMs: number): void {
   if (!process.send)
     throw new Error("The job worker requires an IPC channel to Pi");
   // Pi may be gone. A send then fails, which the callback absorbs, and the
@@ -84,7 +84,7 @@ function run(dir: string): void {
     stopping = true;
     if (group === undefined) return done();
     signalGroup(group, "SIGTERM");
-    const deadline = Date.now() + STOP_GRACE_MS;
+    const deadline = Date.now() + graceMs;
     while (groupAlive(group) && Date.now() < deadline) await delay(POLL_MS);
     if (groupAlive(group)) {
       signalGroup(group, "SIGKILL");
@@ -140,4 +140,12 @@ function run(dir: string): void {
   }
 }
 
-run(process.argv[2]);
+/** The grace before SIGKILL: the optional second argument, or the default. */
+function graceArgument(value: string | undefined): number {
+  const grace = Number(value);
+  return value !== undefined && Number.isInteger(grace) && grace >= 0
+    ? grace
+    : DEFAULT_STOP_GRACE_MS;
+}
+
+run(process.argv[2], graceArgument(process.argv[3]));

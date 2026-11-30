@@ -610,18 +610,20 @@ test("a timeout keeps the last finished message before the unfinished one", {
 test("a settled run keeps its result if cleanup outlasts the timeout", {
   timeout: 8_000,
 }, async () => {
-  process.env.FAKE_PI_MODE = "linger";
+  // The child exits on its own 1.2 seconds after its stdin closes,
+  // so its cleanup outlasts the timeout without a forced stop.
+  process.env.FAKE_PI_MODE = "linger-briefly";
   const { run, arrived, sent, peek, handlers } = load();
   try {
     const started = await run({
       agent: "scout",
       task: "finish before cleanup",
-      timeoutMs: 1_500,
+      timeoutMs: 1_000,
     });
     const { runId } = started.details.results[0];
     await arrived;
     const [finished] = (await peek({ runId })).details;
-    assert.ok(finished.elapsedMs > 1_500);
+    assert.ok(finished.elapsedMs > 1_000);
     assert.equal(finished.status, "completed");
     assert.equal(sent.length, 1);
   } finally {

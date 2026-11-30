@@ -31,6 +31,15 @@ export class JobRegistry {
   // Ends recorded during a reload handover, before the next runtime listens.
   private heldEnds: Array<[Job, string]> = [];
   private holding = false;
+  private readonly stopGraceMs: number | undefined;
+
+  /**
+   * `stopGraceMs` is the time a stopped job gets between SIGTERM and SIGKILL.
+   * The worker uses 5 seconds when it is not set.
+   */
+  constructor(options: { stopGraceMs?: number } = {}) {
+    this.stopGraceMs = options.stopGraceMs;
+  }
 
   async start(
     root: string,
@@ -40,7 +49,12 @@ export class JobRegistry {
     const { job, dir } = createJob(root, sessionId, spec);
     const worker = spawn(
       process.execPath,
-      ["--experimental-strip-types", WORKER, dir],
+      [
+        "--experimental-strip-types",
+        WORKER,
+        dir,
+        ...(this.stopGraceMs === undefined ? [] : [String(this.stopGraceMs)]),
+      ],
       { detached: true, stdio: ["ignore", "ignore", "ignore", "ipc"] },
     );
     const entry: LiveJob = { dir, job, worker, finished: false };

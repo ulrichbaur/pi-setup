@@ -23,6 +23,7 @@ The subagent design is in `subagents/DESIGN.md`.
   The worker checks every 50 ms whether the group has a process left,
   and sends `SIGKILL` after 5 seconds if one remains.
   Once the group is empty, it reports `stopped` to Pi and exits.
+  A `JobRegistry` can set a shorter grace period, which tests use to avoid the full wait.
 - The worker stays outside the shell's group, so it can tell when the group is empty.
   It stops signalling as soon as the group is gone.
   A process ID is not reused while its group exists, so it never signals a reused group.

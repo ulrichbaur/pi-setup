@@ -59,7 +59,7 @@ test(
   options,
   async () => {
     await withTempDir("pi-bg-registry-", async (root) => {
-      const registry = new JobRegistry();
+      const registry = new JobRegistry({ stopGraceMs: 300 });
       const dir = await running(
         registry,
         root,
@@ -74,7 +74,7 @@ test(
       const job = await registry.waitForEnd(readJob(dir).id, 8_000);
       assert.equal(job?.state, "stopped");
       // The child outlasts SIGTERM, so it ends only at the grace period.
-      assert.ok(Date.now() - startedAt >= 4_500);
+      assert.ok(Date.now() - startedAt >= 250);
       assert.equal(alive(child), false);
       await delay(100);
       const final = readFileSync(output, "utf8");

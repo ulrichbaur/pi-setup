@@ -43,10 +43,12 @@ test(
   async () => {
     await withTempDir("pi-bg-stop-", async (root) => {
       const registry = new JobRegistry();
+      // The job takes 0.3 seconds to end after SIGTERM: longer than the
+      // 100 ms wait, and short enough that the cleanup needs no SIGKILL.
       const dir = await running(
         registry,
         root,
-        "trap '' TERM; while :; do sleep 0.05; done",
+        "trap 'sleep 0.3; exit' TERM; while :; do sleep 0.05; done",
       );
       try {
         const outcome = await stopTask(
