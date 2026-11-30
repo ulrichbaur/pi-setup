@@ -13,6 +13,8 @@ and the pnpm version pinned in `package.json`.
 - `tests/`: tests, mirroring the layout of `extensions/` and `lib/`;
   end-to-end TUI tests live in `tests/tui/`
 - `scripts/hooks/`: the Git pre-commit hook
+- `scripts/ask-user-stats.ts`: counts `ask_user` forms in saved sessions;
+  run it with `node --experimental-strip-types scripts/ask-user-stats.ts [--since YYYY-MM-DD]`
 
 ## Extensions
 

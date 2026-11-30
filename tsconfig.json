@@ -9,5 +9,10 @@
     "target": "ES2023",
     "types": ["node"]
   },
-  "include": ["extensions/**/*.ts", "lib/**/*.ts", "tests/**/*.ts"]
+  "include": [
+    "extensions/**/*.ts",
+    "lib/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts"
+  ]
 }
