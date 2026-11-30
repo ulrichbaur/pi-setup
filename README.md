@@ -342,6 +342,22 @@ Malformed config and unknown agent names fail at load with the config path.
 }
 ```
 
+### Ask user
+
+`extensions/ask-user/` registers the `ask_user` tool.
+The agent uses it to show a form with 1 to 4 related questions, each with 2 to 4 options.
+You can select several options per question and add a comment, with `@` file references.
+A review tab lists your answers before you submit.
+
+The tool's guidance keeps chat as the default,
+and the extension allows one form per message you write.
+The tool is available only in the terminal UI.
+In other modes, the agent asks in chat.
+See [`DESIGN.md`](extensions/ask-user/DESIGN.md) for the keys, the result format, and the reasons.
+
+Remove `git:github.com/eko24ive/pi-ask` from `settings.json` before you enable this extension.
+Both register a tool named `ask_user`.
+
 ## Develop locally
 
 Install this checkout as a local Pi package:

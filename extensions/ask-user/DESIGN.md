@@ -13,6 +13,7 @@ because pi-ask's guidance asked for a form whenever several options existed.
 ## Layout
 
 - `index.ts` registers the tool, the form limit, and the mode check.
+  The tool's exposure is `model-only`, so scripts that call tools cannot open a form.
 - `schema.ts` holds the input schema and the checks the schema cannot express.
 - `gate.ts` enforces the form limit.
 - `result.ts` builds the result text and `details`.
@@ -78,19 +79,21 @@ No result text asks the agent for another form.
 - Only input with the source `interactive` or `rpc` resets the limit.
   This includes a message the user types while the agent runs.
   Messages that extensions send do not reset it.
-- The `tool_call` handler blocks a call when a form already opened since the last user message.
-  The reason reads: "No form shown. A form already opened since the user's last message. Ask in chat and end your turn."
+- The tool checks the limit at the start of `execute`.
+  When a form already opened since the last user message, it returns an error result and shows no form.
+  The text reads: "No form shown. A form already opened since the user's last message. Ask in chat and end your turn."
   The agent keeps running, so it can ask in chat.
-- The handler reserves the form for the first call it lets through.
-  A later call in the same batch is blocked.
-  A call that fails the uniqueness check releases the reservation, because no form opened.
+- The check and the claim of the form happen before the first `await`.
+  So when one batch holds two calls, the first opens a form and the second is blocked.
+- A call that fails the uniqueness check shows no form and does not use up the limit.
 - The state lives in memory and resets when a session starts.
 
 ## Modes
 
 - The form needs `ctx.ui.custom()`, which works only in TUI mode.
-- In any other mode, the extension removes `ask_user` from the active tools.
+- In any other mode, the extension removes `ask_user` from the active tools when the session starts.
   The model then never sees the tool and asks in chat.
+- If the tool still runs outside TUI mode, it returns an error result that tells the agent to ask in chat.
 - RPC mode gets no form.
   Its dialogs do not support several selections next to free text.
 
@@ -122,7 +125,9 @@ On a question tab:
 - **Tab**, **Right**, **Shift+Tab**, and **Left** switch tabs.
 - When the comment field is highlighted, typing goes into it.
   While it holds text, the arrow keys and **Tab** stay in the field.
-  While it is empty, they navigate as on the rest of the tab.
+  The exception is **Up** on the first line, which returns to the options.
+  While it is empty, the keys navigate as on the rest of the tab.
+  While the `@` completion list is open, every key goes to the list.
   **Enter** in the field moves to the next tab.
 
 On the review tab:
@@ -183,6 +188,9 @@ Pi draws them with this extension's renderers when the user resumes a session or
 - An old result shows its stored text content as it is.
   The renderer does not read pi-ask's `details`.
 - When the arguments match neither format, the renderer shows the tool name and "unrecognized format".
+  While arguments still stream in, such a call shows only the tool name.
+- Pi reports calls loaded from a saved session as having incomplete arguments.
+  So the renderer shows the questions of any call whose arguments match a format.
 
 ## Not included
 
@@ -201,9 +209,11 @@ These pi-ask features are left out:
 
 - Unit tests in `tests/extensions/ask-user/` mirror each module.
   The form state and key handling run without a terminal.
-- `tests/tui/ask-user.tui.ts` opens a form with two questions, selects options, types a comment, and submits.
+- `tests/tui/ask-user.tui.ts` opens a form with two questions, selects options, types a comment with an `@` file reference, and submits.
   It also checks that a second call in the same turn is blocked.
-- A recorded pi-ask call, with private content replaced, is the fixture for the old-format renderer.
+  A second case resumes a session that holds a pi-ask call and checks how the call and its result appear.
+- `tests/extensions/ask-user/pi-ask-call.json` is a pi-ask call and result.
+  It has the shape of a real recorded call, with invented content.
 
 ## Replacing pi-ask
 

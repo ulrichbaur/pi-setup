@@ -1,0 +1,68 @@
+{
+  "arguments": {
+    "title": "Cache setup",
+    "questions": [
+      {
+        "id": "storage",
+        "label": "Storage",
+        "prompt": "Where should the cache live?",
+        "type": "single",
+        "required": true,
+        "options": [
+          {
+            "value": "memory",
+            "label": "Memory",
+            "description": "Lost on restart",
+            "recommended": true
+          },
+          { "value": "disk", "label": "Disk" }
+        ]
+      },
+      {
+        "id": "scope",
+        "label": "Scope",
+        "prompt": "Which commands should use it?",
+        "type": "multi",
+        "options": [
+          { "value": "build", "label": "Build" },
+          { "value": "test", "label": "Test" }
+        ]
+      }
+    ]
+  },
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Storage: Memory\nScope: (no answer)\nNote: only for local runs."
+      }
+    ],
+    "details": {
+      "title": "Cache setup",
+      "cancelled": false,
+      "mode": "submit",
+      "questions": [
+        {
+          "id": "storage",
+          "label": "Storage",
+          "prompt": "Where should the cache live?",
+          "type": "single"
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "prompt": "Which commands should use it?",
+          "type": "multi"
+        }
+      ],
+      "answers": {
+        "storage": {
+          "values": ["memory"],
+          "labels": ["Memory"],
+          "indices": [1],
+          "note": "only for local runs."
+        }
+      }
+    }
+  }
+}
