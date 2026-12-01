@@ -375,6 +375,10 @@ It runs `pnpm check` before every commit:
 git config core.hooksPath scripts/hooks
 ```
 
+`pnpm test` and `pnpm test:tui` keep Node's compile cache in `node_modules/.cache/node-compile/`.
+Processes the tests start reuse it, which cuts the suite's run time by about a quarter.
+The first run after a dependency update refills the cache and is slower.
+
 `pnpm test:tui` drives the real Pi TUI in a private tmux server, against a fake local model.
 It checks subagent runs, `/tasks`, and the statusline on screen, with no cost and no network.
 It needs tmux and is not part of `pnpm check`.

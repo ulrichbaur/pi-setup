@@ -12,8 +12,8 @@
     "fmt": "biome format --write .",
     "fmt-check": "biome format .",
     "lint": "biome check .",
-    "test": "node --test --experimental-strip-types 'tests/**/*.test.ts'",
-    "test:tui": "node --test --experimental-strip-types 'tests/tui/**/*.tui.ts'",
+    "test": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node --test --experimental-strip-types 'tests/**/*.test.ts'",
+    "test:tui": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node --test --experimental-strip-types 'tests/tui/**/*.tui.ts'",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
