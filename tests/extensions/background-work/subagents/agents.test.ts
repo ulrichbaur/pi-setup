@@ -19,7 +19,7 @@ const PACKAGES: Record<string, string> = {
 };
 const installed = (source: string) => PACKAGES[source];
 
-test("only the built-in read-only agents load with configured models", () => {
+test("only the built-in agents load with configured models", () => {
   const agents = loadAgents(
     parseSubagentConfig({
       agents: { analyst: { models: ["provider/model"] } },
@@ -35,7 +35,14 @@ test("only the built-in read-only agents load with configured models", () => {
   const scout = agents.find((agent) => agent.name === "scout")!;
   const researcher = agents.find((agent) => agent.name === "researcher")!;
   assert.match(analyst.description, /questions that need judgment/);
-  assert.deepEqual(analyst.tools, ["read", "grep", "find", "ls", "ask_parent"]);
+  assert.deepEqual(analyst.tools, [
+    "read",
+    "grep",
+    "find",
+    "ls",
+    "bash",
+    "ask_parent",
+  ]);
   assert.deepEqual(analyst.tools, scout.tools);
   assert.deepEqual(researcher.tools, [
     "web_search",
@@ -53,11 +60,48 @@ test("only the built-in read-only agents load with configured models", () => {
   assert.match(scout.extensions[0], /ask-parent\.ts$/);
   assert.deepEqual(analyst.modelPreferences, ["provider/model"]);
   assert.deepEqual(scout.modelPreferences, []);
-  assert.match(analyst.systemPrompt, /Stay read-only:/);
+  assert.match(analyst.systemPrompt, /Do not change the project:/);
+  assert.match(scout.systemPrompt, /Do not change project files/);
 });
 
-test("editing, shell, and unsupported tools fail at load with a path", () => {
-  for (const tool of ["write", "edit", "bash", "safe_bash", "unknown"]) {
+test("every agent loads the listed extensions", () => {
+  const agents = loadAgents(
+    parseSubagentConfig({
+      extensions: ["npm:pi-warden", "npm:pi-smart-fetch"],
+    }),
+    (source) =>
+      source === "npm:pi-warden" ? "/agent/npm/pi-warden" : installed(source),
+  );
+  for (const agent of agents) {
+    assert.ok(agent.extensions.includes("/agent/npm/pi-warden"), agent.name);
+    assert.deepEqual(agent.missing, [], agent.name);
+  }
+  // A listed extension that is also a tool's package loads once.
+  const researcher = agents.find((agent) => agent.name === "researcher")!;
+  assert.equal(
+    researcher.extensions.filter((path) => path === SMART_FETCH_DIR).length,
+    1,
+  );
+});
+
+test("a listed extension that is not installed makes the agents with bash unavailable", () => {
+  const agents = loadAgents(
+    parseSubagentConfig({ extensions: ["npm:pi-warden"] }),
+    installed,
+  );
+  const reason = (name: string) =>
+    unavailableReason(agents.find((agent) => agent.name === name)!);
+  for (const name of ["scout", "analyst"]) {
+    assert.equal(
+      reason(name),
+      `Subagent ${name} unavailable: bash needs the Pi package npm:pi-warden, which is not installed. Install it with: pi install npm:pi-warden`,
+    );
+  }
+  assert.equal(reason("researcher"), undefined);
+});
+
+test("editing and unsupported tools fail at load with a path", () => {
+  for (const tool of ["write", "edit", "safe_bash", "unknown"]) {
     assert.throws(
       () => resolveTools("/agents/scout.md", ["read", tool], installed),
       { message: `/agents/scout.md: unsupported subagent tool ${tool}` },

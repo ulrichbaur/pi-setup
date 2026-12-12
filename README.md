@@ -261,13 +261,14 @@ in single or parallel mode.
 Only these built-in agents load.
 User `agents/` and project `.pi/agents/` files are ignored, including overrides.
 
-The scout does quick lookups and recon with `read`, `grep`, `find`, and `ls`.
+The scout does quick lookups and recon with `read`, `grep`, `find`, `ls`, and `bash`.
 The analyst handles work that needs judgment, such as reviews, checking claims, and assessing proposed solutions.
-It stays read-only with the same tools as the scout.
-The researcher uses `web_search`, `web_fetch`, and `batch_web_fetch`.
+It has the same tools as the scout.
+Both use `bash` to inspect and verify, for example to run tests or read git history.
+They are told not to change project files; this is an instruction, not an enforced limit.
+The researcher uses `web_search`, `web_fetch`, and `batch_web_fetch`, and has no shell.
 All three can ask the parent with `ask_parent`.
-Subagents have no editing or shell tools.
-Changes and commands belong to the parent.
+Subagents have no editing tools.
 Subagents never ask you questions.
 An agent that needs an answer calls `ask_parent`, and its run ends with the question.
 The parent model answers by continuing the subagent's session,
@@ -323,7 +324,17 @@ It overrides these built-in defaults:
 - at most 4 subagents running at once across the session
 - at most 8 parallel tasks in one call
 - sessions kept for 365 days; older ones are deleted when Pi starts
+- no extensions loaded into subagents
 - no model preferences
+
+`extensions` lists Pi package sources, such as `npm:pi-warden`, that every subagent loads.
+Use it for a command guard, so subagents follow the same rules as your session.
+Subagents load nothing else of yours.
+A subagent's dialogs are cancelled, so a command the guard would ask about is blocked,
+and the subagent can ask the parent instead.
+When a listed package is not installed, scout and analyst are unavailable,
+because their shell commands would run unguarded.
+A warning at session start names the install command.
 
 Each agent may set a `models` array of `provider/model` IDs.
 A model is available when Pi has credentials for it.
@@ -348,6 +359,7 @@ Malformed config and unknown agent names fail at load with the config path.
   "maxConcurrency": 4,
   "maxParallelTasks": 8,
   "sessionRetentionDays": 365,
+  "extensions": ["npm:pi-warden"],
   "agents": {
     "analyst": {
       "models": ["provider/model-id", "other-provider/fallback-model"]

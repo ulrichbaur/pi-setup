@@ -27,6 +27,7 @@ test("accepts inherited and preferred subagent models", () => {
       maxConcurrency: 3,
       maxParallelTasks: 6,
       sessionRetentionDays: 365,
+      extensions: [],
       agents: {
         scout: { models: [] },
         worker: {
@@ -56,6 +57,7 @@ test("fills omitted subagent config fields with defaults", () => {
       maxConcurrency: DEFAULT_CONFIG.maxConcurrency,
       maxParallelTasks: DEFAULT_CONFIG.maxParallelTasks,
       sessionRetentionDays: 365,
+      extensions: [],
       agents: { worker: { models: ["a/b"] } },
     },
   );
@@ -64,6 +66,19 @@ test("fills omitted subagent config fields with defaults", () => {
     () => parseSubagentConfig({ agents: [] }),
     /agents must be an object/,
   );
+});
+
+test("listed extensions must be Pi package sources", () => {
+  assert.deepEqual(
+    parseSubagentConfig({ extensions: [" npm:pi-warden "] }).extensions,
+    ["npm:pi-warden"],
+  );
+  for (const extensions of ["npm:pi-warden", [""], [1]]) {
+    assert.throws(
+      () => parseSubagentConfig({ extensions }),
+      /subagents\.json: extensions must contain Pi package sources/,
+    );
+  }
 });
 
 test("rejects invalid subagent limits", () => {

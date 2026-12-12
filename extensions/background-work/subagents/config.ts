@@ -14,6 +14,8 @@ export interface SubagentConfig {
   maxConcurrency: number;
   maxParallelTasks: number;
   sessionRetentionDays: number;
+  // Pi package sources that every child loads, such as a command guard.
+  extensions: string[];
   agents: Record<string, AgentModelConfig>;
 }
 
@@ -21,6 +23,7 @@ export const DEFAULT_CONFIG: SubagentConfig = {
   maxConcurrency: 4,
   maxParallelTasks: 8,
   sessionRetentionDays: 365,
+  extensions: [],
   agents: {},
 };
 
@@ -44,6 +47,16 @@ export function parseSubagentConfig(value: unknown): SubagentConfig {
   const agentValues = value.agents ?? {};
   if (!isRecord(agentValues)) {
     throw new Error(`${CONFIG_PATH}: agents must be an object`);
+  }
+
+  const extensions = value.extensions ?? [];
+  if (
+    !Array.isArray(extensions) ||
+    extensions.some((source) => typeof source !== "string" || !source.trim())
+  ) {
+    throw new Error(
+      `${CONFIG_PATH}: extensions must contain Pi package sources, such as npm:pi-warden`,
+    );
   }
 
   const agents: Record<string, AgentModelConfig> = {};
@@ -88,6 +101,7 @@ export function parseSubagentConfig(value: unknown): SubagentConfig {
       "sessionRetentionDays",
       DEFAULT_CONFIG.sessionRetentionDays,
     ),
+    extensions: extensions.map((source) => (source as string).trim()),
     agents,
   };
 }

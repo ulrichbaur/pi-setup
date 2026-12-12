@@ -15,7 +15,7 @@ const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_DIR = join(EXTENSION_DIR, "..", "..", "..");
 const AGENTS_DIR = join(EXTENSION_DIR, "agents");
 const AGENT_NAMES = ["scout", "researcher", "analyst"];
-const BUILTIN_TOOLS = new Set(["read", "grep", "find", "ls"]);
+const BUILTIN_TOOLS = new Set(["read", "grep", "find", "ls", "bash"]);
 const SMART_FETCH = "npm:pi-smart-fetch";
 const WEB_SEARCH = "npm:pi-web-search";
 
@@ -138,6 +138,12 @@ export function loadAgents(
   config: SubagentConfig,
   locate: PackageLocator = installedUserPackage,
 ): AgentDefinition[] {
+  // Every child loads the listed extensions. Without one of them, an agent
+  // with `bash` would run commands that the listed guard never sees.
+  const listed = config.extensions.map((source) => ({
+    source,
+    path: locate(source),
+  }));
   const agents = AGENT_NAMES.map((name): AgentDefinition => {
     const file = join(AGENTS_DIR, `${name}.md`);
     const label = file;
@@ -152,11 +158,16 @@ export function loadAgents(
     }
     const tools = parseTools(frontmatter.tools);
     const { extensions, missing } = resolveTools(label, tools, locate);
+    for (const { source, path } of listed) {
+      if (path) extensions.push(path);
+      else if (tools.includes("bash"))
+        missing.push({ source, tools: ["bash"] });
+    }
     return {
       name: assertAgentName(label, frontmatter.name),
       description: frontmatter.description,
       tools,
-      extensions,
+      extensions: [...new Set(extensions)],
       missing,
       modelPreferences: config.agents[frontmatter.name]?.models ?? [],
       systemPrompt: body,
