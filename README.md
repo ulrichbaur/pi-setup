@@ -175,12 +175,13 @@ The API key is sent in a request header, not in the search URL.
 Google credentials are no longer used.
 Restart Pi after changing the environment; `/reload` does not import variables from another shell.
 
-`extensions/web-fetch/` adds `web_fetch` for HTML, text, and PDF content.
-It uses Readability for HTML.
-It also reads Next.js server-component payloads when a page delivers its text that way.
-It contacts only the requested URL, and there is no third-party reader to fall back on.
-A page that needs JavaScript to render therefore fails with an explicit error.
-Responses and the output the model sees have explicit size limits.
+Fetching pages comes from the separate [pi-smart-fetch](https://github.com/Thinkscape/agent-smart-fetch) package.
+It adds `web_fetch` and `batch_web_fetch`.
+Install it with:
+
+```bash
+pi install npm:pi-smart-fetch
+```
 
 ### Background work
 
