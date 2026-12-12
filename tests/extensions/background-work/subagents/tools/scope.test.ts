@@ -4,6 +4,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import scope, {
   inScope,
   parseScope,
+  scopeOverlap,
 } from "../../../../../extensions/background-work/subagents/tools/scope.ts";
 
 type Handler = (
@@ -65,4 +66,21 @@ test("without a readable scope, every edit is refused", () => {
       /no readable scope/,
     );
   }
+});
+
+test("scopes overlap when a path in one equals or contains a path in the other", () => {
+  assert.deepEqual(scopeOverlap(["/repo/src"], ["/repo/src/a.ts"]), [
+    "/repo/src",
+    "/repo/src/a.ts",
+  ]);
+  assert.deepEqual(scopeOverlap(["/repo/lib", "/repo/src/a"], ["/repo/src"]), [
+    "/repo/src/a",
+    "/repo/src",
+  ]);
+  assert.deepEqual(scopeOverlap(["/repo/a.ts"], ["/repo/a.ts"]), [
+    "/repo/a.ts",
+    "/repo/a.ts",
+  ]);
+  assert.equal(scopeOverlap(["/repo/src/a"], ["/repo/src/ab"]), undefined);
+  assert.equal(scopeOverlap(["/repo/lib"], ["/repo/src"]), undefined);
 });

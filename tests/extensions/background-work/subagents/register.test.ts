@@ -403,6 +403,41 @@ test("implementers run within a scope, at most two at once", {
   }
 });
 
+test("an implementer's scope may not overlap another writer's", {
+  timeout: 8_000,
+}, async () => {
+  process.env.FAKE_PI_MODE = "hang";
+  const { run, registry, handlers } = load();
+  try {
+    await assert.rejects(
+      run({
+        tasks: [
+          { agent: "implementer", task: "fix a", scope: ["src"] },
+          { agent: "implementer", task: "fix b", scope: ["src/b.ts"] },
+        ],
+      }),
+      {
+        message:
+          "Scope src/b.ts overlaps src of task 1. Give each implementer separate files and directories.",
+      },
+    );
+    assert.equal(registry.list().length, 0);
+    await run({ agent: "implementer", task: "fix a", scope: ["src/a"] });
+    const [running] = registry.list();
+    await assert.rejects(
+      run({ agent: "implementer", task: "fix all", scope: ["src"] }),
+      {
+        message: `Scope src overlaps src/a of running implementer ${running.result.sessionId}. Give each implementer separate files and directories.`,
+      },
+    );
+    await run({ agent: "implementer", task: "fix b", scope: ["src/b"] });
+    assert.equal(registry.list().length, 2);
+  } finally {
+    handlers.session_shutdown({ reason: "quit" });
+    delete process.env.FAKE_PI_MODE;
+  }
+});
+
 test("an unavailable model fails the call before any run starts", async () => {
   const { run, registry } = load();
   await assert.rejects(

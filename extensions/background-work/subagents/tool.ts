@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { relative } from "node:path";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "../timeout.ts";
@@ -32,6 +33,7 @@ import {
 } from "./runs.ts";
 import { sessionAgent } from "./sessions.ts";
 import { settingsThinkingLevel } from "./thinking.ts";
+import { scopeOverlap } from "./tools/scope.ts";
 import type {
   AgentDefinition,
   AgentResult,
@@ -273,6 +275,27 @@ export function extensionTool(
           `At most ${config.maxImplementers} implementers may run at once; ${running} already run and this call starts ${starting}`,
         );
       }
+      // Writers stay out of each other's files: a scope may not overlap the
+      // scope of a running implementer or of another task in this call.
+      const claimed = registry
+        .list()
+        .filter((run) => isActive(run) && run.result.scope)
+        .map((run) => ({
+          owner: `running implementer ${run.result.sessionId}`,
+          scope: run.result.scope as string[],
+        }));
+      plans.forEach((plan, index) => {
+        if (!plan.scope) return;
+        for (const other of claimed) {
+          const overlap = scopeOverlap(plan.scope, other.scope);
+          if (!overlap) continue;
+          const [mine, theirs] = overlap.map((path) => relative(ctx.cwd, path));
+          throw new Error(
+            `Scope ${mine || "."} overlaps ${theirs || "."} of ${other.owner}. Give each implementer separate files and directories.`,
+          );
+        }
+        claimed.push({ owner: `task ${index + 1}`, scope: plan.scope });
+      });
       const ids = plans.map((plan) => plan.target.id);
       ids.forEach((id, index) => {
         if (registry.active(id) || ids.indexOf(id) !== index) {

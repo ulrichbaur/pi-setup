@@ -12,6 +12,23 @@ export function inScope(path: string, scope: readonly string[]): boolean {
   });
 }
 
+/**
+ * The first pair of paths, one from each scope, where one path equals or
+ * contains the other; undefined when the scopes are separate.
+ */
+export function scopeOverlap(
+  a: readonly string[],
+  b: readonly string[],
+): [string, string] | undefined {
+  for (const left of a) {
+    for (const right of b) {
+      if (inScope(left, [right]) || inScope(right, [left]))
+        return [left, right];
+    }
+  }
+  return undefined;
+}
+
 /** Reads the scope flag: a JSON array of absolute paths, or undefined. */
 export function parseScope(value: unknown): string[] | undefined {
   if (typeof value !== "string") return undefined;

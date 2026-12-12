@@ -270,6 +270,7 @@ The researcher uses `web_search`, `web_fetch`, and `batch_web_fetch`, and has no
 The implementer makes well-specified changes that the parent delegates.
 It has the scout's tools plus `edit` and `write`.
 Each implementer task names a scope: the files and directories it may change, relative to its working directory.
+A launch fails when its scope overlaps the scope of a running implementer or of another task in the same call.
 `edit` and `write` refuse paths outside the scope;
 `bash` is told to stay within it, which is an instruction, not an enforced limit.
 A change that belongs outside the scope is reported instead of made,
