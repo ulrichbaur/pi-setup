@@ -84,7 +84,7 @@ export class AgentDetail implements DetailPane {
         hideThinking: this.options.hideThinking(),
       });
       lines = transcript
-        ? transcript.render(width)
+        ? [...transcript.render(width)]
         : (run.result.output || "(no output yet)")
             .split("\n")
             .map((line) => ` ${line}`);

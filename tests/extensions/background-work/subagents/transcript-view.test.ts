@@ -10,7 +10,7 @@ import {
 initTheme("dark");
 
 // Strips colors, links, and prompt marks, trims lines, and drops empty ones.
-const plain = (lines: string[]) =>
+const plain = (lines: readonly string[]) =>
   lines
     .join("\n")
     // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escapes.

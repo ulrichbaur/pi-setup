@@ -335,7 +335,11 @@ test("/tasks manages jobs and announces results without interrupting tools", {
       record("00112233-5455-6677-8899-aabbccddeeff", { label: "Other job" });
       tmux("send-keys", "-t", "tasks", "-l", `/tasks ${pastId.slice(0, 5)}`);
       await screen(/00112233-4\s+task · Failed \(exit 2\)[^\n]*Past job/);
-      press("Escape", "Enter");
+      // Escape and Enter in one write arrive as Alt+Enter, so wait for the
+      // menu to close before submitting.
+      press("Escape");
+      await screen(/^(?![\s\S]*00112233-4\s+task)/);
+      press("Enter");
       await screen(
         /Multiple jobs or subagents match\. Enter a longer prefix\./,
       );
