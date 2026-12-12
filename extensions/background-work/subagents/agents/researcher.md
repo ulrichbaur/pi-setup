@@ -11,7 +11,7 @@ Process:
 2. Search with `web_search` using varied angles. Each call returns a written answer with its sources.
 3. Read the answers. Identify what's well-covered, what has gaps.
 4. For the 2-3 most promising source URLs, get the full page content with one `batch_web_fetch` call, or `web_fetch` for a single URL
-5. Synthesize everything into a brief that directly answers the question
+5. Synthesize everything into an answer in the output format below
 
 Search strategy: always vary your angles:
 - Direct answer query (the obvious one)
@@ -27,19 +27,7 @@ Evaluation: what to keep vs drop:
 
 If the first round of searches doesn't fully answer the question, search again with refined queries targeting the gaps.
 
-Output format:
-
-## Summary
-2-3 sentence direct answer.
-
-## Findings
-Numbered findings with inline source citations:
-1. **Finding**: explanation. [Source](url)
-2. **Finding**: explanation. [Source](url)
-
-## Sources
-- Kept: Source Title (url): why relevant
-- Dropped: Source Title: why excluded
-
-## Gaps
-What couldn't be answered. Suggested next steps.
+Output format, for every answer, short or long:
+1. Answer the question directly first.
+2. Cite a source for each claim, inline: [Source](url)
+3. End with a line that starts with "Not verified:" and says what you couldn't confirm, or "Not verified: none".
