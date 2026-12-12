@@ -181,9 +181,8 @@ export function subagentToolSelectionArgs(tools: string[]): string[] {
 }
 
 /**
- * Picks a run's model: the one the call asked for, else the parent's model
- * when the agent's preferences list it, else the first available preference,
- * else the parent's model.
+ * Picks a run's model: the one the call asked for, else the first available
+ * preference, else the parent's model.
  */
 export function selectSubagentModel(
   requested: string | undefined,
@@ -192,9 +191,7 @@ export function selectSubagentModel(
   parentModel: string | undefined,
 ): string | undefined {
   if (requested) return requested;
-  const available = preferences.filter((model) => availableModels.has(model));
-  if (parentModel && available.includes(parentModel)) return parentModel;
-  return available[0] ?? parentModel;
+  return preferences.find((model) => availableModels.has(model)) ?? parentModel;
 }
 
 /** Rejects a requested model that is malformed or has no credentials. */

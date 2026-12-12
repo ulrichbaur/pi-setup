@@ -329,9 +329,8 @@ A model is available when Pi has credentials for it.
 A run's model is, in this order:
 
 1. the `model` the `subagent` call names, for example when you ask for "a review with deepseek in a subagent"
-2. the parent's current model, when it is in the agent's `models` and available
-3. the first available model in the agent's `models`
-4. the parent's current model
+2. the first available model in the agent's `models`
+3. the parent's current model
 
 A named model that is not available fails the call before any subagent starts.
 The `subagent` tool lists your `enabledModels` so the parent model knows the IDs.

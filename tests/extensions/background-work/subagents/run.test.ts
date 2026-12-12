@@ -13,19 +13,16 @@ import {
 } from "../../../../extensions/background-work/subagents/run.ts";
 import { withTempDir } from "../../../helpers.ts";
 
-test("a run uses the requested model, then the parent's listed one, then a preference", () => {
+test("a run uses the requested model, then the first available preference, then the parent's", () => {
   const preferences = ["codex/luna", "go/deepseek"];
   const all = new Set(["codex/luna", "go/deepseek", "codex/sol"]);
   assert.equal(
     selectSubagentModel("codex/sol", preferences, all, "go/deepseek"),
     "codex/sol",
   );
+  // A listed parent model does not win over an earlier preference.
   assert.equal(
     selectSubagentModel(undefined, preferences, all, "go/deepseek"),
-    "go/deepseek",
-  );
-  assert.equal(
-    selectSubagentModel(undefined, preferences, all, "codex/sol"),
     "codex/luna",
   );
   assert.equal(
@@ -34,16 +31,6 @@ test("a run uses the requested model, then the parent's listed one, then a prefe
       preferences,
       new Set(["go/deepseek"]),
       "codex/sol",
-    ),
-    "go/deepseek",
-  );
-  // A listed parent model without credentials is skipped like any other.
-  assert.equal(
-    selectSubagentModel(
-      undefined,
-      preferences,
-      new Set(["go/deepseek"]),
-      "codex/luna",
     ),
     "go/deepseek",
   );
