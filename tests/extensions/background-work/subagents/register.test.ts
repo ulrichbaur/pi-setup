@@ -64,7 +64,7 @@ type Command = {
   getArgumentCompletions?: unknown;
 };
 
-function load() {
+function load(locate?: (source: string) => string | undefined) {
   let closed = false;
   const sent: Sent[] = [];
   const costs: unknown[] = [];
@@ -139,7 +139,7 @@ function load() {
     },
   } as unknown as ExtensionAPI;
   const registry = new RunRegistry();
-  subagents(pi, registry);
+  subagents(pi, registry, locate);
   const notices: string[] = [];
   const ctx = {
     cwd: process.cwd(),
@@ -177,6 +177,29 @@ function load() {
     renderResult: (...args: unknown[]) => tool.renderResult(...args),
   };
 }
+
+test("without pi-smart-fetch the researcher is unavailable", async () => {
+  const { handlers, description, run } = load(() => undefined);
+  assert.doesNotMatch(description(), /researcher/);
+  assert.match(description(), /scout \(/);
+  const reason =
+    "Subagent researcher unavailable: web_fetch, batch_web_fetch need the Pi package npm:pi-smart-fetch, which is not installed. Install it with: pi install npm:pi-smart-fetch";
+  const notices: Array<[string, string]> = [];
+  handlers.session_start(
+    {},
+    {
+      sessionManager: { getBranch: () => [] },
+      ui: {
+        notify: (message: string, type: string) =>
+          notices.push([message, type]),
+      },
+    },
+  );
+  assert.deepEqual(notices, [[reason, "warning"]]);
+  await assert.rejects(run({ agent: "researcher", task: "look it up" }), {
+    message: reason,
+  });
+});
 
 test("malformed own config fails at load with its path and stays unchanged", () => {
   const path = join(agentDir, "subagents.json");

@@ -18,8 +18,14 @@
 - The loader reads only the three named package Markdown files.
   External user and project agent files are never discovered or read.
   There are no overrides or agent-specific trust decisions.
-- A malformed package definition, unsupported tool, missing tool extension,
-  or tool package that is not installed fails the load with the definition path.
+- A malformed package definition, unsupported tool, or missing tool extension
+  fails the load with the definition path.
+- An agent with a tool whose Pi package is not installed is unavailable.
+  A researcher without its fetch tools would write briefs from search snippets alone.
+  The `subagent` description leaves the agent out,
+  and a call to it, or to one of its sessions, fails with the reason and the install command.
+  A warning gives the same reason at session start.
+  Its `subagents.json` entry still loads.
 - Optional `subagents.json` config selects model preferences for built-ins
   and sets concurrency, parallel task, and retention limits.
   Missing config uses defaults silently.

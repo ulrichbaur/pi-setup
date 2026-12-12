@@ -4,7 +4,12 @@ import {
   SUBAGENT_COST_CHANNEL,
   type SubagentCostEvent,
 } from "../../../lib/subagent-cost.ts";
-import { loadAgents } from "./agents.ts";
+import {
+  installedUserPackage,
+  loadAgents,
+  type PackageLocator,
+  unavailableReason,
+} from "./agents.ts";
 import { loadConfig } from "./config.ts";
 import { Limiter } from "./limiter.ts";
 import { combinedText, renderDetails } from "./render.ts";
@@ -34,9 +39,13 @@ export interface SubagentsHandle {
 export function registerSubagents(
   pi: ExtensionAPI,
   registry: RunRegistry = new RunRegistry(),
+  locate: PackageLocator = installedUserPackage,
 ): SubagentsHandle {
   const config = loadConfig();
-  const agents = loadAgents(config);
+  const agents = loadAgents(config, locate);
+  const unavailableNotices = agents
+    .map(unavailableReason)
+    .filter((notice): notice is string => notice !== undefined);
   // Tokens of background calls that may still deliver to this session.
   const pending = new Set<{ cancelled: boolean }>();
   const delivery: Delivery = {
@@ -205,6 +214,7 @@ export function registerSubagents(
 
   let pruned = false;
   pi.on("session_start", (_event, ctx) => {
+    for (const notice of unavailableNotices) ctx.ui.notify(notice, "warning");
     const runs = branchRuns(ctx.sessionManager.getBranch());
     // A reload or a session switch starts with an empty registry.
     if (registry.list().length === 0) {

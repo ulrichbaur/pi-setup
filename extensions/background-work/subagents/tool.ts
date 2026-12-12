@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "../timeout.ts";
+import { isAvailable } from "./agents.ts";
 import type { SubagentConfig } from "./config.ts";
 import type { Limiter } from "./limiter.ts";
 import {
@@ -70,7 +71,10 @@ export function extensionTool(
   return {
     name: "subagent" as const,
     label: "Subagent",
-    description: `Run an isolated subagent. Available agents: ${agents.map((agent) => `${agent.name} (${agent.description})`).join(", ")}.`,
+    description: `Run an isolated subagent. Available agents: ${agents
+      .filter(isAvailable)
+      .map((agent) => `${agent.name} (${agent.description})`)
+      .join(", ")}.`,
     promptSnippet:
       "Delegate reasoning or autonomous work to an isolated subagent",
     promptGuidelines: [

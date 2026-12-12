@@ -277,8 +277,9 @@ and it asks you only when it cannot answer itself.
 
 Subagents depend on the web-search extension and the pi-smart-fetch package.
 Subagents load pi-smart-fetch from where `pi install npm:pi-smart-fetch` put it for the user.
-A missing tool extension, a package that is not installed, or an unsupported tool
-fails at load with the agent file path.
+Without pi-smart-fetch, the researcher is unavailable, and a warning says so when a session starts.
+Scout and analyst keep working.
+A missing tool extension or an unsupported tool fails at load with the agent file path.
 
 Each run saves its session in `subagents/sessions/` below the agent directory,
 apart from your normal sessions.

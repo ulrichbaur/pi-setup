@@ -1,11 +1,19 @@
 import type { LiveTranscript } from "./transcript.ts";
 
+/** Tools an agent lacks because their Pi package is not installed. */
+export interface MissingTools {
+  source: string;
+  tools: string[];
+}
+
 export interface AgentDefinition {
   name: string;
   description: string;
   tools: string[];
   /** Extension files or package directories that provide the custom tools. */
   extensions: string[];
+  /** Any entry here makes the agent unavailable. */
+  missing: MissingTools[];
   modelPreferences: string[];
   systemPrompt: string;
 }

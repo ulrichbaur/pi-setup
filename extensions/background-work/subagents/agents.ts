@@ -9,7 +9,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { CONFIG_PATH, type SubagentConfig } from "./config.ts";
 import { AGENT_NAME_PATTERN } from "./sessions.ts";
-import type { AgentDefinition } from "./types.ts";
+import type { AgentDefinition, MissingTools } from "./types.ts";
 
 const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_DIR = join(EXTENSION_DIR, "..", "..", "..");
@@ -56,19 +56,28 @@ function parseTools(value: unknown): string[] {
     .filter(Boolean);
 }
 
+/** The extensions that provide an agent's tools, and the tools not installed. */
+export interface ResolvedTools {
+  extensions: string[];
+  missing: MissingTools[];
+}
+
 /**
- * Returns the extensions the child process loads for these tools.
- * Unknown tools and missing extensions fail here, so a broken dependency
- * fails when the extension loads rather than inside a child process.
+ * Resolves an agent's tools to the extensions its child process loads.
+ * A tool from a Pi package that is not installed is reported in `missing`,
+ * which makes the agent unavailable. Unknown tools and missing files in this
+ * package fail here, so a broken package fails when the extension loads
+ * rather than inside a child process.
  */
-export function toolExtensions(
+export function resolveTools(
   fileName: string,
   tools: string[],
   locate: PackageLocator = installedUserPackage,
   exists: (path: string) => boolean = existsSync,
-): string[] {
+): ResolvedTools {
   const located = new Map<string, string | undefined>();
   const extensions = new Set<string>();
+  const missing = new Map<string, string[]>();
   for (const tool of tools) {
     if (BUILTIN_TOOLS.has(tool)) continue;
     const source = CUSTOM_TOOL_SOURCES[tool];
@@ -78,12 +87,11 @@ export function toolExtensions(
     if (source.startsWith("npm:")) {
       if (!located.has(source)) located.set(source, locate(source));
       const packageDir = located.get(source);
-      if (!packageDir) {
-        throw new Error(
-          `${fileName}: tool ${tool} needs the Pi package ${source}, which is not installed. Install it with: pi install ${source}`,
-        );
+      if (packageDir) {
+        extensions.add(packageDir);
+      } else {
+        missing.set(source, [...(missing.get(source) ?? []), tool]);
       }
-      extensions.add(packageDir);
       continue;
     }
     if (!exists(source)) {
@@ -94,7 +102,25 @@ export function toolExtensions(
     }
     extensions.add(source);
   }
-  return [...extensions];
+  return {
+    extensions: [...extensions],
+    missing: [...missing].map(([source, tools]) => ({ source, tools })),
+  };
+}
+
+/** Whether every tool the agent needs is installed. */
+export function isAvailable(agent: AgentDefinition): boolean {
+  return agent.missing.length === 0;
+}
+
+/** Says why an agent cannot run and how to fix it, or undefined if it can. */
+export function unavailableReason(agent: AgentDefinition): string | undefined {
+  if (isAvailable(agent)) return undefined;
+  const reasons = agent.missing.map(
+    ({ source, tools }) =>
+      `${tools.join(", ")} need the Pi package ${source}, which is not installed. Install it with: pi install ${source}`,
+  );
+  return `Subagent ${agent.name} unavailable: ${reasons.join("; ")}`;
 }
 
 /** Agent names become part of session ids, so they use a restricted set. */
@@ -124,11 +150,13 @@ export function loadAgents(
       throw new Error(`${label}: an agent needs a name and a description`);
     }
     const tools = parseTools(frontmatter.tools);
+    const { extensions, missing } = resolveTools(label, tools, locate);
     return {
       name: assertAgentName(label, frontmatter.name),
       description: frontmatter.description,
       tools,
-      extensions: toolExtensions(label, tools, locate),
+      extensions,
+      missing,
       modelPreferences: config.agents[frontmatter.name]?.models ?? [],
       systemPrompt: body,
     };
@@ -145,6 +173,7 @@ export function loadAgents(
   return agents;
 }
 
+/** Finds an agent that can run, or says why the named one cannot. */
 export function findAgent(
   agents: AgentDefinition[],
   name: string,
@@ -152,8 +181,13 @@ export function findAgent(
   const agent = agents.find((candidate) => candidate.name === name);
   if (!agent) {
     throw new Error(
-      `Unknown agent ${name}. Available agents: ${agents.map((candidate) => candidate.name).join(", ")}`,
+      `Unknown agent ${name}. Available agents: ${agents
+        .filter(isAvailable)
+        .map((candidate) => candidate.name)
+        .join(", ")}`,
     );
   }
+  const reason = unavailableReason(agent);
+  if (reason) throw new Error(reason);
   return agent;
 }
