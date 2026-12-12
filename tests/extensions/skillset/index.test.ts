@@ -4,7 +4,7 @@ import skillset, {
   registerSkillsetFeatures,
 } from "../../../extensions/skillset/index.ts";
 
-test("the combined extension registers palette and policy features", () => {
+test("the combined extension registers the palette and usage features", () => {
   const commands: string[] = [];
   const events: string[] = [];
   const renderers: string[] = [];
@@ -21,10 +21,9 @@ test("the combined extension registers palette and policy features", () => {
     },
   } as any);
 
-  assert.deepEqual(commands, ["skill", "skill-policy", "usage"]);
+  assert.deepEqual(commands, ["skill", "usage"]);
   assert.deepEqual(renderers, []);
-  // Only policy filtering hooks the agent start.
-  assert.deepEqual(events, ["before_agent_start"]);
+  assert.deepEqual(events, []);
 });
 
 test("a visible feature failure does not prevent later registration", () => {
@@ -94,7 +93,7 @@ test("registration failures are shown when the session starts", async () => {
     );
   }
 
-  assert.deepEqual(commands, ["skill-policy", "usage"]);
+  assert.deepEqual(commands, ["usage"]);
   assert.deepEqual(diagnostics, [
     "Skillset palette registration failed: palette unavailable",
   ]);

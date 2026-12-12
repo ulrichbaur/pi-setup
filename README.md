@@ -30,17 +30,13 @@ When the variable is unset, use `~/.pi/agent/settings.json`.
 
 ### Skillset
 
-`extensions/skillset/` combines three skill tools, and each one registers on its own:
+`extensions/skillset/` combines two skill tools, and each one registers on its own:
 
 - `/skill` opens a searchable picker and queues a skill for the next message.
   It reads the skills Pi has actually loaded,
   so package `skills` filters in `settings.json` apply.
   Skills appear in alphabetical order.
   The picker does not scan session history.
-- `/skill-policy` controls which loaded skills the model may see and invoke on its own.
-  Manual `/skill:name` commands still reach every skill.
-  The policy fails closed: by default the model sees no skills,
-  and a malformed policy also hides all skills.
 - `/usage` takes no arguments and exports explicit native skill invocations from saved Pi session logs.
   It writes a unique timestamped JSON file under `<getAgentDir()>/skill-usage/`
   and shows the full path, invocation count, successful session count, and scan error count.
@@ -55,12 +51,9 @@ When the variable is unset, use `~/.pi/agent/settings.json`.
 Remove `npm:pi-skill-palette` from `settings.json` before you enable this extension.
 Otherwise Pi has two `/skill` commands and has to tell them apart.
 
-The allowlist lives in `skill-policy.json` below `PI_CODING_AGENT_DIR`,
-or in `~/.pi/agent/skill-policy.json` when that variable is unset.
-Only your user may read or write the file.
-Delete it to restore the default, empty allowlist.
+Which skills the model may invoke on its own comes from each skill's `disable-model-invocation` frontmatter.
+Manual `/skill:name` commands reach every skill.
 Run `/reload` after you install or update extensions.
-Policy changes apply without a reload.
 
 ### Pi statusline
 

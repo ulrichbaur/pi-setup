@@ -10,11 +10,10 @@ Skills appear in alphabetical order.
 Selection fills the editor with `/skill:name ` for Pi's native expansion.
 The picker never reads usage history.
 
-## Policy (`/skill-policy`)
+## Model invocation
 
-The existing empty-default allowlist controls automatic model invocation.
-Policy hides skills from the model, never from explicit user invocation.
-A broken policy fails closed and reports the error.
+The extension does not decide which skills the model may invoke.
+Each skill's `disable-model-invocation` frontmatter does, as in every agent that reads the skills repo.
 
 ## Export (`/usage`)
 

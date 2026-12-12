@@ -1,6 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import skillPalette from "./palette/palette.ts";
-import skillPolicy from "./policy/policy.ts";
 import skillUsage from "./usage/usage.ts";
 
 type SkillsetFeature = {
@@ -10,7 +9,6 @@ type SkillsetFeature = {
 
 const FEATURES: readonly SkillsetFeature[] = [
   { name: "palette", register: skillPalette },
-  { name: "policy", register: skillPolicy },
   { name: "usage", register: skillUsage },
 ];
 
