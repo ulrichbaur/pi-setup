@@ -63,7 +63,7 @@ function renderAgent(
   const tokens = result.usage.input + result.usage.output;
   container.addChild(
     new Text(
-      `${statusIcon(result, theme)} ${theme.fg("toolTitle", theme.bold(result.agent))} ${theme.fg("dim", `${result.progress.toolCount} tools · ${formatTokens(tokens)} tok · ${formatDuration(result.progress.durationMs)}${result.usage.cost > 0 ? ` · ${formatCost(result.usage.cost)}` : ""} · ${result.sessionId}`)}`,
+      `${statusIcon(result, theme)} ${theme.fg("toolTitle", theme.bold(result.agent))} ${theme.fg("dim", `${modelLabel(result)}${result.progress.toolCount} tools · ${formatTokens(tokens)} tok · ${formatDuration(result.progress.durationMs)}${result.usage.cost > 0 ? ` · ${formatCost(result.usage.cost)}` : ""} · ${result.sessionId}`)}`,
       0,
       0,
     ),
@@ -169,6 +169,13 @@ function addFooter(
       new Text(theme.fg("dim", `Session: ${result.sessionFile}`), 0, 0),
     );
   }
+}
+
+/** The run's model id and thinking level, ending in a separator, or "". */
+function modelLabel(result: AgentResult): string {
+  if (!result.model) return "";
+  const id = result.model.slice(result.model.indexOf("/") + 1);
+  return `${id}${result.thinkingLevel ? ` ${result.thinkingLevel}` : ""} · `;
 }
 
 /** The text the parent model receives for one subagent run. */

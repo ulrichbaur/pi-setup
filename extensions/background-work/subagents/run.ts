@@ -23,6 +23,7 @@ import {
   sessionArguments,
   sessionName,
 } from "./sessions.ts";
+import type { ThinkingLevelFor } from "./thinking.ts";
 import {
   applyTranscriptEvent,
   contentText,
@@ -179,12 +180,40 @@ export function subagentToolSelectionArgs(tools: string[]): string[] {
   return tools.length > 0 ? ["--tools", tools.join(",")] : ["--no-tools"];
 }
 
+/**
+ * Picks a run's model: the one the call asked for, else the parent's model
+ * when the agent's preferences list it, else the first available preference,
+ * else the parent's model.
+ */
 export function selectSubagentModel(
+  requested: string | undefined,
   preferences: string[],
   availableModels: ReadonlySet<string>,
   parentModel: string | undefined,
 ): string | undefined {
-  return preferences.find((model) => availableModels.has(model)) ?? parentModel;
+  if (requested) return requested;
+  const available = preferences.filter((model) => availableModels.has(model));
+  if (parentModel && available.includes(parentModel)) return parentModel;
+  return available[0] ?? parentModel;
+}
+
+/** Rejects a requested model that is malformed or has no credentials. */
+export function assertAvailableModel(
+  model: string,
+  availableModels: ReadonlySet<string>,
+  suggested: readonly string[],
+): void {
+  if (availableModels.has(model)) return;
+  if (availableModels.size === 0) {
+    throw new Error(
+      `Model ${model} is not available: no model has credentials in Pi`,
+    );
+  }
+  const options = suggested.filter((name) => availableModels.has(name));
+  const shown = options.length ? options : [...availableModels].sort();
+  throw new Error(
+    `Model ${model} is not available. Use provider/id, for example: ${shown.join(", ")}`,
+  );
 }
 
 export function subagentArguments(
@@ -204,9 +233,7 @@ export function subagentArguments(
   }
 
   if (selectedModel) args.push("--model", selectedModel);
-  if (thinkingLevel && thinkingLevel !== "off") {
-    args.push("--thinking", thinkingLevel);
-  }
+  if (thinkingLevel) args.push("--thinking", thinkingLevel);
   args.push("--append-system-prompt", systemPromptPath);
   return args;
 }
@@ -216,6 +243,7 @@ export interface TaskRequest {
   task: string;
   cwd?: string;
   session?: string;
+  model?: string;
   timeoutMs?: number;
 }
 
@@ -224,6 +252,7 @@ interface RunPlan {
   task: string;
   cwd: string;
   target: SessionTarget;
+  model?: string;
 }
 
 export function planRun(
@@ -239,6 +268,7 @@ export function planRun(
     return {
       agent,
       task,
+      model: request.model,
       cwd: request.cwd ?? defaultCwd,
       target: {
         kind: "new",
@@ -267,6 +297,7 @@ export function planRun(
   return {
     agent: findAgent(agents, agentName),
     task,
+    model: request.model,
     cwd: readSessionCwd(path),
     target: { kind: "resume", id: session, path },
   };
@@ -275,7 +306,7 @@ export function planRun(
 export interface RunContext {
   parentModel: string | undefined;
   availableModels: ReadonlySet<string>;
-  thinkingLevel: string | undefined;
+  thinkingLevelFor: ThinkingLevelFor;
   signal: AbortSignal | undefined;
   // The parent UI, or undefined when it has none.
   ui: ParentUI | undefined;
@@ -345,16 +376,20 @@ async function runAgent(
   onUpdate?: (result: AgentResult) => void,
 ): Promise<AgentResult> {
   const { agent, task, cwd, target } = plan;
-  const { parentModel, availableModels, thinkingLevel, ui } = context;
+  const { parentModel, availableModels, thinkingLevelFor, ui } = context;
   const { result } = run;
   const selectedModel = selectSubagentModel(
+    plan.model,
     agent.modelPreferences,
     availableModels,
     parentModel,
   );
-  const inheritThinkingLevel =
-    selectedModel !== undefined && selectedModel === parentModel;
+  // Passed even on a resume, where Pi would otherwise keep the session's level.
+  const thinkingLevel = selectedModel
+    ? thinkingLevelFor(selectedModel, cwd)
+    : undefined;
   result.model = selectedModel;
+  result.thinkingLevel = thinkingLevel;
   result.progress.status = "running";
   result.cwd = cwd;
   result.live = emptyTranscript();
@@ -394,7 +429,7 @@ async function runAgent(
         agent.extensions,
         promptPath,
         selectedModel,
-        inheritThinkingLevel ? thinkingLevel : undefined,
+        thinkingLevel,
         sessionArguments(target),
       ),
     );

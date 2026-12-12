@@ -13,6 +13,7 @@ import {
 } from "./render.ts";
 import { validResults } from "./restore.ts";
 import {
+  assertAvailableModel,
   type ParentUI,
   pendingResult,
   planRun,
@@ -23,10 +24,14 @@ import {
 } from "./run.ts";
 import { type RunRegistry, type SubagentRun, stoppedBy } from "./runs.ts";
 import { sessionAgent } from "./sessions.ts";
+import { settingsThinkingLevel } from "./thinking.ts";
 import type { AgentDefinition, Delivery, SubagentDetails } from "./types.ts";
 
 const SESSION_DESCRIPTION =
   "Session id of an earlier subagent run to continue; task is then the follow-up message";
+
+const modelSchema = (description: string) =>
+  Type.Optional(Type.String({ description }));
 
 const timeoutSchema = (description: string) =>
   Type.Optional(
@@ -48,6 +53,7 @@ const TaskSchema = Type.Object({
     }),
   ),
   session: Type.Optional(Type.String({ description: SESSION_DESCRIPTION })),
+  model: modelSchema("Model for this task as provider/id"),
   timeoutMs: timeoutSchema(
     "Override the runtime limit for this task. Use 0 to disable it.",
   ),
@@ -60,6 +66,8 @@ export interface ToolServices {
   hideThinking: () => boolean;
   // One limit for every run of this session, background runs included.
   limiter: Limiter;
+  // The user's enabledModels from Pi's settings, offered as model examples.
+  enabledModels: readonly string[];
 }
 
 export function extensionTool(
@@ -67,20 +75,25 @@ export function extensionTool(
   agents: AgentDefinition[],
   services: ToolServices,
 ) {
-  const { registry, delivery, hideThinking, limiter } = services;
+  const { registry, delivery, hideThinking, limiter, enabledModels } = services;
+  const modelExamples = enabledModels.length
+    ? ` The user's enabled models: ${enabledModels.join(", ")}.`
+    : "";
   return {
     name: "subagent" as const,
     label: "Subagent",
     description: `Run an isolated subagent. Available agents: ${agents
       .filter(isAvailable)
       .map((agent) => `${agent.name} (${agent.description})`)
-      .join(", ")}.`,
+      .join(", ")}.${modelExamples}`,
     promptSnippet:
       "Delegate reasoning or autonomous work to an isolated subagent",
     promptGuidelines: [
       "Use subagent for delegated reasoning or autonomous work, not to parallelize simple file or web tool calls.",
       "Subagents have no parent conversation context, so every subagent task must include all required context.",
       "Use subagent tasks for independent parallel delegations.",
+      "Pick the agent by the difficulty of the task: scout for lookups and recon, analyst for work that needs judgment, such as reviews.",
+      "Set model only when the user names a model for the subagent. Otherwise the agent's configured model applies.",
       "To continue an earlier subagent with its context, pass its session id and a follow-up task instead of restating the context.",
       "When a subagent result ends with a question, answer it yourself by continuing that subagent with its session id and your answer as the task. Ask the user only when you cannot answer it.",
       "In the terminal and in RPC mode, subagents run in the background: the tool returns at once, and each run's result arrives later as a message. Continue with other work and do not poll for it. In print and JSON mode, the tool waits and returns the results.",
@@ -107,6 +120,9 @@ export function extensionTool(
       session: Type.Optional(
         Type.String({ description: `${SESSION_DESCRIPTION}, in single mode` }),
       ),
+      model: modelSchema(
+        "Model as provider/id for every task without its own model",
+      ),
       timeoutMs: timeoutSchema(
         `Maximum runtime in milliseconds for each subagent. Defaults to ${DEFAULT_TIMEOUT_MS} (30 minutes). Use 0 to disable it.`,
       ),
@@ -119,6 +135,7 @@ export function extensionTool(
         tasks?: TaskRequest[];
         cwd?: string;
         session?: string;
+        model?: string;
         timeoutMs?: number;
       },
       signal: AbortSignal | undefined,
@@ -134,7 +151,6 @@ export function extensionTool(
         modelRegistry: {
           getAvailable(): Array<{ provider: string; id: string }>;
         };
-        thinkingLevel?: string;
         mode: "tui" | "rpc" | "json" | "print";
         hasUI: boolean;
         ui: ParentUI;
@@ -153,16 +169,21 @@ export function extensionTool(
         );
       }
       const mode = hasParallel ? "parallel" : "single";
-      const requests: TaskRequest[] = params.tasks?.length
-        ? params.tasks
-        : [
-            {
-              agent: params.agent,
-              task: params.task as string,
-              cwd: params.cwd,
-              session: params.session,
-            },
-          ];
+      const requests: TaskRequest[] = (
+        params.tasks?.length
+          ? params.tasks
+          : [
+              {
+                agent: params.agent,
+                task: params.task as string,
+                cwd: params.cwd,
+                session: params.session,
+              },
+            ]
+      ).map((request) => ({
+        ...request,
+        model: request.model ?? params.model,
+      }));
       if (requests.length > config.maxParallelTasks) {
         throw new Error(
           `At most ${config.maxParallelTasks} parallel subagent tasks are allowed`,
@@ -183,6 +204,14 @@ export function extensionTool(
           );
         }
       }
+      const availableModels = new Set(
+        ctx.modelRegistry
+          .getAvailable()
+          .map((model) => `${model.provider}/${model.id}`),
+      );
+      for (const { model } of requests) {
+        if (model) assertAvailableModel(model, availableModels, enabledModels);
+      }
       const plans = requests.map((request) =>
         planRun(request, agents, ctx.cwd),
       );
@@ -196,11 +225,6 @@ export function extensionTool(
       const parentModel = ctx.model
         ? `${ctx.model.provider}/${ctx.model.id}`
         : undefined;
-      const availableModels = new Set(
-        ctx.modelRegistry
-          .getAvailable()
-          .map((model) => `${model.provider}/${model.id}`),
-      );
       const runs: SubagentRun[] = plans.map((plan) => ({
         result: pendingResult(
           plan.agent.name,
@@ -230,7 +254,7 @@ export function extensionTool(
       const context: RunContext = {
         parentModel,
         availableModels,
-        thinkingLevel: ctx.thinkingLevel,
+        thinkingLevelFor: settingsThinkingLevel,
         signal,
         ui: ctx.hasUI ? ctx.ui : undefined,
       };

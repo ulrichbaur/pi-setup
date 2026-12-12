@@ -60,6 +60,7 @@ export interface AgentResult {
   output: string;
   exitCode: number;
   model?: string;
+  thinkingLevel?: string;
   usage: UsageStats;
   progress: AgentProgress;
   // A background invocation has its own ID even when it resumes a session.

@@ -28,6 +28,14 @@ writeFileSync(
   "---\nname: reviewer\ndescription: reviews diffs\ntools: read\n---\nReview.",
 );
 installFakePiPackage(agentDir, "pi-smart-fetch");
+writeFileSync(
+  join(agentDir, "settings.json"),
+  JSON.stringify({
+    defaultThinkingLevel: "low",
+    modelThinkingLevels: { "fake/strong": "high" },
+    enabledModels: ["fake/fast", "fake/missing"],
+  }),
+);
 installFakePiPackage(agentDir, "pi-web-search");
 process.env.PI_CODING_AGENT_DIR = agentDir;
 // The extension starts children with the script Pi runs from; point it at
@@ -144,7 +152,12 @@ function load(locate?: (source: string) => string | undefined) {
   const notices: string[] = [];
   const ctx = {
     cwd: process.cwd(),
-    modelRegistry: { getAvailable: () => [] },
+    modelRegistry: {
+      getAvailable: () => [
+        { provider: "fake", id: "fast" },
+        { provider: "fake", id: "strong" },
+      ],
+    },
     hasUI: true,
     ui: {
       notify: (message: string) => {
@@ -281,6 +294,56 @@ test("print and JSON mode wait for the child and return its output", async () =>
     assert.equal(result.details.results[0].runId, undefined, mode);
     assert.equal(sent.length, 0, mode);
   }
+});
+
+test("a named model runs with the thinking level its settings give it", async () => {
+  const { run, description } = load();
+  assert.match(
+    description(),
+    /The user's enabled models: fake\/fast, fake\/missing/,
+  );
+  const single = await run(
+    { agent: "scout", task: "look around", model: "fake/strong" },
+    "print",
+  );
+  assert.equal(single.details.results[0].model, "fake/strong");
+  assert.equal(single.details.results[0].thinkingLevel, "high");
+
+  const parallel = await run(
+    {
+      model: "fake/fast",
+      tasks: [
+        { agent: "scout", task: "first" },
+        { agent: "analyst", task: "second", model: "fake/strong" },
+      ],
+    },
+    "print",
+  );
+  assert.deepEqual(
+    parallel.details.results.map((result) => [
+      result.model,
+      result.thinkingLevel,
+    ]),
+    [
+      ["fake/fast", "low"],
+      ["fake/strong", "high"],
+    ],
+  );
+});
+
+test("an unavailable model fails the call before any run starts", async () => {
+  const { run, registry } = load();
+  await assert.rejects(
+    run(
+      { agent: "scout", task: "look around", model: "fake/missing" },
+      "print",
+    ),
+    {
+      message:
+        "Model fake/missing is not available. Use provider/id, for example: fake/fast",
+    },
+  );
+  assert.equal(registry.list().length, 0);
 });
 
 test("RPC mode runs in the background, like the terminal", async () => {

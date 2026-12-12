@@ -1,4 +1,8 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+  type ExtensionAPI,
+  getAgentDir,
+  SettingsManager,
+} from "@earendil-works/pi-coding-agent";
 import { Container, Text } from "@earendil-works/pi-tui";
 import {
   SUBAGENT_COST_CHANNEL,
@@ -74,6 +78,9 @@ export function registerSubagents(
     delivery,
     hideThinking,
     limiter: new Limiter(config.maxConcurrency),
+    enabledModels:
+      SettingsManager.create(process.cwd(), getAgentDir()).getEnabledModels() ??
+      [],
   };
   pi.registerTool(extensionTool(config, agents, services));
   pi.registerTool(statusTool(registry));

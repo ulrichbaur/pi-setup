@@ -34,7 +34,7 @@ test("only the built-in read-only agents load with configured models", () => {
   const analyst = agents.find((agent) => agent.name === "analyst")!;
   const scout = agents.find((agent) => agent.name === "scout")!;
   const researcher = agents.find((agent) => agent.name === "researcher")!;
-  assert.match(analyst.description, /General-purpose independent analysis/);
+  assert.match(analyst.description, /questions that need judgment/);
   assert.deepEqual(analyst.tools, ["read", "grep", "find", "ls", "ask_parent"]);
   assert.deepEqual(analyst.tools, scout.tools);
   assert.deepEqual(researcher.tools, [

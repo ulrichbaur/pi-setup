@@ -1,6 +1,6 @@
 ---
 name: scout
-description: "Fast codebase recon: explores files, finds patterns, maps architecture"
+description: "Fast codebase recon for lookups: finds files, definitions, and usages, and maps how code connects. Not for judging code quality or correctness"
 tools: read, grep, find, ls, ask_parent
 ---
 

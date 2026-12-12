@@ -260,10 +260,10 @@ in single or parallel mode.
 Only these built-in agents load.
 User `agents/` and project `.pi/agents/` files are ignored, including overrides.
 
-The scout reads code with `read`, `grep`, `find`, and `ls`.
-The researcher uses `web_search`, `web_fetch`, and `batch_web_fetch`.
-The analyst independently investigates questions and assesses proposed solutions.
+The scout does quick lookups and recon with `read`, `grep`, `find`, and `ls`.
+The analyst handles work that needs judgment, such as reviews, checking claims, and assessing proposed solutions.
 It stays read-only with the same tools as the scout.
+The researcher uses `web_search`, `web_fetch`, and `batch_web_fetch`.
 All three can ask the parent with `ask_parent`.
 Subagents have no editing or shell tools.
 Changes and commands belong to the parent.
@@ -325,8 +325,21 @@ It overrides these built-in defaults:
 - no model preferences
 
 Each agent may set a `models` array of `provider/model` IDs.
-The first preferred model that is available is selected.
-An agent without an available preferred model inherits the parent model and thinking level.
+A model is available when Pi has credentials for it.
+A run's model is, in this order:
+
+1. the `model` the `subagent` call names, for example when you ask for "a review with deepseek in a subagent"
+2. the parent's current model, when it is in the agent's `models` and available
+3. the first available model in the agent's `models`
+4. the parent's current model
+
+A named model that is not available fails the call before any subagent starts.
+The `subagent` tool lists your `enabledModels` so the parent model knows the IDs.
+
+Each run uses the thinking level your Pi settings give its model:
+its entry in `modelThinkingLevels`, otherwise `defaultThinkingLevel`.
+This also applies when a session is continued, even on another model.
+The result header shows the model and thinking level of each run.
 Only `scout`, `researcher`, and `analyst` may appear under `agents`.
 Malformed config and unknown agent names fail at load with the config path.
 

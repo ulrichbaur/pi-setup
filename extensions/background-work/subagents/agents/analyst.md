@@ -1,6 +1,6 @@
 ---
 name: analyst
-description: "General-purpose independent analysis: investigates questions and assesses proposed solutions"
+description: "Careful independent analysis for questions that need judgment: reviews code, checks claims, and assesses proposed solutions"
 tools: read, grep, find, ls, ask_parent
 ---
 

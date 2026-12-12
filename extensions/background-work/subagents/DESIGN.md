@@ -30,6 +30,22 @@
   Its `subagents.json` entry still loads.
 - Optional `subagents.json` config selects model preferences for built-ins
   and sets concurrency, parallel task, and retention limits.
+- Scout and analyst have the same tools but serve different difficulty,
+  so each can prefer a different model: a fast one for lookups,
+  a strong one for judgment.
+- A run's model is the one the call names, else the parent's model when the
+  agent's preferences list it, else the first available preference,
+  else the parent's model.
+  Staying on the parent's model when it is acceptable avoids a needless switch.
+  The parent names a model only when the user asks for one.
+  A named model without credentials fails the call before any run starts,
+  and the error suggests the user's available `enabledModels`.
+- The thinking level comes from the user's Pi settings for the chosen model,
+  read when the run starts: `modelThinkingLevels`, then `defaultThinkingLevel`.
+  There is no per-call level: the user's settings own the effort for each model.
+  It is always passed with `--thinking`, because a resumed Pi session
+  would otherwise keep its saved level, even on another model.
+  The parent's current level does not carry over.
   Missing config uses defaults silently.
   Malformed config or an unknown agent name fails with the config path.
 

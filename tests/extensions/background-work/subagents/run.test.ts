@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   applyEvent,
+  assertAvailableModel,
   finalStatus,
   planRun,
   selectSubagentModel,
@@ -12,31 +13,64 @@ import {
 } from "../../../../extensions/background-work/subagents/run.ts";
 import { withTempDir } from "../../../helpers.ts";
 
-test("selects the first available preferred model then the parent", () => {
-  const preferences = [
-    "openai-codex/gpt-5.6-luna",
-    "opencode-go/deepseek-v4-flash",
-  ];
+test("a run uses the requested model, then the parent's listed one, then a preference", () => {
+  const preferences = ["codex/luna", "go/deepseek"];
+  const all = new Set(["codex/luna", "go/deepseek", "codex/sol"]);
   assert.equal(
-    selectSubagentModel(
-      preferences,
-      new Set(["openai-codex/gpt-5.6-luna", "opencode-go/deepseek-v4-flash"]),
-      "anthropic/claude-sonnet",
-    ),
-    "openai-codex/gpt-5.6-luna",
+    selectSubagentModel("codex/sol", preferences, all, "go/deepseek"),
+    "codex/sol",
+  );
+  assert.equal(
+    selectSubagentModel(undefined, preferences, all, "go/deepseek"),
+    "go/deepseek",
+  );
+  assert.equal(
+    selectSubagentModel(undefined, preferences, all, "codex/sol"),
+    "codex/luna",
   );
   assert.equal(
     selectSubagentModel(
+      undefined,
       preferences,
-      new Set(["opencode-go/deepseek-v4-flash"]),
-      "anthropic/claude-sonnet",
+      new Set(["go/deepseek"]),
+      "codex/sol",
     ),
-    "opencode-go/deepseek-v4-flash",
+    "go/deepseek",
+  );
+  // A listed parent model without credentials is skipped like any other.
+  assert.equal(
+    selectSubagentModel(
+      undefined,
+      preferences,
+      new Set(["go/deepseek"]),
+      "codex/luna",
+    ),
+    "go/deepseek",
   );
   assert.equal(
-    selectSubagentModel(preferences, new Set(), "anthropic/claude-sonnet"),
-    "anthropic/claude-sonnet",
+    selectSubagentModel(undefined, preferences, new Set(), "codex/sol"),
+    "codex/sol",
   );
+  assert.equal(selectSubagentModel(undefined, [], all, undefined), undefined);
+});
+
+test("a requested model must have credentials", () => {
+  const available = new Set(["go/deepseek", "codex/luna"]);
+  assert.doesNotThrow(() => assertAvailableModel("go/deepseek", available, []));
+  assert.throws(
+    () => assertAvailableModel("deepseek", available, ["codex/luna", "x/y"]),
+    {
+      message:
+        "Model deepseek is not available. Use provider/id, for example: codex/luna",
+    },
+  );
+  assert.throws(() => assertAvailableModel("go/glm", available, []), {
+    message:
+      "Model go/glm is not available. Use provider/id, for example: codex/luna, go/deepseek",
+  });
+  assert.throws(() => assertAvailableModel("go/glm", new Set(), []), {
+    message: "Model go/glm is not available: no model has credentials in Pi",
+  });
 });
 
 test("selects custom tools for child Pi processes", () => {
@@ -87,7 +121,10 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
     "/agent/npm/node_modules/pi-smart-fetch",
   ]);
   assert.ok(
-    !subagentArguments([], [], "/tmp/x.md", undefined, "off", []).includes(
+    subagentArguments([], [], "/tmp/x.md", "a/b", "off", []).includes("off"),
+  );
+  assert.ok(
+    !subagentArguments([], [], "/tmp/x.md", undefined, undefined, []).includes(
       "--thinking",
     ),
   );
