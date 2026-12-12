@@ -4,11 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { installFakePiPackage } from "../../helpers.ts";
 
 // The features resolve the agent directory when they load, so it is set
 // before the import.
 const agentDir = mkdtempSync(join(tmpdir(), "background-work-"));
 after(() => rmSync(agentDir, { recursive: true, force: true }));
+installFakePiPackage(agentDir, "pi-smart-fetch");
 process.env.PI_CODING_AGENT_DIR = agentDir;
 const { default: backgroundWork } = await import(
   "../../../extensions/background-work/index.ts"

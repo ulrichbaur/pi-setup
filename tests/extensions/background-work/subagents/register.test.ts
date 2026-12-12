@@ -12,6 +12,7 @@ import { after, test } from "node:test";
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import { sessionRows } from "../../../../extensions/background-work/subagents/session-view.ts";
 import type { SubagentDetails } from "../../../../extensions/background-work/subagents/types.ts";
+import { installFakePiPackage } from "../../../helpers.ts";
 
 // The extension reads its config and resolves the agent directory when it
 // loads, so both are set before the import.
@@ -26,6 +27,7 @@ writeFileSync(
   join(agentDir, "agents", "reviewer.md"),
   "---\nname: reviewer\ndescription: reviews diffs\ntools: read\n---\nReview.",
 );
+installFakePiPackage(agentDir, "pi-smart-fetch");
 process.env.PI_CODING_AGENT_DIR = agentDir;
 // The extension starts children with the script Pi runs from; point it at
 // the fake RPC child.

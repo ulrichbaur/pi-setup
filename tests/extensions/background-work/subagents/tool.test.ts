@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { withTempDir } from "../../../helpers.ts";
+import { installFakePiPackage, withTempDir } from "../../../helpers.ts";
 import { startFakeModel, text } from "../../../tui/fake-model.ts";
 
 const exec = promisify(execFile);
@@ -26,6 +26,7 @@ test("print mode waits for a real subagent and hands its result to the parent", 
     const cwd = join(root, "project");
     await Promise.all([mkdir(agentDir), mkdir(sessions), mkdir(cwd)]);
     await writeFile(join(cwd, "notes.txt"), "a file to list\n");
+    installFakePiPackage(agentDir, "pi-smart-fetch");
 
     const { server, port } = await startFakeModel((messages) => {
       const system = text(messages.find((m) => m.role === "system")?.content);

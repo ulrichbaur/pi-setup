@@ -11,13 +11,15 @@
   and analyst for general-purpose independent analysis.
   Analyst uses the same read-only tools as scout: `read`, `grep`, `find`, `ls`,
   and `ask_parent`.
-  Researcher gets `web_search`, `web_fetch`, and `ask_parent`.
+  Researcher gets `web_search`, `web_fetch`, `batch_web_fetch`, and `ask_parent`.
+  The two fetch tools come from the user-installed pi-smart-fetch package,
+  which Pi's package manager locates.
   No subagent gets editing or shell tools.
 - The loader reads only the three named package Markdown files.
   External user and project agent files are never discovered or read.
   There are no overrides or agent-specific trust decisions.
-- A malformed package definition, unsupported tool, or missing tool extension
-  fails the load with the definition path.
+- A malformed package definition, unsupported tool, missing tool extension,
+  or tool package that is not installed fails the load with the definition path.
 - Optional `subagents.json` config selects model preferences for built-ins
   and sets concurrency, parallel task, and retention limits.
   Missing config uses defaults silently.
@@ -27,7 +29,8 @@
 
 - Start the child with the same Pi binary as the parent, in `--mode rpc`.
   Skills and discovered extensions stay off;
-  the agent's custom tools load with `--extension`.
+  the agent's custom tools load with `--extension`,
+  given an extension file or an installed package directory.
 - Use our own small client, not Pi's `RpcClient`.
   That client always spawns `node`, copies child stderr into the parent terminal,
   and stops waiting after 60 seconds.

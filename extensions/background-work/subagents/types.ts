@@ -4,6 +4,8 @@ export interface AgentDefinition {
   name: string;
   description: string;
   tools: string[];
+  /** Extension files or package directories that provide the custom tools. */
+  extensions: string[];
   modelPreferences: string[];
   systemPrompt: string;
 }

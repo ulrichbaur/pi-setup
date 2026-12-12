@@ -11,6 +11,7 @@ import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { installFakePiPackage } from "../helpers.ts";
 import { type Reply, type Script, startFakeModel, text } from "./fake-model.ts";
 
 // Drives the real Pi TUI in a private tmux server against a fake model.
@@ -213,6 +214,7 @@ before(async () => {
   agentDir = join(root, "agent");
   project = join(root, "project");
   mkdirSync(agentDir, { recursive: true });
+  installFakePiPackage(agentDir, "pi-smart-fetch");
   mkdirSync(project);
   writeFileSync(join(project, "notes.txt"), "a file to list\n");
 

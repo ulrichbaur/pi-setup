@@ -41,15 +41,16 @@ test("selects the first available preferred model then the parent", () => {
 
 test("selects custom tools for child Pi processes", () => {
   assert.deepEqual(
-    subagentToolSelectionArgs(["read", "web_search", "web_fetch"]),
-    ["--tools", "read,web_search,web_fetch"],
+    subagentToolSelectionArgs(["read", "web_search", "batch_web_fetch"]),
+    ["--tools", "read,web_search,batch_web_fetch"],
   );
   assert.deepEqual(subagentToolSelectionArgs([]), ["--no-tools"]);
 });
 
 test("child Pi processes run in RPC mode with the agent's settings", () => {
   const args = subagentArguments(
-    ["read", "web_search"],
+    ["read", "web_search", "web_fetch"],
+    ["/pkg/web-search/index.ts", "/agent/npm/node_modules/pi-smart-fetch"],
     "/tmp/scout.md",
     "openai/gpt-5",
     "high",
@@ -74,9 +75,16 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
     "--append-system-prompt",
     "/tmp/scout.md",
   ]);
-  assert.ok(args.some((arg) => arg.endsWith(join("web-search", "index.ts"))));
+  assert.deepEqual(args.slice(8, 14), [
+    "--tools",
+    "read,web_search,web_fetch",
+    "--extension",
+    "/pkg/web-search/index.ts",
+    "--extension",
+    "/agent/npm/node_modules/pi-smart-fetch",
+  ]);
   assert.ok(
-    !subagentArguments([], "/tmp/x.md", undefined, "off", []).includes(
+    !subagentArguments([], [], "/tmp/x.md", undefined, "off", []).includes(
       "--thinking",
     ),
   );
@@ -87,6 +95,7 @@ const AGENTS = [
     name: "scout",
     description: "recon",
     tools: ["read"],
+    extensions: [],
     modelPreferences: [],
     systemPrompt: "",
     source: "package" as const,
@@ -95,6 +104,7 @@ const AGENTS = [
     name: "worker",
     description: "edits",
     tools: ["read"],
+    extensions: [],
     modelPreferences: [],
     systemPrompt: "",
     source: "package" as const,

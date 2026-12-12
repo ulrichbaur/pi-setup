@@ -263,7 +263,7 @@ Only these built-in agents load.
 User `agents/` and project `.pi/agents/` files are ignored, including overrides.
 
 The scout reads code with `read`, `grep`, `find`, and `ls`.
-The researcher uses the web tools.
+The researcher uses `web_search`, `web_fetch`, and `batch_web_fetch`.
 The analyst independently investigates questions and assesses proposed solutions.
 It stays read-only with the same tools as the scout.
 All three can ask the parent with `ask_parent`.
@@ -274,8 +274,10 @@ An agent that needs an answer calls `ask_parent`, and its run ends with the ques
 The parent model answers by continuing the subagent's session,
 and it asks you only when it cannot answer itself.
 
-Subagents depend on the web-fetch and web-search extensions.
-A missing tool extension or unsupported tool fails at load with the agent file path.
+Subagents depend on the web-search extension and the pi-smart-fetch package.
+Subagents load pi-smart-fetch from where `pi install npm:pi-smart-fetch` put it for the user.
+A missing tool extension, a package that is not installed, or an unsupported tool
+fails at load with the agent file path.
 
 Each run saves its session in `subagents/sessions/` below the agent directory,
 apart from your normal sessions.

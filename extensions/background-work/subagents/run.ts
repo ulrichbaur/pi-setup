@@ -9,7 +9,7 @@ import {
   truncateHead,
 } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../../../lib/is-record.ts";
-import { CUSTOM_TOOL_EXTENSIONS, findAgent } from "./agents.ts";
+import { findAgent } from "./agents.ts";
 import type { Limiter } from "./limiter.ts";
 import { RpcChild, type RpcRecord } from "./rpc.ts";
 import { RunStop, type SubagentRun } from "./runs.ts";
@@ -189,6 +189,7 @@ export function selectSubagentModel(
 
 export function subagentArguments(
   tools: string[],
+  extensions: string[],
   systemPromptPath: string,
   selectedModel: string | undefined,
   thinkingLevel: string | undefined,
@@ -198,13 +199,8 @@ export function subagentArguments(
   args.push("--no-skills", "--no-extensions");
   args.push(...subagentToolSelectionArgs(tools));
 
-  const extensionPaths = new Set(
-    tools
-      .map((tool) => CUSTOM_TOOL_EXTENSIONS[tool])
-      .filter((extension): extension is string => Boolean(extension)),
-  );
-  for (const extensionPath of extensionPaths) {
-    args.push("--extension", extensionPath);
+  for (const extension of extensions) {
+    args.push("--extension", extension);
   }
 
   if (selectedModel) args.push("--model", selectedModel);
@@ -395,6 +391,7 @@ async function runAgent(
     const invocation = resolvePiInvocation(
       subagentArguments(
         agent.tools,
+        agent.extensions,
         promptPath,
         selectedModel,
         inheritThinkingLevel ? thinkingLevel : undefined,

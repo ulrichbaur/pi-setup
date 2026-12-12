@@ -1,7 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseFrontmatter } from "@earendil-works/pi-coding-agent";
+import {
+  DefaultPackageManager,
+  getAgentDir,
+  parseFrontmatter,
+  SettingsManager,
+} from "@earendil-works/pi-coding-agent";
 import { CONFIG_PATH, type SubagentConfig } from "./config.ts";
 import { AGENT_NAME_PATTERN } from "./sessions.ts";
 import type { AgentDefinition } from "./types.ts";
@@ -11,11 +16,33 @@ const PACKAGE_DIR = join(EXTENSION_DIR, "..", "..", "..");
 const AGENTS_DIR = join(EXTENSION_DIR, "agents");
 const AGENT_NAMES = ["scout", "researcher", "analyst"];
 const BUILTIN_TOOLS = new Set(["read", "grep", "find", "ls"]);
-export const CUSTOM_TOOL_EXTENSIONS: Record<string, string> = {
-  web_fetch: join(EXTENSION_DIR, "..", "..", "web-fetch", "index.ts"),
+const SMART_FETCH = "npm:pi-smart-fetch";
+
+/**
+ * Where each custom tool comes from: an extension file in this package,
+ * or the source of a Pi package the user installed.
+ */
+const CUSTOM_TOOL_SOURCES: Record<string, string> = {
+  web_fetch: SMART_FETCH,
+  batch_web_fetch: SMART_FETCH,
   web_search: join(EXTENSION_DIR, "..", "..", "web-search", "index.ts"),
   ask_parent: join(EXTENSION_DIR, "tools", "ask-parent.ts"),
 };
+
+/** Returns the directory of an installed Pi package, or undefined. */
+export type PackageLocator = (source: string) => string | undefined;
+
+/** Finds a package the user installed with `pi install`. */
+export function installedUserPackage(source: string): string | undefined {
+  const cwd = process.cwd();
+  const agentDir = getAgentDir();
+  const manager = new DefaultPackageManager({
+    cwd,
+    agentDir,
+    settingsManager: SettingsManager.create(cwd, agentDir),
+  });
+  return manager.getInstalledPath(source, "user");
+}
 
 function parseTools(value: unknown): string[] {
   const values = Array.isArray(value)
@@ -30,28 +57,44 @@ function parseTools(value: unknown): string[] {
 }
 
 /**
- * Rejects unknown tools and custom tools whose sibling extension is missing,
- * so a broken dependency fails when the extension loads rather than inside a
- * child process.
+ * Returns the extensions the child process loads for these tools.
+ * Unknown tools and missing extensions fail here, so a broken dependency
+ * fails when the extension loads rather than inside a child process.
  */
-export function assertSupportedTools(
+export function toolExtensions(
   fileName: string,
   tools: string[],
+  locate: PackageLocator = installedUserPackage,
   exists: (path: string) => boolean = existsSync,
 ): string[] {
+  const located = new Map<string, string | undefined>();
+  const extensions = new Set<string>();
   for (const tool of tools) {
-    const extensionPath = CUSTOM_TOOL_EXTENSIONS[tool];
-    if (!BUILTIN_TOOLS.has(tool) && !extensionPath) {
+    if (BUILTIN_TOOLS.has(tool)) continue;
+    const source = CUSTOM_TOOL_SOURCES[tool];
+    if (!source) {
       throw new Error(`${fileName}: unsupported subagent tool ${tool}`);
     }
-    if (extensionPath && !exists(extensionPath)) {
-      const shown = relative(PACKAGE_DIR, extensionPath);
+    if (source.startsWith("npm:")) {
+      if (!located.has(source)) located.set(source, locate(source));
+      const packageDir = located.get(source);
+      if (!packageDir) {
+        throw new Error(
+          `${fileName}: tool ${tool} needs the Pi package ${source}, which is not installed. Install it with: pi install ${source}`,
+        );
+      }
+      extensions.add(packageDir);
+      continue;
+    }
+    if (!exists(source)) {
+      const shown = relative(PACKAGE_DIR, source);
       throw new Error(
         `${fileName}: tool ${tool} needs ${shown}, which is missing`,
       );
     }
+    extensions.add(source);
   }
-  return tools;
+  return [...extensions];
 }
 
 /** Agent names become part of session ids, so they use a restricted set. */
@@ -64,7 +107,10 @@ export function assertAgentName(fileName: string, name: string): string {
   return name;
 }
 
-export function loadAgents(config: SubagentConfig): AgentDefinition[] {
+export function loadAgents(
+  config: SubagentConfig,
+  locate: PackageLocator = installedUserPackage,
+): AgentDefinition[] {
   const agents = AGENT_NAMES.map((name): AgentDefinition => {
     const file = join(AGENTS_DIR, `${name}.md`);
     const label = file;
@@ -77,10 +123,12 @@ export function loadAgents(config: SubagentConfig): AgentDefinition[] {
     ) {
       throw new Error(`${label}: an agent needs a name and a description`);
     }
+    const tools = parseTools(frontmatter.tools);
     return {
       name: assertAgentName(label, frontmatter.name),
       description: frontmatter.description,
-      tools: assertSupportedTools(label, parseTools(frontmatter.tools)),
+      tools,
+      extensions: toolExtensions(label, tools, locate),
       modelPreferences: config.agents[frontmatter.name]?.models ?? [],
       systemPrompt: body,
     };
