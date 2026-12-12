@@ -20,7 +20,7 @@ export interface SubagentConfig {
 export const DEFAULT_CONFIG: SubagentConfig = {
   maxConcurrency: 4,
   maxParallelTasks: 8,
-  sessionRetentionDays: 90,
+  sessionRetentionDays: 365,
   agents: {},
 };
 

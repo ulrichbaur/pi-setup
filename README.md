@@ -321,7 +321,7 @@ It overrides these built-in defaults:
 
 - at most 4 subagents running at once across the session
 - at most 8 parallel tasks in one call
-- sessions kept for 90 days; older ones are deleted when Pi starts
+- sessions kept for 365 days; older ones are deleted when Pi starts
 - no model preferences
 
 Each agent may set a `models` array of `provider/model` IDs.
@@ -347,7 +347,7 @@ Malformed config and unknown agent names fail at load with the config path.
 {
   "maxConcurrency": 4,
   "maxParallelTasks": 8,
-  "sessionRetentionDays": 90,
+  "sessionRetentionDays": 365,
   "agents": {
     "analyst": {
       "models": ["provider/model-id", "other-provider/fallback-model"]

@@ -26,7 +26,7 @@ test("accepts inherited and preferred subagent models", () => {
     {
       maxConcurrency: 3,
       maxParallelTasks: 6,
-      sessionRetentionDays: 90,
+      sessionRetentionDays: 365,
       agents: {
         scout: { models: [] },
         worker: {
@@ -55,7 +55,7 @@ test("fills omitted subagent config fields with defaults", () => {
     {
       maxConcurrency: DEFAULT_CONFIG.maxConcurrency,
       maxParallelTasks: DEFAULT_CONFIG.maxParallelTasks,
-      sessionRetentionDays: 90,
+      sessionRetentionDays: 365,
       agents: { worker: { models: ["a/b"] } },
     },
   );
