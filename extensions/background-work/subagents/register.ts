@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import {
   type ExtensionAPI,
   getAgentDir,
@@ -24,6 +25,7 @@ import { findSession, pruneSessions } from "./sessions.ts";
 import { statusTool, watchSubagentStatus } from "./status.ts";
 import { stopTool } from "./stop.ts";
 import { extensionTool, type ToolServices } from "./tool.ts";
+import { inScope } from "./tools/scope.ts";
 import {
   type AgentResult,
   type Delivery,
@@ -154,6 +156,22 @@ export function registerSubagents(
       return container;
     },
   );
+  // The parent stays out of the files a running implementer may change,
+  // whichever extension provides its edit and write tools.
+  pi.on("tool_call", (event, ctx) => {
+    if (event.toolName !== "edit" && event.toolName !== "write") return;
+    const input = event.input as { path?: unknown };
+    if (typeof input.path !== "string") return;
+    const target = resolve(ctx.cwd, input.path);
+    for (const run of registry.list()) {
+      const { scope, sessionId } = run.result;
+      if (!scope || !isActive(run) || !inScope(target, scope)) continue;
+      return {
+        block: true,
+        reason: `${input.path} is in the scope of running implementer ${sessionId}. Wait for its result, stop it, or change other files.`,
+      };
+    }
+  });
   let disposeStatus: (() => void) | undefined;
   pi.on("session_shutdown", () => {
     closed = true;

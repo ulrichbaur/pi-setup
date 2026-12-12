@@ -46,7 +46,7 @@ const { registerSubagents: subagents } = await import(
 const { renderDetails } = await import(
   "../../../../extensions/background-work/subagents/render.ts"
 );
-const { RunRegistry } = await import(
+const { RunRegistry, isActive } = await import(
   "../../../../extensions/background-work/subagents/runs.ts"
 );
 const { RESULT_MESSAGE_TYPE } = await import(
@@ -432,6 +432,40 @@ test("an implementer's scope may not overlap another writer's", {
     );
     await run({ agent: "implementer", task: "fix b", scope: ["src/b"] });
     assert.equal(registry.list().length, 2);
+  } finally {
+    handlers.session_shutdown({ reason: "quit" });
+    delete process.env.FAKE_PI_MODE;
+  }
+});
+
+test("the parent may not edit files in a running implementer's scope", {
+  timeout: 8_000,
+}, async () => {
+  process.env.FAKE_PI_MODE = "hang";
+  const { run, registry, handlers } = load();
+  const edit = (toolName: string, path: unknown) =>
+    (
+      handlers.tool_call as unknown as (
+        event: unknown,
+        ctx: unknown,
+      ) => { block: boolean; reason: string } | undefined
+    )({ toolName, input: { path } }, { cwd: process.cwd() });
+  try {
+    await run({ agent: "implementer", task: "fix a", scope: ["src/a"] });
+    const [running] = registry.list();
+    const blocked = edit("edit", "src/a/x.ts");
+    assert.equal(blocked?.block, true);
+    assert.equal(
+      blocked?.reason,
+      `src/a/x.ts is in the scope of running implementer ${running.result.sessionId}. Wait for its result, stop it, or change other files.`,
+    );
+    assert.equal(edit("write", join(process.cwd(), "src/a"))?.block, true);
+    assert.equal(edit("edit", "src/b/x.ts"), undefined);
+    assert.equal(edit("read", "src/a/x.ts"), undefined);
+    // Once the implementer stops, its files are free again.
+    registry.stop(running);
+    await until(() => !isActive(running));
+    assert.equal(edit("edit", "src/a/x.ts"), undefined);
   } finally {
     handlers.session_shutdown({ reason: "quit" });
     delete process.env.FAKE_PI_MODE;
