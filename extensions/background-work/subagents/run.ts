@@ -195,6 +195,28 @@ export function selectSubagentModel(
   return preferences.find((model) => availableModels.has(model)) ?? parentModel;
 }
 
+/**
+ * Finds the loaded skills a task names. A name Pi has not loaded fails,
+ * so a subagent never works without the method it was meant to use.
+ */
+export function namedSkills(
+  names: readonly string[],
+  loaded: readonly NamedSkill[],
+): NamedSkill[] {
+  return names.map((name) => {
+    const skill = loaded.find((candidate) => candidate.name === name);
+    if (!skill) {
+      const known = loaded.map((candidate) => candidate.name).sort();
+      throw new Error(
+        known.length
+          ? `Skill ${name} is not loaded. Loaded skills: ${known.join(", ")}`
+          : `Skill ${name} is not loaded: Pi has no skills loaded`,
+      );
+    }
+    return { name: skill.name, filePath: skill.filePath };
+  });
+}
+
 /** Rejects a requested model that is malformed or has no credentials. */
 export function assertAvailableModel(
   model: string,
@@ -217,6 +239,7 @@ export function assertAvailableModel(
 export function subagentArguments(
   tools: string[],
   extensions: string[],
+  skills: readonly NamedSkill[],
   systemPromptPath: string,
   selectedModel: string | undefined,
   thinkingLevel: string | undefined,
@@ -228,6 +251,9 @@ export function subagentArguments(
 
   for (const extension of extensions) {
     args.push("--extension", extension);
+  }
+  for (const skill of skills) {
+    args.push("--skill", skill.filePath);
   }
 
   if (selectedModel) args.push("--model", selectedModel);
@@ -242,7 +268,31 @@ export interface TaskRequest {
   cwd?: string;
   session?: string;
   model?: string;
+  skills?: string[];
   timeoutMs?: number;
+}
+
+/** A skill the parent named for a task, and the file Pi loaded it from. */
+export interface NamedSkill {
+  name: string;
+  filePath: string;
+}
+
+/**
+ * The prompt a child receives. Named skills come with the instruction
+ * for skills written for a conversation with the user.
+ */
+export function taskMessage(
+  task: string,
+  skills: readonly NamedSkill[],
+): string {
+  if (!skills.length) return `Task: ${task}`;
+  const names = skills.map((skill) => skill.name).join(", ");
+  return [
+    `Task: ${task}`,
+    `Apply these skills: ${names}. Read each skill's instructions before you start.`,
+    "Skills may describe a conversation with the user. Do their analysis steps and return the results; skip the discussion steps, which the parent handles.",
+  ].join("\n\n");
 }
 
 interface RunPlan {
@@ -251,6 +301,7 @@ interface RunPlan {
   cwd: string;
   target: SessionTarget;
   model?: string;
+  skills?: NamedSkill[];
 }
 
 export function planRun(
@@ -426,6 +477,7 @@ async function runAgent(
       subagentArguments(
         agent.tools,
         agent.extensions,
+        plan.skills ?? [],
         promptPath,
         selectedModel,
         thinkingLevel,
@@ -474,7 +526,7 @@ async function runAgent(
     try {
       const data = await child.send({
         type: "prompt",
-        message: `Task: ${task}`,
+        message: taskMessage(task, plan.skills ?? []),
       });
       const disposition = isRecord(data) ? data.disposition : undefined;
       if (disposition !== "started") {

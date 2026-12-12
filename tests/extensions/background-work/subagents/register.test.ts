@@ -340,6 +340,31 @@ test("a named model runs with the thinking level its settings give it", async ()
   );
 });
 
+test("a task can name only skills that Pi loaded for the session", async () => {
+  const { run, handlers, registry } = load();
+  handlers.before_agent_start({
+    systemPromptOptions: {
+      skills: [
+        {
+          name: "review",
+          filePath: "/skills/review/SKILL.md",
+          description: "Review code",
+        },
+      ],
+    },
+  });
+  await assert.rejects(
+    run({ agent: "analyst", task: "review", skills: ["reviw"] }, "print"),
+    { message: "Skill reviw is not loaded. Loaded skills: review" },
+  );
+  assert.equal(registry.list().length, 0);
+  const result = await run(
+    { agent: "analyst", task: "review", skills: ["review"] },
+    "print",
+  );
+  assert.equal(result.details.results[0].progress.status, "completed");
+});
+
 test("an unavailable model fails the call before any run starts", async () => {
   const { run, registry } = load();
   await assert.rejects(

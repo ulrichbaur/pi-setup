@@ -6,10 +6,12 @@ import {
   applyEvent,
   assertAvailableModel,
   finalStatus,
+  namedSkills,
   planRun,
   selectSubagentModel,
   subagentArguments,
   subagentToolSelectionArgs,
+  taskMessage,
 } from "../../../../extensions/background-work/subagents/run.ts";
 import { withTempDir } from "../../../helpers.ts";
 
@@ -75,6 +77,7 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
       "/agent/npm/node_modules/pi-web-search",
       "/agent/npm/node_modules/pi-smart-fetch",
     ],
+    [{ name: "review", filePath: "/skills/review/SKILL.md" }],
     "/tmp/scout.md",
     "openai/gpt-5",
     "high",
@@ -99,22 +102,58 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
     "--append-system-prompt",
     "/tmp/scout.md",
   ]);
-  assert.deepEqual(args.slice(8, 14), [
+  assert.deepEqual(args.slice(8, 16), [
     "--tools",
     "read,web_search,web_fetch",
     "--extension",
     "/agent/npm/node_modules/pi-web-search",
     "--extension",
     "/agent/npm/node_modules/pi-smart-fetch",
+    "--skill",
+    "/skills/review/SKILL.md",
   ]);
   assert.ok(
-    subagentArguments([], [], "/tmp/x.md", "a/b", "off", []).includes("off"),
-  );
-  assert.ok(
-    !subagentArguments([], [], "/tmp/x.md", undefined, undefined, []).includes(
-      "--thinking",
+    subagentArguments([], [], [], "/tmp/x.md", "a/b", "off", []).includes(
+      "off",
     ),
   );
+  assert.ok(
+    !subagentArguments(
+      [],
+      [],
+      [],
+      "/tmp/x.md",
+      undefined,
+      undefined,
+      [],
+    ).includes("--thinking"),
+  );
+});
+
+test("a task names its skills and how to apply conversation steps", () => {
+  assert.equal(taskMessage("look around", []), "Task: look around");
+  const message = taskMessage("review the branch", [
+    { name: "review", filePath: "/skills/review/SKILL.md" },
+    { name: "security-review", filePath: "/skills/security/SKILL.md" },
+  ]);
+  assert.match(message, /^Task: review the branch\n\n/);
+  assert.match(message, /Apply these skills: review, security-review\./);
+  assert.match(message, /skip the discussion steps, which the parent handles/);
+});
+
+test("named skills must be loaded", () => {
+  const loaded = [
+    { name: "review", filePath: "/skills/review/SKILL.md" },
+    { name: "commit", filePath: "/skills/commit/SKILL.md" },
+  ];
+  assert.deepEqual(namedSkills(["review"], loaded), [loaded[0]]);
+  assert.deepEqual(namedSkills([], loaded), []);
+  assert.throws(() => namedSkills(["reviw"], loaded), {
+    message: "Skill reviw is not loaded. Loaded skills: commit, review",
+  });
+  assert.throws(() => namedSkills(["review"], []), {
+    message: "Skill review is not loaded: Pi has no skills loaded",
+  });
 });
 
 const AGENTS = [

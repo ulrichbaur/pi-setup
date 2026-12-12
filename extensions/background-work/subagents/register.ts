@@ -18,6 +18,7 @@ import { loadConfig } from "./config.ts";
 import { Limiter } from "./limiter.ts";
 import { combinedText, renderDetails } from "./render.ts";
 import { interruptedResults, savedRuns, validResults } from "./restore.ts";
+import type { NamedSkill } from "./run.ts";
 import { isActive, RunRegistry, type SubagentRun } from "./runs.ts";
 import { findSession, pruneSessions } from "./sessions.ts";
 import { statusTool, watchSubagentStatus } from "./status.ts";
@@ -93,10 +94,18 @@ export function registerSubagents(
     usages.set(result.id, usage);
     reportCost();
   };
+  // Pi offers the loaded skills to tools only through the agent start.
+  let loadedSkills: NamedSkill[] = [];
+  pi.on("before_agent_start", (event) => {
+    loadedSkills = (event.systemPromptOptions.skills ?? []).map(
+      ({ name, filePath }) => ({ name, filePath }),
+    );
+  });
   // Follows the user's setting, which the TUI also changes at runtime.
   const hideThinking = () => pi.getSettings().hideThinkingBlock === true;
   const services: ToolServices = {
     recordUsage,
+    loadedSkills: () => loadedSkills,
     registry,
     delivery,
     hideThinking,

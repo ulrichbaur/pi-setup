@@ -14,6 +14,8 @@ import {
 import { validResults } from "./restore.ts";
 import {
   assertAvailableModel,
+  type NamedSkill,
+  namedSkills,
   type ParentUI,
   pendingResult,
   planRun,
@@ -38,6 +40,9 @@ const SESSION_DESCRIPTION =
 const modelSchema = (description: string) =>
   Type.Optional(Type.String({ description }));
 
+const skillsSchema = (description: string) =>
+  Type.Optional(Type.Array(Type.String(), { description }));
+
 const timeoutSchema = (description: string) =>
   Type.Optional(
     Type.Integer({
@@ -59,6 +64,7 @@ const TaskSchema = Type.Object({
   ),
   session: Type.Optional(Type.String({ description: SESSION_DESCRIPTION })),
   model: modelSchema("Model for this task as provider/id"),
+  skills: skillsSchema("Skills this task's subagent applies, by name"),
   timeoutMs: timeoutSchema(
     "Override the runtime limit for this task. Use 0 to disable it.",
   ),
@@ -74,6 +80,8 @@ export interface ToolServices {
   // The user's enabledModels from Pi's settings, offered as model examples.
   enabledModels: readonly string[];
   recordUsage: (result: AgentResult) => void;
+  // The skills Pi loaded for the parent session.
+  loadedSkills: () => readonly NamedSkill[];
 }
 
 export function extensionTool(
@@ -88,6 +96,7 @@ export function extensionTool(
     limiter,
     enabledModels,
     recordUsage,
+    loadedSkills,
   } = services;
   const modelExamples = enabledModels.length
     ? ` The user's enabled models: ${enabledModels.join(", ")}.`
@@ -107,6 +116,7 @@ export function extensionTool(
       "Use subagent tasks for independent parallel delegations.",
       "Pick the agent by the difficulty of the task: scout for lookups and recon, analyst for work that needs judgment, such as reviews.",
       "Set model only when the user names a model for the subagent. Otherwise the agent's configured model applies.",
+      "Set skills when the user names a skill for the subagent, or when one of your available skills fits its task, such as a review skill for a review.",
       "To continue an earlier subagent with its context, pass its session id and a follow-up task instead of restating the context.",
       "When a subagent result ends with a question, answer it yourself by continuing that subagent with its session id and your answer as the task. Ask the user only when you cannot answer it.",
       "In the terminal and in RPC mode, subagents run in the background: the tool returns at once, and each run's result arrives later as a message. Continue with other work and do not poll for it. In print and JSON mode, the tool waits and returns the results.",
@@ -136,6 +146,9 @@ export function extensionTool(
       model: modelSchema(
         "Model as provider/id for every task without its own model",
       ),
+      skills: skillsSchema(
+        "Skills, by name, for every task without its own skills",
+      ),
       timeoutMs: timeoutSchema(
         `Maximum runtime in milliseconds for each subagent. Defaults to ${DEFAULT_TIMEOUT_MS} (30 minutes). Use 0 to disable it.`,
       ),
@@ -149,6 +162,7 @@ export function extensionTool(
         cwd?: string;
         session?: string;
         model?: string;
+        skills?: string[];
         timeoutMs?: number;
       },
       signal: AbortSignal | undefined,
@@ -196,6 +210,7 @@ export function extensionTool(
       ).map((request) => ({
         ...request,
         model: request.model ?? params.model,
+        skills: request.skills ?? params.skills,
       }));
       if (requests.length > config.maxParallelTasks) {
         throw new Error(
@@ -225,9 +240,13 @@ export function extensionTool(
       for (const { model } of requests) {
         if (model) assertAvailableModel(model, availableModels, enabledModels);
       }
-      const plans = requests.map((request) =>
-        planRun(request, agents, ctx.cwd),
+      const skills = requests.map((request) =>
+        namedSkills(request.skills ?? [], loadedSkills()),
       );
+      const plans = requests.map((request, index) => ({
+        ...planRun(request, agents, ctx.cwd),
+        skills: skills[index],
+      }));
       const ids = plans.map((plan) => plan.target.id);
       ids.forEach((id, index) => {
         if (registry.active(id) || ids.indexOf(id) !== index) {

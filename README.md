@@ -351,6 +351,14 @@ Each run uses the thinking level your Pi settings give its model:
 its entry in `modelThinkingLevels`, otherwise `defaultThinkingLevel`.
 This also applies when a session is continued, even on another model.
 The result header shows the model and thinking level of each run.
+
+A `subagent` call can also name skills, once or per task,
+for example when you ask for "a review of this branch with the review skill in a subagent".
+The subagent loads only the named skills and is told to apply them.
+Skills written for a conversation with you still work:
+the subagent does their analysis steps and returns the results,
+and the parent discusses them with you.
+A name that Pi has not loaded fails the call before any subagent starts.
 Only `scout`, `researcher`, and `analyst` may appear under `agents`.
 Malformed config and unknown agent names fail at load with the config path.
 
