@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import {
   DEFAULT_MAX_BYTES,
   DEFAULT_MAX_LINES,
@@ -10,7 +10,7 @@ import {
   truncateHead,
 } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../../../lib/is-record.ts";
-import { findAgent } from "./agents.ts";
+import { canEdit, findAgent } from "./agents.ts";
 import type { Limiter } from "./limiter.ts";
 import { RpcChild, type RpcRecord } from "./rpc.ts";
 import { RunStop, type SubagentRun } from "./runs.ts";
@@ -25,6 +25,7 @@ import {
   sessionName,
 } from "./sessions.ts";
 import type { ThinkingLevelFor } from "./thinking.ts";
+import { SCOPE_FLAG } from "./tools/scope.ts";
 import {
   applyTranscriptEvent,
   contentText,
@@ -236,29 +237,34 @@ export function assertAvailableModel(
   );
 }
 
-export function subagentArguments(
-  tools: string[],
-  extensions: string[],
-  skills: readonly NamedSkill[],
-  systemPromptPath: string,
-  selectedModel: string | undefined,
-  thinkingLevel: string | undefined,
-  sessionArgs: string[],
-): string[] {
-  const args = ["--mode", "rpc", ...sessionArgs];
-  args.push("--no-skills", "--no-extensions");
-  args.push(...subagentToolSelectionArgs(tools));
+export interface SubagentArgumentOptions {
+  tools: string[];
+  extensions: string[];
+  skills: readonly NamedSkill[];
+  // Absolute paths that an implementer's edit and write may change.
+  scope?: readonly string[];
+  systemPromptPath: string;
+  model?: string;
+  thinkingLevel?: string;
+  sessionArgs: string[];
+}
 
-  for (const extension of extensions) {
+export function subagentArguments(options: SubagentArgumentOptions): string[] {
+  const args = ["--mode", "rpc", ...options.sessionArgs];
+  args.push("--no-skills", "--no-extensions");
+  args.push(...subagentToolSelectionArgs(options.tools));
+  for (const extension of options.extensions) {
     args.push("--extension", extension);
   }
-  for (const skill of skills) {
+  for (const skill of options.skills) {
     args.push("--skill", skill.filePath);
   }
-
-  if (selectedModel) args.push("--model", selectedModel);
-  if (thinkingLevel) args.push("--thinking", thinkingLevel);
-  args.push("--append-system-prompt", systemPromptPath);
+  if (options.scope) {
+    args.push(`--${SCOPE_FLAG}`, JSON.stringify(options.scope));
+  }
+  if (options.model) args.push("--model", options.model);
+  if (options.thinkingLevel) args.push("--thinking", options.thinkingLevel);
+  args.push("--append-system-prompt", options.systemPromptPath);
   return args;
 }
 
@@ -269,6 +275,7 @@ export interface TaskRequest {
   session?: string;
   model?: string;
   skills?: string[];
+  scope?: string[];
   timeoutMs?: number;
 }
 
@@ -302,6 +309,33 @@ interface RunPlan {
   target: SessionTarget;
   model?: string;
   skills?: NamedSkill[];
+  // Absolute paths; set for agents that edit files, which need a scope.
+  scope?: string[];
+}
+
+/**
+ * An agent that edits files needs a scope, resolved against the run's
+ * working directory. Other agents take none.
+ */
+function planScope(
+  agent: AgentDefinition,
+  scope: string[] | undefined,
+  cwd: string,
+): string[] | undefined {
+  if (!canEdit(agent)) {
+    if (scope?.length) {
+      throw new Error(
+        `${agent.name} takes no scope; only implementer changes files`,
+      );
+    }
+    return undefined;
+  }
+  if (!scope?.length) {
+    throw new Error(
+      `${agent.name} needs a scope: the files and directories it may change`,
+    );
+  }
+  return scope.map((path) => resolve(cwd, path));
 }
 
 export function planRun(
@@ -314,11 +348,13 @@ export function planRun(
   if (!session) {
     if (!request.agent) throw new Error("Provide an agent or a session");
     const agent = findAgent(agents, request.agent);
+    const cwd = request.cwd ?? defaultCwd;
     return {
       agent,
       task,
       model: request.model,
-      cwd: request.cwd ?? defaultCwd,
+      scope: planScope(agent, request.scope, cwd),
+      cwd,
       target: {
         kind: "new",
         id: newSessionId(agent.name),
@@ -343,11 +379,14 @@ export function planRun(
   if (!path) {
     throw new Error(`Unknown subagent session ${session} in ${directory}`);
   }
+  const agent = findAgent(agents, agentName);
+  const cwd = readSessionCwd(path);
   return {
-    agent: findAgent(agents, agentName),
+    agent,
     task,
     model: request.model,
-    cwd: readSessionCwd(path),
+    scope: planScope(agent, request.scope, cwd),
+    cwd,
     target: { kind: "resume", id: session, path },
   };
 }
@@ -474,15 +513,16 @@ async function runAgent(
     });
     signal.throwIfAborted();
     const invocation = resolvePiInvocation(
-      subagentArguments(
-        agent.tools,
-        agent.extensions,
-        plan.skills ?? [],
-        promptPath,
-        selectedModel,
+      subagentArguments({
+        tools: agent.tools,
+        extensions: agent.extensions,
+        skills: plan.skills ?? [],
+        scope: plan.scope,
+        systemPromptPath: promptPath,
+        model: selectedModel,
         thinkingLevel,
-        sessionArguments(target),
-      ),
+        sessionArgs: sessionArguments(target),
+      }),
     );
     const child = new RpcChild(invocation.command, invocation.args, cwd);
 

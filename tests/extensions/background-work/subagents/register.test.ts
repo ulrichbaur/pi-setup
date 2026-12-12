@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { after, test } from "node:test";
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import type { SubagentDetails } from "../../../../extensions/background-work/subagents/types.ts";
@@ -363,6 +363,44 @@ test("a task can name only skills that Pi loaded for the session", async () => {
     "print",
   );
   assert.equal(result.details.results[0].progress.status, "completed");
+});
+
+test("implementers run within a scope, at most two at once", {
+  timeout: 8_000,
+}, async () => {
+  process.env.FAKE_PI_MODE = "hang";
+  const { run, registry, handlers } = load();
+  try {
+    await assert.rejects(run({ agent: "implementer", task: "fix" }), {
+      message:
+        "implementer needs a scope: the files and directories it may change",
+    });
+    await run({
+      tasks: [
+        { agent: "implementer", task: "fix a", scope: ["src/a"] },
+        { agent: "implementer", task: "fix b", scope: ["src/b"] },
+      ],
+    });
+    const scopes = registry.list().map((run) => run.result.scope);
+    assert.deepEqual(
+      scopes.map((scope) =>
+        scope?.map((path) => relative(process.cwd(), path)),
+      ),
+      [["src/b"], ["src/a"]],
+    );
+    await assert.rejects(
+      run({ agent: "implementer", task: "fix c", scope: ["src/c"] }),
+      {
+        message:
+          "At most 2 implementers may run at once; 2 already run and this call starts 1",
+      },
+    );
+    // Agents that do not edit are not limited by it.
+    await run({ agent: "scout", task: "look around" });
+  } finally {
+    handlers.session_shutdown({ reason: "quit" });
+    delete process.env.FAKE_PI_MODE;
+  }
 });
 
 test("an unavailable model fails the call before any run starts", async () => {

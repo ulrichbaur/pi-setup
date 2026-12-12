@@ -24,7 +24,12 @@ import {
   runOne,
   type TaskRequest,
 } from "./run.ts";
-import { type RunRegistry, type SubagentRun, stoppedBy } from "./runs.ts";
+import {
+  isActive,
+  type RunRegistry,
+  type SubagentRun,
+  stoppedBy,
+} from "./runs.ts";
 import { sessionAgent } from "./sessions.ts";
 import { settingsThinkingLevel } from "./thinking.ts";
 import type {
@@ -39,6 +44,9 @@ const SESSION_DESCRIPTION =
 
 const modelSchema = (description: string) =>
   Type.Optional(Type.String({ description }));
+
+const scopeSchema = (description: string) =>
+  Type.Optional(Type.Array(Type.String(), { description }));
 
 const skillsSchema = (description: string) =>
   Type.Optional(Type.Array(Type.String(), { description }));
@@ -65,6 +73,9 @@ const TaskSchema = Type.Object({
   session: Type.Optional(Type.String({ description: SESSION_DESCRIPTION })),
   model: modelSchema("Model for this task as provider/id"),
   skills: skillsSchema("Skills this task's subagent applies, by name"),
+  scope: scopeSchema(
+    "Implementer only: files and directories it may change, relative to its working directory",
+  ),
   timeoutMs: timeoutSchema(
     "Override the runtime limit for this task. Use 0 to disable it.",
   ),
@@ -117,6 +128,7 @@ export function extensionTool(
       "Pick the agent by the difficulty of the task: scout for lookups and recon, analyst for work that needs judgment, such as reviews.",
       "Set model only when the user names a model for the subagent. Otherwise the agent's configured model applies.",
       "Set skills when the user names a skill for the subagent, or when one of your available skills fits its task, such as a review skill for a review.",
+      "Delegate only well-specified changes to implementer, and give it a scope: the files and directories it may change. Do not edit files in a running implementer's scope yourself.",
       "To continue an earlier subagent with its context, pass its session id and a follow-up task instead of restating the context.",
       "When a subagent result ends with a question, answer it yourself by continuing that subagent with its session id and your answer as the task. Ask the user only when you cannot answer it.",
       "In the terminal and in RPC mode, subagents run in the background: the tool returns at once, and each run's result arrives later as a message. Continue with other work and do not poll for it. In print and JSON mode, the tool waits and returns the results.",
@@ -149,6 +161,9 @@ export function extensionTool(
       skills: skillsSchema(
         "Skills, by name, for every task without its own skills",
       ),
+      scope: scopeSchema(
+        "Implementer only: files and directories it may change, in single mode",
+      ),
       timeoutMs: timeoutSchema(
         `Maximum runtime in milliseconds for each subagent. Defaults to ${DEFAULT_TIMEOUT_MS} (30 minutes). Use 0 to disable it.`,
       ),
@@ -163,6 +178,7 @@ export function extensionTool(
         session?: string;
         model?: string;
         skills?: string[];
+        scope?: string[];
         timeoutMs?: number;
       },
       signal: AbortSignal | undefined,
@@ -205,6 +221,7 @@ export function extensionTool(
                 task: params.task as string,
                 cwd: params.cwd,
                 session: params.session,
+                scope: params.scope,
               },
             ]
       ).map((request) => ({
@@ -247,6 +264,15 @@ export function extensionTool(
         ...planRun(request, agents, ctx.cwd),
         skills: skills[index],
       }));
+      const running = registry
+        .list()
+        .filter((run) => isActive(run) && run.result.scope).length;
+      const starting = plans.filter((plan) => plan.scope).length;
+      if (starting && running + starting > config.maxImplementers) {
+        throw new Error(
+          `At most ${config.maxImplementers} implementers may run at once; ${running} already run and this call starts ${starting}`,
+        );
+      }
       const ids = plans.map((plan) => plan.target.id);
       ids.forEach((id, index) => {
         if (registry.active(id) || ids.indexOf(id) !== index) {
@@ -258,12 +284,15 @@ export function extensionTool(
         ? `${ctx.model.provider}/${ctx.model.id}`
         : undefined;
       const runs: SubagentRun[] = plans.map((plan) => ({
-        result: pendingResult(
-          plan.agent.name,
-          plan.task,
-          plan.target.id,
-          background ? randomUUID() : undefined,
-        ),
+        result: {
+          ...pendingResult(
+            plan.agent.name,
+            plan.task,
+            plan.target.id,
+            background ? randomUUID() : undefined,
+          ),
+          ...(plan.scope && { scope: plan.scope }),
+        },
         stop: new AbortController(),
       }));
       const update = () => {

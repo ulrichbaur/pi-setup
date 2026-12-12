@@ -28,9 +28,22 @@ test("only the built-in agents load with configured models", () => {
   );
   assert.deepEqual(agents.map((agent) => agent.name).sort(), [
     "analyst",
+    "implementer",
     "researcher",
     "scout",
   ]);
+  const implementer = agents.find((agent) => agent.name === "implementer")!;
+  assert.deepEqual(implementer.tools, [
+    "read",
+    "grep",
+    "find",
+    "ls",
+    "bash",
+    "edit",
+    "write",
+    "ask_parent",
+  ]);
+  assert.ok(implementer.extensions.some((path) => path.endsWith("scope.ts")));
   const analyst = agents.find((agent) => agent.name === "analyst")!;
   const scout = agents.find((agent) => agent.name === "scout")!;
   const researcher = agents.find((agent) => agent.name === "researcher")!;
@@ -100,8 +113,8 @@ test("a listed extension that is not installed makes the agents with bash unavai
   assert.equal(reason("researcher"), undefined);
 });
 
-test("editing and unsupported tools fail at load with a path", () => {
-  for (const tool of ["write", "edit", "safe_bash", "unknown"]) {
+test("unsupported tools fail at load with a path", () => {
+  for (const tool of ["safe_bash", "unknown"]) {
     assert.throws(
       () => resolveTools("/agents/scout.md", ["read", tool], installed),
       { message: `/agents/scout.md: unsupported subagent tool ${tool}` },
@@ -152,7 +165,8 @@ test("an agent whose tool package is not installed is unavailable", () => {
   assert.equal(unavailableReason(researcher), reason);
   assert.throws(() => findAgent(agents, "researcher"), { message: reason });
   assert.throws(() => findAgent(agents, "worker"), {
-    message: "Unknown agent worker. Available agents: scout, analyst",
+    message:
+      "Unknown agent worker. Available agents: scout, analyst, implementer",
   });
 
   const scout = findAgent(agents, "scout");

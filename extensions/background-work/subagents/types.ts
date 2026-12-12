@@ -61,6 +61,8 @@ export interface AgentResult {
   exitCode: number;
   model?: string;
   thinkingLevel?: string;
+  // The absolute paths an implementer run may change.
+  scope?: string[];
   usage: UsageStats;
   progress: AgentProgress;
   // Identifies the run in its usage entries; a background run's equals its runId.

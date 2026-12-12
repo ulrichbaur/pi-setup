@@ -256,7 +256,7 @@ The result and log remain available in `/tasks`.
 
 #### Subagents
 
-The `subagent` tool runs scout, researcher, and analyst agents in isolated Pi processes,
+The `subagent` tool runs scout, researcher, analyst, and implementer agents in isolated Pi processes,
 in single or parallel mode.
 Only these built-in agents load.
 User `agents/` and project `.pi/agents/` files are ignored, including overrides.
@@ -267,8 +267,17 @@ It has the same tools as the scout.
 Both use `bash` to inspect and verify, for example to run tests or read git history.
 They are told not to change project files; this is an instruction, not an enforced limit.
 The researcher uses `web_search`, `web_fetch`, and `batch_web_fetch`, and has no shell.
-All three can ask the parent with `ask_parent`.
-Subagents have no editing tools.
+The implementer makes well-specified changes that the parent delegates.
+It has the scout's tools plus `edit` and `write`.
+Each implementer task names a scope: the files and directories it may change, relative to its working directory.
+`edit` and `write` refuse paths outside the scope;
+`bash` is told to stay within it, which is an instruction, not an enforced limit.
+A change that belongs outside the scope is reported instead of made,
+and the implementer asks the parent when it cannot finish without it.
+Continuing an implementer's session names a scope again.
+At most two implementers run at once; `maxImplementers` changes that.
+All four agents can ask the parent with `ask_parent`.
+Only the implementer has editing tools.
 Subagents never ask you questions.
 An agent that needs an answer calls `ask_parent`, and its run ends with the question.
 The parent model answers by continuing the subagent's session,
@@ -323,6 +332,7 @@ It overrides these built-in defaults:
 
 - at most 4 subagents running at once across the session
 - at most 8 parallel tasks in one call
+- at most 2 implementers running at once
 - sessions kept for 365 days; older ones are deleted when Pi starts
 - no extensions loaded into subagents
 - no model preferences
@@ -359,13 +369,14 @@ Skills written for a conversation with you still work:
 the subagent does their analysis steps and returns the results,
 and the parent discusses them with you.
 A name that Pi has not loaded fails the call before any subagent starts.
-Only `scout`, `researcher`, and `analyst` may appear under `agents`.
+Only `scout`, `researcher`, `analyst`, and `implementer` may appear under `agents`.
 Malformed config and unknown agent names fail at load with the config path.
 
 ```json
 {
   "maxConcurrency": 4,
   "maxParallelTasks": 8,
+  "maxImplementers": 2,
   "sessionRetentionDays": 365,
   "extensions": ["npm:pi-warden"],
   "agents": {

@@ -26,6 +26,7 @@ test("accepts inherited and preferred subagent models", () => {
     {
       maxConcurrency: 3,
       maxParallelTasks: 6,
+      maxImplementers: 2,
       sessionRetentionDays: 365,
       extensions: [],
       agents: {
@@ -56,6 +57,7 @@ test("fills omitted subagent config fields with defaults", () => {
     {
       maxConcurrency: DEFAULT_CONFIG.maxConcurrency,
       maxParallelTasks: DEFAULT_CONFIG.maxParallelTasks,
+      maxImplementers: 2,
       sessionRetentionDays: 365,
       extensions: [],
       agents: { worker: { models: ["a/b"] } },
@@ -94,6 +96,10 @@ test("rejects invalid subagent limits", () => {
   assert.throws(
     () => parseSubagentConfig({ sessionRetentionDays: 1.5 }),
     /sessionRetentionDays must be a positive integer/,
+  );
+  assert.throws(
+    () => parseSubagentConfig({ maxImplementers: 0 }),
+    /maxImplementers must be a positive integer/,
   );
 });
 

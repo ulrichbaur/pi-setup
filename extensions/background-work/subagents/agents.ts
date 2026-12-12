@@ -14,8 +14,18 @@ import type { AgentDefinition, MissingTools } from "./types.ts";
 const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_DIR = join(EXTENSION_DIR, "..", "..", "..");
 const AGENTS_DIR = join(EXTENSION_DIR, "agents");
-const AGENT_NAMES = ["scout", "researcher", "analyst"];
-const BUILTIN_TOOLS = new Set(["read", "grep", "find", "ls", "bash"]);
+const AGENT_NAMES = ["scout", "researcher", "analyst", "implementer"];
+const BUILTIN_TOOLS = new Set([
+  "read",
+  "grep",
+  "find",
+  "ls",
+  "bash",
+  "edit",
+  "write",
+]);
+const EDITING_TOOLS = new Set(["edit", "write"]);
+const SCOPE_EXTENSION = join(EXTENSION_DIR, "tools", "scope.ts");
 const SMART_FETCH = "npm:pi-smart-fetch";
 const WEB_SEARCH = "npm:pi-web-search";
 
@@ -80,6 +90,16 @@ export function resolveTools(
   const extensions = new Set<string>();
   const missing = new Map<string, string[]>();
   for (const tool of tools) {
+    if (EDITING_TOOLS.has(tool)) {
+      if (!exists(SCOPE_EXTENSION)) {
+        const shown = relative(PACKAGE_DIR, SCOPE_EXTENSION);
+        throw new Error(
+          `${fileName}: tool ${tool} needs ${shown}, which is missing`,
+        );
+      }
+      extensions.add(SCOPE_EXTENSION);
+      continue;
+    }
     if (BUILTIN_TOOLS.has(tool)) continue;
     const source = CUSTOM_TOOL_SOURCES[tool];
     if (!source) {
@@ -107,6 +127,11 @@ export function resolveTools(
     extensions: [...extensions],
     missing: [...missing].map(([source, tools]) => ({ source, tools })),
   };
+}
+
+/** Whether the agent can change files, and therefore works within a scope. */
+export function canEdit(agent: AgentDefinition): boolean {
+  return agent.tools.some((tool) => EDITING_TOOLS.has(tool));
 }
 
 /** Whether every tool the agent needs is installed. */

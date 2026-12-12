@@ -71,18 +71,23 @@ test("selects custom tools for child Pi processes", () => {
 });
 
 test("child Pi processes run in RPC mode with the agent's settings", () => {
-  const args = subagentArguments(
-    ["read", "web_search", "web_fetch"],
-    [
+  const args = subagentArguments({
+    tools: ["read", "web_search", "web_fetch"],
+    extensions: [
       "/agent/npm/node_modules/pi-web-search",
       "/agent/npm/node_modules/pi-smart-fetch",
     ],
-    [{ name: "review", filePath: "/skills/review/SKILL.md" }],
-    "/tmp/scout.md",
-    "openai/gpt-5",
-    "high",
-    ["--session-dir", "/sessions", "--session-id", "scout-1a2b3c4d"],
-  );
+    skills: [{ name: "review", filePath: "/skills/review/SKILL.md" }],
+    systemPromptPath: "/tmp/scout.md",
+    model: "openai/gpt-5",
+    thinkingLevel: "high",
+    sessionArgs: [
+      "--session-dir",
+      "/sessions",
+      "--session-id",
+      "scout-1a2b3c4d",
+    ],
+  });
   assert.deepEqual(args.slice(0, 8), [
     "--mode",
     "rpc",
@@ -112,22 +117,28 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
     "--skill",
     "/skills/review/SKILL.md",
   ]);
+  const minimal = {
+    tools: [],
+    extensions: [],
+    skills: [],
+    systemPromptPath: "/tmp/x.md",
+    sessionArgs: [],
+  };
   assert.ok(
-    subagentArguments([], [], [], "/tmp/x.md", "a/b", "off", []).includes(
-      "off",
-    ),
+    subagentArguments({
+      ...minimal,
+      model: "a/b",
+      thinkingLevel: "off",
+    }).includes("off"),
   );
-  assert.ok(
-    !subagentArguments(
-      [],
-      [],
-      [],
-      "/tmp/x.md",
-      undefined,
-      undefined,
-      [],
-    ).includes("--thinking"),
-  );
+  assert.ok(!subagentArguments(minimal).includes("--thinking"));
+  assert.ok(!subagentArguments(minimal).includes("--subagent-scope"));
+  const scoped = subagentArguments({
+    ...minimal,
+    scope: ["/repo/src", "/repo/a.ts"],
+  });
+  const flag = scoped.indexOf("--subagent-scope");
+  assert.deepEqual(JSON.parse(scoped[flag + 1]), ["/repo/src", "/repo/a.ts"]);
 });
 
 test("a task names its skills and how to apply conversation steps", () => {
@@ -170,7 +181,7 @@ const AGENTS = [
   {
     name: "worker",
     description: "edits",
-    tools: ["read"],
+    tools: ["read", "edit"],
     extensions: [],
     missing: [],
     modelPreferences: [],
@@ -178,6 +189,38 @@ const AGENTS = [
     source: "package" as const,
   },
 ];
+
+test("an agent that edits needs a scope, and no other agent takes one", () => {
+  const plan = planRun(
+    { agent: "worker", task: "fix", scope: ["src", "/elsewhere/notes.md"] },
+    AGENTS,
+    "/repo",
+    "/sessions",
+  );
+  assert.deepEqual(plan.scope, ["/repo/src", "/elsewhere/notes.md"]);
+  assert.throws(
+    () =>
+      planRun({ agent: "worker", task: "fix" }, AGENTS, "/repo", "/sessions"),
+    {
+      message: "worker needs a scope: the files and directories it may change",
+    },
+  );
+  assert.throws(
+    () =>
+      planRun(
+        { agent: "scout", task: "look", scope: ["src"] },
+        AGENTS,
+        "/repo",
+        "/sessions",
+      ),
+    { message: "scout takes no scope; only implementer changes files" },
+  );
+  assert.equal(
+    planRun({ agent: "scout", task: "look" }, AGENTS, "/repo", "/sessions")
+      .scope,
+    undefined,
+  );
+});
 
 test("a new run gets a fresh session named after its task", () => {
   const plan = planRun(
@@ -211,13 +254,15 @@ test("a resumed run keeps its agent and working directory", async () => {
       `${JSON.stringify({ type: "session", id: "worker-0a1b2c3d", cwd: "/elsewhere" })}\n`,
     );
     const plan = planRun(
-      { session: "worker-0a1b2c3d", task: "Also add tests" },
+      { session: "worker-0a1b2c3d", task: "Also add tests", scope: ["tests"] },
       AGENTS,
       "/repo",
       directory,
     );
     assert.equal(plan.agent.name, "worker");
     assert.equal(plan.cwd, "/elsewhere");
+    // A continued run declares its own scope, in its session's directory.
+    assert.deepEqual(plan.scope, ["/elsewhere/tests"]);
     assert.deepEqual(plan.target, {
       kind: "resume",
       id: "worker-0a1b2c3d",
@@ -225,7 +270,12 @@ test("a resumed run keeps its agent and working directory", async () => {
     });
 
     const resume = (request: object) =>
-      planRun({ task: "x", ...request }, AGENTS, "/repo", directory);
+      planRun(
+        { task: "x", scope: ["tests"], ...request },
+        AGENTS,
+        "/repo",
+        directory,
+      );
     assert.throws(
       () => resume({ session: "worker-0a1b2c3d", agent: "scout" }),
       /belongs to worker, not scout/,

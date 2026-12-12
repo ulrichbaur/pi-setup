@@ -13,6 +13,8 @@ interface AgentModelConfig {
 export interface SubagentConfig {
   maxConcurrency: number;
   maxParallelTasks: number;
+  // Implementers that may run at once, each within its own scope.
+  maxImplementers: number;
   sessionRetentionDays: number;
   // Pi package sources that every child loads, such as a command guard.
   extensions: string[];
@@ -22,6 +24,7 @@ export interface SubagentConfig {
 export const DEFAULT_CONFIG: SubagentConfig = {
   maxConcurrency: 4,
   maxParallelTasks: 8,
+  maxImplementers: 2,
   sessionRetentionDays: 365,
   extensions: [],
   agents: {},
@@ -95,6 +98,11 @@ export function parseSubagentConfig(value: unknown): SubagentConfig {
       value.maxParallelTasks,
       "maxParallelTasks",
       DEFAULT_CONFIG.maxParallelTasks,
+    ),
+    maxImplementers: positiveInteger(
+      value.maxImplementers,
+      "maxImplementers",
+      DEFAULT_CONFIG.maxImplementers,
     ),
     sessionRetentionDays: positiveInteger(
       value.sessionRetentionDays,
