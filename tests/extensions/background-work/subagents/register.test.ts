@@ -28,6 +28,7 @@ writeFileSync(
   "---\nname: reviewer\ndescription: reviews diffs\ntools: read\n---\nReview.",
 );
 installFakePiPackage(agentDir, "pi-smart-fetch");
+installFakePiPackage(agentDir, "pi-web-search");
 process.env.PI_CODING_AGENT_DIR = agentDir;
 // The extension starts children with the script Pi runs from; point it at
 // the fake RPC child.
@@ -183,7 +184,7 @@ test("without pi-smart-fetch the researcher is unavailable", async () => {
   assert.doesNotMatch(description(), /researcher/);
   assert.match(description(), /scout \(/);
   const reason =
-    "Subagent researcher unavailable: web_fetch, batch_web_fetch need the Pi package npm:pi-smart-fetch, which is not installed. Install it with: pi install npm:pi-smart-fetch";
+    "Subagent researcher unavailable: web_search needs the Pi package npm:pi-web-search, which is not installed. Install it with: pi install npm:pi-web-search; web_fetch, batch_web_fetch need the Pi package npm:pi-smart-fetch, which is not installed. Install it with: pi install npm:pi-smart-fetch";
   const notices: Array<[string, string]> = [];
   handlers.session_start(
     {},

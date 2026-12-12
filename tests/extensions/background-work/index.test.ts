@@ -11,6 +11,7 @@ import { installFakePiPackage } from "../../helpers.ts";
 const agentDir = mkdtempSync(join(tmpdir(), "background-work-"));
 after(() => rmSync(agentDir, { recursive: true, force: true }));
 installFakePiPackage(agentDir, "pi-smart-fetch");
+installFakePiPackage(agentDir, "pi-web-search");
 process.env.PI_CODING_AGENT_DIR = agentDir;
 const { default: backgroundWork } = await import(
   "../../../extensions/background-work/index.ts"

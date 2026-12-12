@@ -17,6 +17,7 @@ const AGENTS_DIR = join(EXTENSION_DIR, "agents");
 const AGENT_NAMES = ["scout", "researcher", "analyst"];
 const BUILTIN_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const SMART_FETCH = "npm:pi-smart-fetch";
+const WEB_SEARCH = "npm:pi-web-search";
 
 /**
  * Where each custom tool comes from: an extension file in this package,
@@ -25,7 +26,7 @@ const SMART_FETCH = "npm:pi-smart-fetch";
 const CUSTOM_TOOL_SOURCES: Record<string, string> = {
   web_fetch: SMART_FETCH,
   batch_web_fetch: SMART_FETCH,
-  web_search: join(EXTENSION_DIR, "..", "..", "web-search", "index.ts"),
+  web_search: WEB_SEARCH,
   ask_parent: join(EXTENSION_DIR, "tools", "ask-parent.ts"),
 };
 
@@ -118,7 +119,7 @@ export function unavailableReason(agent: AgentDefinition): string | undefined {
   if (isAvailable(agent)) return undefined;
   const reasons = agent.missing.map(
     ({ source, tools }) =>
-      `${tools.join(", ")} need the Pi package ${source}, which is not installed. Install it with: pi install ${source}`,
+      `${tools.join(", ")} ${tools.length === 1 ? "needs" : "need"} the Pi package ${source}, which is not installed. Install it with: pi install ${source}`,
   );
   return `Subagent ${agent.name} unavailable: ${reasons.join("; ")}`;
 }

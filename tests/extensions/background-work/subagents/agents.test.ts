@@ -12,8 +12,12 @@ import { parseSubagentConfig } from "../../../../extensions/background-work/suba
 import { installFakePiPackage, withTempDir } from "../../../helpers.ts";
 
 const SMART_FETCH_DIR = "/agent/npm/node_modules/pi-smart-fetch";
-const installed = (source: string) =>
-  source === "npm:pi-smart-fetch" ? SMART_FETCH_DIR : undefined;
+const WEB_SEARCH_DIR = "/agent/npm/node_modules/pi-web-search";
+const PACKAGES: Record<string, string> = {
+  "npm:pi-smart-fetch": SMART_FETCH_DIR,
+  "npm:pi-web-search": WEB_SEARCH_DIR,
+};
+const installed = (source: string) => PACKAGES[source];
 
 test("only the built-in read-only agents load with configured models", () => {
   const agents = loadAgents(
@@ -40,8 +44,11 @@ test("only the built-in read-only agents load with configured models", () => {
     "ask_parent",
   ]);
   assert.equal(researcher.extensions.length, 3);
-  assert.ok(researcher.extensions.includes(SMART_FETCH_DIR));
-  assert.ok(researcher.extensions.some((path) => path.endsWith("index.ts")));
+  assert.deepEqual(researcher.extensions.slice(0, 2), [
+    WEB_SEARCH_DIR,
+    SMART_FETCH_DIR,
+  ]);
+  assert.match(researcher.extensions[2], /ask-parent\.ts$/);
   assert.equal(scout.extensions.length, 1);
   assert.match(scout.extensions[0], /ask-parent\.ts$/);
   assert.deepEqual(analyst.modelPreferences, ["provider/model"]);
@@ -60,8 +67,8 @@ test("editing, shell, and unsupported tools fail at load with a path", () => {
 
 test("a tool whose sibling extension is missing fails at load", () => {
   assert.throws(
-    () => resolveTools("researcher.md", ["web_search"], installed, () => false),
-    /researcher\.md: tool web_search needs extensions\/web-search\/index\.ts, which is missing/,
+    () => resolveTools("scout.md", ["ask_parent"], installed, () => false),
+    /scout\.md: tool ask_parent needs extensions\/background-work\/subagents\/tools\/ask-parent\.ts, which is missing/,
   );
   assert.deepEqual(
     resolveTools("scout.md", ["read", "grep"], installed, () => false),
@@ -92,11 +99,12 @@ test("an agent whose tool package is not installed is unavailable", () => {
   );
   const researcher = agents.find((agent) => agent.name === "researcher")!;
   assert.deepEqual(researcher.missing, [
+    { source: "npm:pi-web-search", tools: ["web_search"] },
     { source: "npm:pi-smart-fetch", tools: ["web_fetch", "batch_web_fetch"] },
   ]);
   assert.deepEqual(researcher.modelPreferences, ["provider/model"]);
   const reason =
-    "Subagent researcher unavailable: web_fetch, batch_web_fetch need the Pi package npm:pi-smart-fetch, which is not installed. Install it with: pi install npm:pi-smart-fetch";
+    "Subagent researcher unavailable: web_search needs the Pi package npm:pi-web-search, which is not installed. Install it with: pi install npm:pi-web-search; web_fetch, batch_web_fetch need the Pi package npm:pi-smart-fetch, which is not installed. Install it with: pi install npm:pi-smart-fetch";
   assert.equal(unavailableReason(researcher), reason);
   assert.throws(() => findAgent(agents, "researcher"), { message: reason });
   assert.throws(() => findAgent(agents, "worker"), {

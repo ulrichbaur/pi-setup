@@ -12,8 +12,9 @@
   Analyst uses the same read-only tools as scout: `read`, `grep`, `find`, `ls`,
   and `ask_parent`.
   Researcher gets `web_search`, `web_fetch`, `batch_web_fetch`, and `ask_parent`.
-  The two fetch tools come from the user-installed pi-smart-fetch package,
-  which Pi's package manager locates.
+  Its search tool comes from the user-installed pi-web-search package,
+  and its two fetch tools from pi-smart-fetch.
+  Pi's package manager locates both.
   No subagent gets editing or shell tools.
 - The loader reads only the three named package Markdown files.
   External user and project agent files are never discovered or read.
@@ -21,7 +22,8 @@
 - A malformed package definition, unsupported tool, or missing tool extension
   fails the load with the definition path.
 - An agent with a tool whose Pi package is not installed is unavailable.
-  A researcher without its fetch tools would write briefs from search snippets alone.
+  The researcher's method needs both searching and reading pages,
+  and without one of them it would report weak findings as a full brief.
   The `subagent` description leaves the agent out,
   and a call to it, or to one of its sessions, fails with the reason and the install command.
   A warning gives the same reason at session start.

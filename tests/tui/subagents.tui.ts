@@ -215,6 +215,7 @@ before(async () => {
   project = join(root, "project");
   mkdirSync(agentDir, { recursive: true });
   installFakePiPackage(agentDir, "pi-smart-fetch");
+  installFakePiPackage(agentDir, "pi-web-search");
   mkdirSync(project);
   writeFileSync(join(project, "notes.txt"), "a file to list\n");
 

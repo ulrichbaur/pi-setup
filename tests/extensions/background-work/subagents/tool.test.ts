@@ -27,6 +27,7 @@ test("print mode waits for a real subagent and hands its result to the parent", 
     await Promise.all([mkdir(agentDir), mkdir(sessions), mkdir(cwd)]);
     await writeFile(join(cwd, "notes.txt"), "a file to list\n");
     installFakePiPackage(agentDir, "pi-smart-fetch");
+    installFakePiPackage(agentDir, "pi-web-search");
 
     const { server, port } = await startFakeModel((messages) => {
       const system = text(messages.find((m) => m.role === "system")?.content);

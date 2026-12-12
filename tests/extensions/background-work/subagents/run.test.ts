@@ -50,7 +50,10 @@ test("selects custom tools for child Pi processes", () => {
 test("child Pi processes run in RPC mode with the agent's settings", () => {
   const args = subagentArguments(
     ["read", "web_search", "web_fetch"],
-    ["/pkg/web-search/index.ts", "/agent/npm/node_modules/pi-smart-fetch"],
+    [
+      "/agent/npm/node_modules/pi-web-search",
+      "/agent/npm/node_modules/pi-smart-fetch",
+    ],
     "/tmp/scout.md",
     "openai/gpt-5",
     "high",
@@ -79,7 +82,7 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
     "--tools",
     "read,web_search,web_fetch",
     "--extension",
-    "/pkg/web-search/index.ts",
+    "/agent/npm/node_modules/pi-web-search",
     "--extension",
     "/agent/npm/node_modules/pi-smart-fetch",
   ]);

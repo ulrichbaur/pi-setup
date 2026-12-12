@@ -159,21 +159,18 @@ An existing file is never overwritten.
 
 ### Web tools
 
-`extensions/web-search/` adds `web_search` through Brave Search API.
-Create an API key with Web Search access at the [Brave API dashboard](https://api-dashboard.search.brave.com/).
-Set it in the environment before starting Pi:
+Searching comes from the separate [pi-web-search](https://github.com/ttttmr/pi-web-search) package.
+It adds `web_search`, which uses the search built into the model provider.
+Install it, and pin the search model in `web-search.json` in the agent directory:
 
 ```bash
-export BRAVE_SEARCH_API_KEY="your-api-key"
-pi
+pi install npm:pi-web-search
+echo '{ "provider": "openai-codex", "model": "gpt-6-luna" }' > "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/web-search.json"
 ```
 
-Researcher inherits the same environment.
-The tool supports exact phrases, exclusions, site restrictions, and up to ten results.
-Brave handles these filters through search operators, which it documents as experimental.
-The API key is sent in a request header, not in the search URL.
-Google credentials are no longer used.
-Restart Pi after changing the environment; `/reload` does not import variables from another shell.
+With the pinned model, every search goes to that model, whatever the session or a subagent runs on.
+Only the query text is sent, not the conversation.
+The search inherits the session's thinking level.
 
 Fetching pages comes from the separate [pi-smart-fetch](https://github.com/Thinkscape/agent-smart-fetch) package.
 It adds `web_fetch` and `batch_web_fetch`.
@@ -275,9 +272,9 @@ An agent that needs an answer calls `ask_parent`, and its run ends with the ques
 The parent model answers by continuing the subagent's session,
 and it asks you only when it cannot answer itself.
 
-Subagents depend on the web-search extension and the pi-smart-fetch package.
-Subagents load pi-smart-fetch from where `pi install npm:pi-smart-fetch` put it for the user.
-Without pi-smart-fetch, the researcher is unavailable, and a warning says so when a session starts.
+The researcher depends on the pi-web-search and pi-smart-fetch packages.
+Subagents load them from where `pi install` put them for the user.
+Without either package, the researcher is unavailable, and a warning says so when a session starts.
 Scout and analyst keep working.
 A missing tool extension or an unsupported tool fails at load with the agent file path.
 
