@@ -76,15 +76,12 @@ function fixture() {
   const first = fakeRun("scout-12345678", "completed");
   Object.assign(first.result, {
     sessionFile: path,
-    messageStart: 0,
-    messageEnd: 3,
     question: "Which color?",
   });
   first.result.usage.cost = 0.02;
   const resumed = fakeRun("scout-12345678");
   Object.assign(resumed.result, {
     sessionFile: path,
-    messageStart: 3,
     live: emptyTranscript(),
   });
   resumed.result.usage.cost = 0.03;
@@ -103,7 +100,7 @@ function continuous(text: string) {
   );
 }
 
-test("ask_parent continuation stays one row with continuous history while streaming, finished, and restored", () => {
+test("a continued session stays one row, live while running and whole once finished", () => {
   const f = fixture();
   try {
     const registry = new RunRegistry();
@@ -115,16 +112,19 @@ test("ask_parent continuation stays one row with continuous history while stream
     registry.add(f.resumed);
     f.resumed.result.live!.messages.push(f.answer);
     f.resumed.result.live!.streaming = f.newest;
-    // The file may already include live messages. Only the prefix joins RPC output.
+    // The file already holds messages the live events also report.
     f.save([...f.earlier, f.answer, f.newest]);
-    continuous(screen());
-    assert.equal(screen().match(/Newest response/g)?.length, 1);
+    // While running, the transcript is the run's live events only.
+    const running = screen();
+    assert.match(running, /Parent answer: blue/);
+    assert.equal(running.match(/Newest response/g)?.length, 1);
+    assert.doesNotMatch(running, /Original task/);
     overlay.handleInput("x");
     assert.equal(f.resumed.stop.signal.aborted, true);
     assert.equal(f.first.stop.signal.aborted, false);
     f.resumed.result.live = undefined;
-    f.resumed.result.messageEnd = 5;
     f.resumed.result.progress.status = "completed";
+    // Once finished, the transcript is the whole session file.
     continuous(screen());
     // The pane's header sums the session's runs.
     assert.match(screen(), /\$0\.050/);
@@ -148,13 +148,10 @@ test("ask_parent continuation stays one row with continuous history while stream
     assert.equal(restored.length, 1);
     assert.equal(restored[0].result.usage.cost, 0.05);
     continuous(
-      transcriptView(restored[0].result, display, true)!.render(120).join("\n"),
+      transcriptView(restored[0].result, display)!.render(120).join("\n"),
     );
-    const perRun = transcriptView(f.resumed.result, display)!
-      .render(120)
-      .join("\n");
-    assert.doesNotMatch(perRun, /Original task|Which color/);
-    assert.match(perRun, /Newest response/);
+    // An expanded result of either run shows the whole session too.
+    continuous(transcriptView(f.first.result, display)!.render(120).join("\n"));
   } finally {
     rmSync(f.directory, { recursive: true, force: true });
   }
@@ -162,6 +159,7 @@ test("ask_parent continuation stays one row with continuous history while stream
 
 test("session rows deduplicate saved results of the same run", () => {
   const a = fakeRun("scout-12345678", "completed");
+  a.result.id = "run-a";
   a.result.usage.cost = 0.02;
   const duplicate = { ...a, result: { ...a.result } };
   const rows = sessionRows([a, duplicate, fakeRun("scout-87654321")]);
@@ -175,7 +173,6 @@ test("unreadable and oversized history shows a visible warning", () => {
   try {
     const registry = new RunRegistry();
     registry.add(f.first);
-    registry.add(f.resumed);
     const overlay = view(registry, 40);
     overlay.handleInput("\r");
     writeFileSync(f.path, " ".repeat(10 * 1024 * 1024 + 1));

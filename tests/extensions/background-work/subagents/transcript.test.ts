@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   applyTranscriptEvent,
-  countMessageEntries,
   emptyTranscript,
   loadTranscript,
 } from "../../../../extensions/background-work/subagents/transcript.ts";
@@ -101,23 +100,21 @@ test("a run's messages load from its range of the session file", async () => {
         "not json\n" +
         message("assistant", "one"),
     );
-    assert.equal(countMessageEntries(path), 3);
-    assert.equal(countMessageEntries(join(directory, "missing.jsonl")), 0);
-    assert.equal(countMessageEntries(undefined), 0);
+    assert.deepEqual(
+      loadTranscript(path).map((entry) => entry.content),
+      ["first", "one"],
+    );
 
+    // A later run of the same session joins the transcript.
     appendFileSync(
       path,
       message("user", "second") + message("assistant", "two"),
     );
     assert.deepEqual(
-      loadTranscript(path, 3, 5).map((entry) => entry.content),
-      ["second", "two"],
+      loadTranscript(path).map((entry) => entry.content),
+      ["first", "one", "second", "two"],
     );
-    assert.deepEqual(
-      loadTranscript(path, 0, 3).map((entry) => entry.content),
-      ["first", "one"],
-    );
-    assert.throws(() => loadTranscript(join(directory, "gone.jsonl"), 0, 1), {
+    assert.throws(() => loadTranscript(join(directory, "gone.jsonl")), {
       message: `${join(directory, "gone.jsonl")}: session file no longer exists`,
     });
   });

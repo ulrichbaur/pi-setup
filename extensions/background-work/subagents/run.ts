@@ -28,7 +28,6 @@ import type { ThinkingLevelFor } from "./thinking.ts";
 import {
   applyTranscriptEvent,
   contentText,
-  countMessageEntries,
   emptyTranscript,
 } from "./transcript.ts";
 import { releaseTranscript } from "./transcript-view.ts";
@@ -396,8 +395,6 @@ async function runAgent(
   result.cwd = cwd;
   result.live = emptyTranscript();
   if (target.kind === "resume") result.sessionFile = target.path;
-  result.messageStart =
-    target.kind === "resume" ? countMessageEntries(target.path) : 0;
   const startedAt = Date.now();
   run.startedAt = startedAt;
   if (result.runId) onUpdate?.(result);
@@ -504,7 +501,6 @@ async function runAgent(
     }
     result.sessionFile =
       target.kind === "resume" ? target.path : findSession(target.id);
-    result.messageEnd = countMessageEntries(result.sessionFile);
     const forced = child.forcedStop;
     if (forced && settledRun) {
       const detail = child.stderr() ? `: ${child.stderr()}` : "";

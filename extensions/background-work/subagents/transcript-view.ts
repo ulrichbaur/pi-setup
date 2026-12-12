@@ -229,41 +229,27 @@ export function releaseTranscript(
   }
 }
 
-function requiredSessionFile(result: AgentResult): string {
-  if (!result.sessionFile)
-    throw new Error("Saved session history has no file path");
-  return result.sessionFile;
-}
-
+/**
+ * A running run shows its live events; a finished one shows its whole
+ * session file, including earlier runs of the same session. The two are
+ * never joined, because Pi reports a message before it writes it.
+ */
 export function transcriptView(
   result: AgentResult,
   display: TranscriptDisplay,
-  sessionHistory = false,
 ): Container | undefined {
   const cwd = result.cwd ?? process.cwd();
   if (result.live) {
-    const prefix =
-      sessionHistory && (result.sessionFile || (result.messageStart ?? 0) > 0)
-        ? loadTranscript(
-            requiredSessionFile(result),
-            0,
-            result.messageStart ?? 0,
-          )
-        : [];
-    return renderTranscript([...prefix, ...result.live.messages], {
+    return renderTranscript(result.live.messages, {
       cwd,
       streaming: result.live.streaming,
       pendingResults: result.live.pendingResults,
       ...display,
     });
   }
-  if (!result.sessionFile || result.messageEnd === undefined) return undefined;
-  return renderTranscript(
-    loadTranscript(
-      result.sessionFile,
-      sessionHistory ? 0 : (result.messageStart ?? 0),
-      result.messageEnd,
-    ),
-    { cwd, ...display },
-  );
+  if (!result.sessionFile) return undefined;
+  return renderTranscript(loadTranscript(result.sessionFile), {
+    cwd,
+    ...display,
+  });
 }

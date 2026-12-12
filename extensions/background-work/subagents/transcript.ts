@@ -161,17 +161,6 @@ export function applyTranscriptEvent(
   }
 }
 
-export function countMessageEntries(path: string | undefined): number {
-  if (!path) return 0;
-  let text: string;
-  try {
-    text = readFileSync(path, "utf8");
-  } catch {
-    return 0;
-  }
-  return parseMessageEntries(text).length;
-}
-
 function parseMessageEntries(text: string): unknown[] {
   const messages: unknown[] = [];
   for (const line of text.split("\n")) {
@@ -196,15 +185,8 @@ const fileCache = new Map<
   { mtimeMs: number; size: number; messages: unknown[] }
 >();
 
-/**
- * `start` and `end` count message entries,
- * including ones the transcript hides.
- */
-export function loadTranscript(
-  path: string,
-  start: number,
-  end: number,
-): TranscriptMessage[] {
+/** The shown messages of a whole session file. */
+export function loadTranscript(path: string): TranscriptMessage[] {
   let stats: { mtimeMs: number; size: number };
   try {
     stats = statSync(path);
@@ -229,5 +211,5 @@ export function loadTranscript(
     };
     fileCache.set(path, cached);
   }
-  return cached.messages.slice(start, end).filter(isShown);
+  return cached.messages.filter(isShown);
 }

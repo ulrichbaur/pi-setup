@@ -16,7 +16,6 @@ export function sessionRows(runs: SubagentRun[]): SubagentRun[] {
     const result = {
       ...latest.result,
       sessionFile: latest.result.sessionFile ?? history?.result.sessionFile,
-      messageEnd: latest.result.messageEnd ?? history?.result.messageEnd,
       usage: { ...latest.result.usage },
       progress: { ...latest.result.progress },
     };
@@ -26,8 +25,10 @@ export function sessionRows(runs: SubagentRun[]): SubagentRun[] {
     const seen = new Set<string>();
     for (const run of group) {
       const key = resultKey(run.result);
-      if (seen.has(key)) continue;
-      seen.add(key);
+      if (key !== undefined) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+      }
       result.usage.cost += run.result.usage.cost;
       result.progress.toolCount += run.result.progress.toolCount;
       result.progress.durationMs += run.result.progress.durationMs;

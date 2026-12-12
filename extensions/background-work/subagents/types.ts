@@ -72,9 +72,6 @@ export interface AgentResult {
   // Absent when a run failed before Pi wrote its session file.
   sessionFile?: string;
   cwd?: string;
-  // The run's messages in the session file, counted in message entries.
-  messageStart?: number;
-  messageEnd?: number;
   // Present only while the run streams; the saved result reads the file.
   live?: LiveTranscript;
   // The question the subagent asked its parent when its run ended.

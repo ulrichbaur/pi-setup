@@ -79,14 +79,10 @@ export class AgentDetail implements DetailPane {
     const header = agentRowText(run, this.theme);
     let lines: string[];
     try {
-      const transcript = transcriptView(
-        run.result,
-        {
-          invalidate: () => this.tui.requestRender(),
-          hideThinking: this.options.hideThinking(),
-        },
-        true,
-      );
+      const transcript = transcriptView(run.result, {
+        invalidate: () => this.tui.requestRender(),
+        hideThinking: this.options.hideThinking(),
+      });
       lines = transcript
         ? transcript.render(width)
         : (run.result.output || "(no output yet)")

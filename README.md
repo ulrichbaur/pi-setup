@@ -216,9 +216,10 @@ Job IDs show as a five-character prefix, extended when needed to be unique in th
 
 A shell job's details show its command and log.
 Press `c` for the full command, `w` to wrap lines, `/` or `?` to search, and End to follow new output.
-A subagent's details show its continuous conversation, including earlier questions and parent answers.
-History stays visible during streaming and after completion or reload, and PgUp/PgDn scroll it.
-Unreadable history or a session file over 10 MiB shows a warning instead of a transcript.
+While a subagent runs, its details show what the current run is doing.
+Once it has finished, they show the whole session, including earlier questions and parent answers.
+PgUp/PgDn scroll the transcript.
+An unreadable session file or one over 10 MiB shows a warning instead of a transcript.
 There is no live steering or queued follow-up input.
 Continue a session through the parent model's `subagent` call instead.
 
@@ -283,8 +284,8 @@ apart from your normal sessions.
 The tool result ends with `Session: <id>`.
 Pass that id as `session` with a follow-up `task` to continue the subagent with its earlier context.
 
-Expanding a tool result shows only that run's conversation,
-live while it runs, with the same components as the main chat.
+Expanding a tool result shows the run live while it works, and the whole session once it has finished,
+with the same components as the main chat.
 The run mode decides whether the tool waits.
 In the terminal and in RPC mode, subagents run in the background:
 the tool returns at once with a run ID for each subagent.

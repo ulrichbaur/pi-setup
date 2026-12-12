@@ -1,6 +1,5 @@
 import { isRecord } from "../../../lib/is-record.ts";
 import { isActive, type SubagentRun } from "./runs.ts";
-import { countMessageEntries } from "./transcript.ts";
 import type { AgentResult, UsageStats } from "./types.ts";
 
 const SUBAGENT_TOOL = "subagent";
@@ -18,37 +17,22 @@ export function validResults(details: unknown): AgentResult[] {
   );
 }
 
-/** Identifies one run's result, saved or live, without object identity. */
-export function resultKey(result: AgentResult): string {
-  if (result.runId) return result.runId;
-  return [
-    result.agent,
-    result.sessionId,
-    result.messageStart,
-    result.messageEnd,
-  ].join(":");
+/**
+ * Identifies one run's result, saved or live, without object identity.
+ * A result saved without an ID has no key.
+ */
+export function resultKey(result: AgentResult): string | undefined {
+  return result.id ?? result.runId;
 }
 
 function finishedRun(result: AgentResult): SubagentRun {
   return { result, stop: new AbortController() };
 }
 
-/** Where the run's own messages start in its session file. */
-function runStart(runs: readonly SubagentRun[], index: number): number {
-  const { sessionId } = runs[index].result;
-  let start = 0;
-  for (const earlier of runs.slice(0, index)) {
-    const { result } = earlier;
-    if (earlier.undelivered || result.sessionId !== sessionId) continue;
-    start = Math.max(start, result.messageEnd ?? 0);
-  }
-  return start;
-}
-
 /**
  * The results to report for background launches that never delivered,
  * because their session closed. `sessionFile` finds the subagent's session
- * file: a run with one can be continued, and its saved messages give its
+ * file: a run with one can be continued and shows that file as its
  * transcript. `recordedUsage` gives the run's newest recorded usage.
  */
 export function interruptedResults(
@@ -57,30 +41,23 @@ export function interruptedResults(
   recordedUsage: (id: string) => UsageStats | undefined,
 ): AgentResult[] {
   const results: AgentResult[] = [];
-  runs.forEach((run, index) => {
-    if (!run.undelivered) return;
+  for (const run of runs) {
+    if (!run.undelivered) continue;
     const { result } = run;
     const { sessionId } = result;
     const path = sessionFile(sessionId);
     const usage = (result.id && recordedUsage(result.id)) || result.usage;
-    const range: Partial<AgentResult> = path
-      ? {
-          sessionFile: path,
-          messageStart: runStart(runs, index),
-          messageEnd: countMessageEntries(path),
-        }
-      : {};
     const hint = path
       ? `Interrupted: the session closed before this run ended, by quitting Pi, /reload, or a session switch. Its subagent session ${sessionId} is saved. To finish the work, call subagent with that session and a follow-up task.`
       : "Interrupted: the session closed before this run ended, by quitting Pi, /reload, or a session switch. No subagent session was saved, so it cannot be continued. Launch it again if you still need it.";
     results.push({
       ...result,
-      ...range,
+      ...(path && { sessionFile: path }),
       usage,
       output: hint,
       progress: { ...result.progress, lastMessage: hint },
     });
-  });
+  }
   return results;
 }
 

@@ -221,10 +221,8 @@ test("an interrupted run's cost is its newest recorded usage", async () => {
     );
     assert.equal(cut.runId, "cut");
     assert.deepEqual(cut.usage, recorded);
-    // The pane can show the run's own transcript.
+    // The pane can show the session's transcript.
     assert.equal(cut.sessionFile, path);
-    assert.equal(cut.messageStart, 2);
-    assert.equal(cut.messageEnd, 4);
   });
 });
 
