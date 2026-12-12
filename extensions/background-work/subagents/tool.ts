@@ -25,7 +25,12 @@ import {
 import { type RunRegistry, type SubagentRun, stoppedBy } from "./runs.ts";
 import { sessionAgent } from "./sessions.ts";
 import { settingsThinkingLevel } from "./thinking.ts";
-import type { AgentDefinition, Delivery, SubagentDetails } from "./types.ts";
+import type {
+  AgentDefinition,
+  AgentResult,
+  Delivery,
+  SubagentDetails,
+} from "./types.ts";
 
 const SESSION_DESCRIPTION =
   "Session id of an earlier subagent run to continue; task is then the follow-up message";
@@ -68,6 +73,7 @@ export interface ToolServices {
   limiter: Limiter;
   // The user's enabledModels from Pi's settings, offered as model examples.
   enabledModels: readonly string[];
+  recordUsage: (result: AgentResult) => void;
 }
 
 export function extensionTool(
@@ -75,7 +81,14 @@ export function extensionTool(
   agents: AgentDefinition[],
   services: ToolServices,
 ) {
-  const { registry, delivery, hideThinking, limiter, enabledModels } = services;
+  const {
+    registry,
+    delivery,
+    hideThinking,
+    limiter,
+    enabledModels,
+    recordUsage,
+  } = services;
   const modelExamples = enabledModels.length
     ? ` The user's enabled models: ${enabledModels.join(", ")}.`
     : "";
@@ -255,6 +268,7 @@ export function extensionTool(
         parentModel,
         availableModels,
         thinkingLevelFor: settingsThinkingLevel,
+        recordUsage,
         signal,
         ui: ctx.hasUI ? ctx.ui : undefined,
       };

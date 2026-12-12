@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { isRecord } from "../../../lib/is-record.ts";
 import type { UsageStats } from "./types.ts";
 
@@ -26,28 +25,43 @@ export function addUsage(target: UsageStats, value: unknown): void {
   }
 }
 
+/** The custom entry type that records a run's usage in the parent's session. */
+export const USAGE_ENTRY_TYPE = "subagent-usage";
+
+/** One usage entry: a run's usage so far, after one of its turns. */
+export interface UsageEntryData {
+  id: string;
+  usage: UsageStats;
+}
+
+function isUsage(value: unknown): value is UsageStats {
+  return (
+    isRecord(value) &&
+    ["input", "output", "cacheRead", "cacheWrite", "cost", "turns"].every(
+      (key) => typeof value[key] === "number" && Number.isFinite(value[key]),
+    )
+  );
+}
+
 /**
- * The usage of the assistant messages in a session file, from the message
- * entry `start` on. Pi saves each assistant message with its usage.
+ * The newest recorded usage of each run in a branch, by run ID.
+ * Entries that do not match the usage entry shape are skipped.
  */
-export function sessionUsage(path: string, start: number): UsageStats {
-  const usage = emptyUsage();
-  let index = 0;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    if (!line.trim()) continue;
-    let entry: unknown;
-    try {
-      entry = JSON.parse(line);
-    } catch {
+export function branchUsage(
+  entries: readonly unknown[],
+): Map<string, UsageStats> {
+  const usages = new Map<string, UsageStats>();
+  for (const entry of entries) {
+    if (
+      !isRecord(entry) ||
+      entry.type !== "custom" ||
+      entry.customType !== USAGE_ENTRY_TYPE ||
+      !isRecord(entry.data)
+    ) {
       continue;
     }
-    if (!isRecord(entry) || entry.type !== "message") continue;
-    const message = entry.message;
-    if (index++ < start) continue;
-    if (isRecord(message) && message.role === "assistant") {
-      usage.turns += 1;
-      addUsage(usage, message.usage);
-    }
+    const { id, usage } = entry.data;
+    if (typeof id === "string" && isUsage(usage)) usages.set(id, { ...usage });
   }
-  return usage;
+  return usages;
 }

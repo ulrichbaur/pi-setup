@@ -63,6 +63,9 @@ export interface AgentResult {
   thinkingLevel?: string;
   usage: UsageStats;
   progress: AgentProgress;
+  // Identifies the run in its usage entries; a background run's equals its runId.
+  // Results saved before usage entries existed have none.
+  id?: string;
   // A background invocation has its own ID even when it resumes a session.
   runId?: string;
   sessionId: string;

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -67,6 +68,7 @@ export function pendingResult(
     agent,
     task,
     sessionId,
+    id: runId ?? randomUUID(),
     ...(runId && { runId }),
     output: "",
     exitCode: -1,
@@ -304,6 +306,8 @@ export interface RunContext {
   parentModel: string | undefined;
   availableModels: ReadonlySet<string>;
   thinkingLevelFor: ThinkingLevelFor;
+  // Records the run's usage so far, after each of its assistant messages.
+  recordUsage: (result: AgentResult) => void;
   signal: AbortSignal | undefined;
   // The parent UI, or undefined when it has none.
   ui: ParentUI | undefined;
@@ -373,7 +377,8 @@ async function runAgent(
   onUpdate?: (result: AgentResult) => void,
 ): Promise<AgentResult> {
   const { agent, task, cwd, target } = plan;
-  const { parentModel, availableModels, thinkingLevelFor, ui } = context;
+  const { parentModel, availableModels, thinkingLevelFor, recordUsage, ui } =
+    context;
   const { result } = run;
   const selectedModel = selectSubagentModel(
     plan.model,
@@ -454,6 +459,13 @@ async function runAgent(
         forwardNotification(ui, record, target.id);
       }
       applyEvent(result, record);
+      if (
+        record.type === "message_end" &&
+        isRecord(record.message) &&
+        record.message.role === "assistant"
+      ) {
+        recordUsage(result);
+      }
       if (result.live) applyTranscriptEvent(result.live, record);
       result.progress.durationMs = Date.now() - startedAt;
       onUpdate?.(result);

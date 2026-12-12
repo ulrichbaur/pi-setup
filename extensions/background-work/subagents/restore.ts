@@ -1,8 +1,7 @@
 import { isRecord } from "../../../lib/is-record.ts";
 import { isActive, type SubagentRun } from "./runs.ts";
 import { countMessageEntries } from "./transcript.ts";
-import type { AgentResult } from "./types.ts";
-import { sessionUsage } from "./usage.ts";
+import type { AgentResult, UsageStats } from "./types.ts";
 
 const SUBAGENT_TOOL = "subagent";
 
@@ -50,11 +49,12 @@ function runStart(runs: readonly SubagentRun[], index: number): number {
  * The results to report for background launches that never delivered,
  * because their session closed. `sessionFile` finds the subagent's session
  * file: a run with one can be continued, and its saved messages give its
- * usage and transcript.
+ * transcript. `recordedUsage` gives the run's newest recorded usage.
  */
 export function interruptedResults(
   runs: readonly SubagentRun[],
   sessionFile: (sessionId: string) => string | undefined,
+  recordedUsage: (id: string) => UsageStats | undefined,
 ): AgentResult[] {
   const results: AgentResult[] = [];
   runs.forEach((run, index) => {
@@ -62,24 +62,16 @@ export function interruptedResults(
     const { result } = run;
     const { sessionId } = result;
     const path = sessionFile(sessionId);
-    let usage = result.usage;
-    let range: Partial<AgentResult> = {};
-    let note = "";
-    if (path) {
-      const start = runStart(runs, index);
-      try {
-        usage = sessionUsage(path, start);
-        range = {
+    const usage = (result.id && recordedUsage(result.id)) || result.usage;
+    const range: Partial<AgentResult> = path
+      ? {
           sessionFile: path,
-          messageStart: start,
+          messageStart: runStart(runs, index),
           messageEnd: countMessageEntries(path),
-        };
-      } catch (error) {
-        note = ` Its cost could not be read: ${error instanceof Error ? error.message : String(error)}.`;
-      }
-    }
+        }
+      : {};
     const hint = path
-      ? `Interrupted: the session closed before this run ended, by quitting Pi, /reload, or a session switch. Its subagent session ${sessionId} is saved. To finish the work, call subagent with that session and a follow-up task.${note}`
+      ? `Interrupted: the session closed before this run ended, by quitting Pi, /reload, or a session switch. Its subagent session ${sessionId} is saved. To finish the work, call subagent with that session and a follow-up task.`
       : "Interrupted: the session closed before this run ended, by quitting Pi, /reload, or a session switch. No subagent session was saved, so it cannot be continued. Launch it again if you still need it.";
     results.push({
       ...result,

@@ -17,22 +17,20 @@ import {
 import { loadConfig } from "./config.ts";
 import { Limiter } from "./limiter.ts";
 import { combinedText, renderDetails } from "./render.ts";
-import {
-  interruptedResults,
-  resultKey,
-  savedRuns,
-  validResults,
-} from "./restore.ts";
+import { interruptedResults, savedRuns, validResults } from "./restore.ts";
 import { isActive, RunRegistry, type SubagentRun } from "./runs.ts";
 import { findSession, pruneSessions } from "./sessions.ts";
 import { statusTool, watchSubagentStatus } from "./status.ts";
 import { stopTool } from "./stop.ts";
 import { extensionTool, type ToolServices } from "./tool.ts";
 import {
+  type AgentResult,
   type Delivery,
   RESULT_MESSAGE_TYPE,
   type SubagentDetails,
+  type UsageStats,
 } from "./types.ts";
+import { branchUsage, USAGE_ENTRY_TYPE, type UsageEntryData } from "./usage.ts";
 
 /** What the background-work view needs from the subagent feature. */
 export interface SubagentsHandle {
@@ -71,9 +69,34 @@ export function registerSubagents(
       );
     },
   };
+  // The newest recorded usage of each run on the current branch, by run ID.
+  let usages = new Map<string, UsageStats>();
+  let reportedCost: number | undefined;
+  // The old runtime's pi is invalid after shutdown, while stopping children
+  // still report events.
+  let closed = false;
+  const reportCost = () => {
+    let cost = 0;
+    for (const usage of usages.values()) cost += usage.cost;
+    if (cost === reportedCost) return;
+    reportedCost = cost;
+    pi.events.emit(SUBAGENT_COST_CHANNEL, { cost } satisfies SubagentCostEvent);
+  };
+  const readBranchUsage = (entries: readonly unknown[]) => {
+    usages = branchUsage(entries);
+    reportCost();
+  };
+  const recordUsage = (result: AgentResult) => {
+    if (closed || !result.id) return;
+    const usage = { ...result.usage };
+    pi.appendEntry<UsageEntryData>(USAGE_ENTRY_TYPE, { id: result.id, usage });
+    usages.set(result.id, usage);
+    reportCost();
+  };
   // Follows the user's setting, which the TUI also changes at runtime.
   const hideThinking = () => pi.getSettings().hideThinkingBlock === true;
   const services: ToolServices = {
+    recordUsage,
     registry,
     delivery,
     hideThinking,
@@ -124,9 +147,7 @@ export function registerSubagents(
   );
   let disposeStatus: (() => void) | undefined;
   pi.on("session_shutdown", () => {
-    // The old runtime's pi is invalid after shutdown, while stopping children
-    // still report events.
-    unsubscribeCost();
+    closed = true;
     disposeStatus?.();
     disposeStatus = undefined;
     for (const token of pending) token.cancelled = true;
@@ -134,59 +155,8 @@ export function registerSubagents(
     for (const run of registry.list()) registry.stop(run);
   });
 
-  let savedCost = 0;
-  let savedKeys = new Set<string>();
-  let reportedCost: number | undefined;
-  const reportCost = () => {
-    const unsaved = registry
-      .list()
-      .filter((run) => !savedKeys.has(resultKey(run.result)))
-      .reduce((sum, run) => sum + run.result.usage.cost, 0);
-    const cost = savedCost + unsaved;
-    if (cost === reportedCost) return;
-    reportedCost = cost;
-    pi.events.emit(SUBAGENT_COST_CHANNEL, { cost } satisfies SubagentCostEvent);
-  };
-  const branchRuns = (entries: readonly unknown[]) => {
-    const runs = savedRuns(entries, RESULT_MESSAGE_TYPE);
-    // A result can appear twice when a message is both saved and pending.
-    const costs = new Map(
-      runs
-        .filter((run) => !run.undelivered)
-        .map((run) => [resultKey(run.result), run.result.usage.cost]),
-    );
-    savedKeys = new Set(costs.keys());
-    savedCost = [...costs.values()].reduce((sum, cost) => sum + cost, 0);
-    reportCost();
-    return runs;
-  };
-  const unsubscribeCost = registry.subscribe(reportCost);
   pi.on("session_tree", (_event, ctx) => {
-    branchRuns(ctx.sessionManager.getBranch());
-  });
-  pi.on("message_end", (event, ctx) => {
-    const message = event.message as {
-      role?: string;
-      toolName?: string;
-      customType?: string;
-      details?: unknown;
-    };
-    // Pi saves a message after extensions see its message_end, so the
-    // message joins the saved entries here.
-    let entry: unknown;
-    if (message.role === "toolResult" && message.toolName === "subagent") {
-      entry = { type: "message", message };
-    } else if (
-      message.role === "custom" &&
-      message.customType === RESULT_MESSAGE_TYPE
-    ) {
-      entry = {
-        type: "custom_message",
-        customType: message.customType,
-        details: message.details,
-      };
-    }
-    if (entry) branchRuns([...ctx.sessionManager.getBranch(), entry]);
+    readBranchUsage(ctx.sessionManager.getBranch());
   });
 
   // Background runs stop when their session closes. Their launches in this
@@ -202,6 +172,7 @@ export function registerSubagents(
     const results = interruptedResults(
       runs.filter((run) => !live.has(run.result.runId)),
       (sessionId) => findSession(sessionId),
+      (id) => usages.get(id),
     );
     if (!results.length) return;
     const token = delivery.start();
@@ -222,7 +193,9 @@ export function registerSubagents(
   let pruned = false;
   pi.on("session_start", (_event, ctx) => {
     for (const notice of unavailableNotices) ctx.ui.notify(notice, "warning");
-    const runs = branchRuns(ctx.sessionManager.getBranch());
+    const branch = ctx.sessionManager.getBranch();
+    readBranchUsage(branch);
+    const runs = savedRuns(branch, RESULT_MESSAGE_TYPE);
     // A reload or a session switch starts with an empty registry.
     if (registry.list().length === 0) {
       for (const run of runs) registry.add(run);

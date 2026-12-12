@@ -34,6 +34,7 @@ async function load() {
     registerShortcut: () => {},
     registerMessageRenderer: () => {},
     sendMessage: () => {},
+    appendEntry: () => {},
     getSettings: () => ({}),
     events: { emit: () => {}, on: () => () => {} },
     on: (event: string, handler: Handler) => {

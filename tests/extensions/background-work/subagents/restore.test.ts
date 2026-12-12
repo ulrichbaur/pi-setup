@@ -125,8 +125,11 @@ test("interrupted launches report whether their session can be continued", () =>
     ],
     TYPE,
   );
-  const results = interruptedResults(runs, (sessionId) =>
-    sessionId === "scout-00000001" ? "/missing/session.jsonl" : undefined,
+  const results = interruptedResults(
+    runs,
+    (sessionId) =>
+      sessionId === "scout-00000001" ? "/missing/session.jsonl" : undefined,
+    () => undefined,
   );
   assert.deepEqual(
     results.map(({ runId, progress }) => [runId, progress.status]),
@@ -140,8 +143,7 @@ test("interrupted launches report whether their session can be continued", () =>
     /Its subagent session scout-00000001 is saved\. To finish the work, call subagent with that session/,
   );
   assert.match(results[1].output, /No subagent session was saved/);
-  // A session file that cannot be read leaves the cost unknown, visibly.
-  assert.match(results[0].output, /Its cost could not be read: .*ENOENT/);
+  // Without recorded usage, the cost stays as the launch saved it.
   assert.equal(results[0].usage.cost, 0);
   assert.equal(results[1].progress.lastMessage, results[1].output);
   assert.equal(
@@ -172,7 +174,7 @@ function sessionFile(path: string, costs: number[]): void {
   writeFileSync(path, `${lines.join("\n")}\n`);
 }
 
-test("an interrupted run's cost comes from its own messages in the session file", async () => {
+test("an interrupted run's cost is its newest recorded usage", async () => {
   await withTempDir("restore-usage-", async (root) => {
     mkdirSync(join(root, "sessions"));
     const path = join(root, "sessions", "2026_scout-00000001.jsonl");
@@ -193,16 +195,32 @@ test("an interrupted run's cost comes from its own messages in the session file"
         },
         toolResult("subagent", {
           background: true,
-          results: [{ ...result("scout-00000001", "pending"), runId: "cut" }],
+          results: [
+            {
+              ...result("scout-00000001", "pending"),
+              id: "cut",
+              runId: "cut",
+            },
+          ],
         }),
       ],
       TYPE,
     );
-    const [cut] = interruptedResults(runs, () => path);
+    const recorded = {
+      input: 10,
+      output: 5,
+      cacheRead: 0,
+      cacheWrite: 0,
+      cost: 0.02,
+      turns: 1,
+    };
+    const [cut] = interruptedResults(
+      runs,
+      () => path,
+      (id) => (id === "cut" ? recorded : undefined),
+    );
     assert.equal(cut.runId, "cut");
-    assert.equal(cut.usage.cost, 0.02);
-    assert.equal(cut.usage.turns, 1);
-    assert.equal(cut.usage.input, 10);
+    assert.deepEqual(cut.usage, recorded);
     // The pane can show the run's own transcript.
     assert.equal(cut.sessionFile, path);
     assert.equal(cut.messageStart, 2);

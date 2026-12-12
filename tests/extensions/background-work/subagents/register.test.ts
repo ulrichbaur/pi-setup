@@ -10,7 +10,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
-import { sessionRows } from "../../../../extensions/background-work/subagents/session-view.ts";
 import type { SubagentDetails } from "../../../../extensions/background-work/subagents/types.ts";
 import { installFakePiPackage } from "../../../helpers.ts";
 
@@ -54,6 +53,9 @@ const { RESULT_MESSAGE_TYPE } = await import(
   "../../../../extensions/background-work/subagents/types.ts"
 );
 const { fakeRun } = await import("./fake-run.ts");
+const { USAGE_ENTRY_TYPE } = await import(
+  "../../../../extensions/background-work/subagents/usage.ts"
+);
 const { loadAgents } = await import(
   "../../../../extensions/background-work/subagents/agents.ts"
 );
@@ -77,6 +79,8 @@ function load(locate?: (source: string) => string | undefined) {
   let closed = false;
   const sent: Sent[] = [];
   const costs: unknown[] = [];
+  const appended: Array<{ type: string; customType: string; data: unknown }> =
+    [];
   const handlers: Record<string, Handler> = {};
   const commands: Record<string, Command> = {};
   let tool: {
@@ -124,6 +128,10 @@ function load(locate?: (source: string) => string | undefined) {
       commands[name] = command;
     },
     registerMessageRenderer: () => {},
+    appendEntry: (customType: string, data: unknown) => {
+      if (closed) throw new Error("This extension ctx is stale");
+      appended.push({ type: "custom", customType, data });
+    },
     events: {
       // Like Pi's, the API throws once its runtime is closed.
       emit: (channel: string, data: unknown) => {
@@ -187,6 +195,7 @@ function load(locate?: (source: string) => string | undefined) {
     commands,
     registry,
     costs,
+    appended,
     description: () => tool.description,
     renderResult: (...args: unknown[]) => tool.renderResult(...args),
   };
@@ -559,7 +568,7 @@ test("a run stopped by a reload never reaches the closed runtime", {
   timeout: 8_000,
 }, async () => {
   process.env.FAKE_PI_MODE = "partial";
-  const { run, registry, handlers, close, notices, costs } = load();
+  const { run, registry, handlers, close, notices, costs, appended } = load();
   try {
     await run({ agent: "scout", task: "write slowly" });
     const [live] = registry.list();
@@ -572,6 +581,7 @@ test("a run stopped by a reload never reaches the closed runtime", {
     assert.equal(live.result.usage.cost, 0.01);
     assert.deepEqual(notices, []);
     assert.equal(costs.length, reported);
+    assert.deepEqual(appended, []);
   } finally {
     delete process.env.FAKE_PI_MODE;
   }
@@ -806,18 +816,7 @@ test("a session start reports interrupted launches once, without a turn", async 
   const sessionId = "scout-0000abcd";
   const sessions = join(agentDir, "subagents", "sessions");
   mkdirSync(sessions, { recursive: true });
-  // The child had saved one answer that cost 0.05 before Pi closed.
-  writeFileSync(
-    join(sessions, `2026-01-01_${sessionId}.jsonl`),
-    `${JSON.stringify({
-      type: "message",
-      message: {
-        role: "assistant",
-        content: [],
-        usage: { cost: { total: 0.05 } },
-      },
-    })}\n`,
-  );
+  writeFileSync(join(sessions, `2026-01-01_${sessionId}.jsonl`), "");
   const launch = {
     type: "message",
     message: {
@@ -826,7 +825,29 @@ test("a session start reports interrupted launches once, without a turn", async 
       details: {
         mode: "single",
         background: true,
-        results: [{ ...fakeRun(sessionId, "pending").result, runId: "run-1" }],
+        results: [
+          {
+            ...fakeRun(sessionId, "pending").result,
+            id: "run-1",
+            runId: "run-1",
+          },
+        ],
+      },
+    },
+  };
+  // The run recorded one turn that cost 0.05 before Pi closed.
+  const recorded = {
+    type: "custom",
+    customType: USAGE_ENTRY_TYPE,
+    data: {
+      id: "run-1",
+      usage: {
+        input: 1,
+        output: 1,
+        cacheRead: 0,
+        cacheWrite: 0,
+        cost: 0.05,
+        turns: 1,
       },
     },
   };
@@ -842,7 +863,7 @@ test("a session start reports interrupted launches once, without a turn", async 
     return sent;
   };
 
-  const sent = start([launch]);
+  const sent = start([launch, recorded]);
   // The message follows after the handler returns.
   assert.equal(sent.length, 0);
   await new Promise((resolve) => setImmediate(resolve));
@@ -857,7 +878,7 @@ test("a session start reports interrupted launches once, without a turn", async 
   assert.match(String(message.content), /Run ID: run-1/);
   const details = message.details as SubagentDetails;
   assert.equal(details.interrupted, true);
-  // The saved message carries the run's cost, so totals include it.
+  // The report carries the run's recorded cost.
   assert.equal(details.results[0].usage.cost, 0.05);
 
   // Once the message is saved, the launch has its result.
@@ -869,8 +890,8 @@ test("a session start reports interrupted launches once, without a turn", async 
   assert.equal(again.length, 0);
 });
 
-test("the subagent cost total covers saved and running runs", () => {
-  const { registry, handlers, costs } = load();
+test("the subagent cost total is the newest recorded usage of each run on the branch", async () => {
+  const { run, handlers, costs, appended } = load();
   const lastCost = () => {
     const [channel, data] = costs.at(-1) as [string, { cost: number }];
     assert.equal(channel, "subagents:cost");
@@ -878,79 +899,45 @@ test("the subagent cost total covers saved and running runs", () => {
   };
   const near = (actual: number, expected: number) =>
     assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
-  const saved = fakeRun("scout-00000001", "completed").result;
-  saved.usage.cost = 0.02;
-  saved.messageStart = 0;
-  saved.messageEnd = 3;
-  saved.question = "Which color?";
-  const delivered = fakeRun("worker-00000002", "completed").result;
-  delivered.usage.cost = 0.005;
-  const savedToolResult = {
-    type: "message",
-    message: {
-      role: "toolResult",
-      toolName: "subagent",
-      details: { mode: "single", results: [saved] },
-    },
-  };
-  const branch: unknown[] = [savedToolResult];
+  const usage = (cost: number) => ({
+    input: 1,
+    output: 1,
+    cacheRead: 0,
+    cacheWrite: 0,
+    cost,
+    turns: 1,
+  });
+  const recorded = (id: string, cost: number) => ({
+    type: "custom",
+    customType: USAGE_ENTRY_TYPE,
+    data: { id, usage: usage(cost) },
+  });
+  const branch: unknown[] = [
+    recorded("a", 0.01),
+    recorded("b", 0.005),
+    recorded("a", 0.02),
+  ];
   const ctx = {
     cwd: "/nonexistent-project",
-    isProjectTrusted: () => true,
     sessionManager: { getBranch: () => branch },
     ui: { notify: () => {} },
   };
   handlers.session_start({}, ctx);
-  near(lastCost(), 0.02);
+  near(lastCost(), 0.025);
 
-  // Continuing the same session remains a separate cost event source.
-  const running = fakeRun("scout-00000001");
-  running.result.messageStart = 3;
-  running.result.usage.cost = 0.001;
-  registry.add(running);
-  near(lastCost(), 0.021);
-  const emitted = costs.length;
-  const rows = sessionRows(registry.list());
-  assert.equal(rows.length, 1);
-  near(rows[0].result.usage.cost, 0.021);
-  assert.equal(costs.length, emitted);
-  registry.changed();
-  assert.equal(costs.length, emitted);
+  // A run records its usage after each turn, before its result is saved.
+  const result = await run({ agent: "scout", task: "look around" }, "print");
+  const [entry] = appended;
+  assert.equal(entry.customType, USAGE_ENTRY_TYPE);
+  assert.deepEqual(entry.data, {
+    id: result.details.results[0].id,
+    usage: result.details.results[0].usage,
+  });
+  near(lastCost(), 0.025 + result.details.results[0].usage.cost);
 
-  // A finished run still counts before Pi saves its result.
-  running.result.progress.status = "completed";
-  registry.changed();
-  assert.equal(costs.length, emitted);
-  handlers.message_end(
-    {
-      message: {
-        role: "toolResult",
-        toolName: "subagent",
-        details: { mode: "single", results: [running.result] },
-      },
-    },
-    ctx,
-  );
-  assert.equal(costs.length, emitted);
-
-  // A delivered result counts once, saved or pending.
-  const deliveredEntry = {
-    type: "custom_message",
-    customType: RESULT_MESSAGE_TYPE,
-    details: { mode: "single", results: [delivered] },
-  };
-  branch.push(deliveredEntry);
-  handlers.message_end(
-    {
-      message: {
-        role: "custom",
-        customType: RESULT_MESSAGE_TYPE,
-        details: deliveredEntry.details,
-      },
-    },
-    ctx,
-  );
-  near(lastCost(), 0.026);
+  // Another branch has its own runs.
+  handlers.session_tree({}, { sessionManager: { getBranch: () => [] } });
+  near(lastCost(), 0);
 });
 
 test("worker config fails even when a user agent file exists", () => {
