@@ -126,7 +126,8 @@ so the tool waits for its runs.
 
 A background run outlives its tool call.
 The user can stop it in `/tasks`, the parent with `subagent_stop`,
-and a session shutdown stops all of them.
+and a session shutdown stops all of them, a reload included:
+their delivery holds the old runtime's `pi`, which a reload invalidates.
 A shutdown also cancels their delivery, so a late result never reaches another session.
 
 Each run delivers one result.
