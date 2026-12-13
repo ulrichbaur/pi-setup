@@ -261,7 +261,7 @@ test(
 );
 
 test(
-  "in RPC mode, a job end is announced and starts a turn",
+  "in RPC mode, a job end is announced with its output and starts a turn",
   unix,
   async () => {
     await withFeature(
@@ -269,13 +269,13 @@ test(
       async ({ root, sessionId, registry, jobs, sent }) => {
         await registry.start(jobs(), sessionId, {
           cwd: root,
-          command: "exit 0",
+          command: "echo built",
         });
         await until(() => sent.length === 1);
         const [[message, options]] = sent;
         assert.match(
           String((message as { content: string }).content),
-          /completed · exit 0\./,
+          /completed · exit 0\.[\s\S]*\nEnd of output:\nbuilt$/,
         );
         assert.deepEqual(options, { deliverAs: "steer", triggerTurn: true });
       },

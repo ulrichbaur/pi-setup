@@ -27,7 +27,7 @@ function row(fields: Partial<Job>): TaskRow {
 
 test("each outcome reads as one sentence with the job's details", () => {
   const first = (fields: Partial<Job>) =>
-    noticeText(row(fields), "00112").split("\n")[0];
+    noticeText(row(fields), "00112", "").split("\n")[0];
   assert.equal(
     first({ label: "Build" }),
     "Background task (Build) completed · exit 0.",
@@ -49,10 +49,18 @@ test("each outcome reads as one sentence with the job's details", () => {
     first({ state: "interrupted", exitCode: undefined }),
     "Background task interrupted when Pi closed.",
   );
-  assert.deepEqual(noticeText(row({}), "00112").split("\n").slice(1), [
+  assert.deepEqual(noticeText(row({}), "00112", "").split("\n").slice(1), [
     "Details: /tasks 00112",
     "Output log: /jobs/x/output.log",
+    "No output.",
   ]);
+});
+
+test("a notice ends with the tail of the job's output", () => {
+  assert.deepEqual(
+    noticeText(row({}), "00112", "3 passed\n1 failed").split("\n").slice(3),
+    ["End of output:", "3 passed", "1 failed"],
+  );
 });
 
 test("one notice carries several jobs and the turn choice", () => {
@@ -66,14 +74,17 @@ test("one notice carries several jobs and the turn choice", () => {
   sendTaskNotice(
     pi,
     [
-      { row: row({ id: "a" }), shortId: "a" },
-      { row: row({ id: "b", state: "stopped" }), shortId: "b" },
+      { row: row({ id: "a" }), shortId: "a", tail: "first" },
+      { row: row({ id: "b", state: "stopped" }), shortId: "b", tail: "second" },
     ],
     false,
   );
   const [[message, options]] = sent;
   assert.equal(message.customType, NOTICE_TYPE);
   assert.deepEqual(message.details, { jobIds: ["a", "b"] });
-  assert.match(String(message.content), /completed[\s\S]*\n\n[\s\S]*stopped/);
+  assert.match(
+    String(message.content),
+    /completed[\s\S]*first\n\n[\s\S]*stopped[\s\S]*second$/,
+  );
   assert.deepEqual(options, { deliverAs: "steer", triggerTurn: false });
 });

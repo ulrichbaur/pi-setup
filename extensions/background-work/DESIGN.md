@@ -74,6 +74,9 @@ The subagent design is in `subagents/DESIGN.md`.
 
 - A job's end sends a notice at once, in the terminal and in RPC mode.
   A requested stop and an interruption do not start a turn; other ends do.
+- A notice ends with the same log tail as `task_status`: the last 20 lines, at most 4,000 characters.
+  Most ends need no further read of the log.
+  A log that cannot be read puts the error in place of the tail.
 - Delivery is best effort.
   A notice lost when Pi exits is not sent again.
 

@@ -14,7 +14,7 @@ import {
   MAX_TIMER_MS,
   sessionDir,
 } from "./runner.ts";
-import { taskStatus } from "./status.ts";
+import { outputTail, taskStatus } from "./status.ts";
 import { STOP_WAIT_MS, stopTask, stopText } from "./stop.ts";
 import {
   displayJobId,
@@ -172,7 +172,8 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   // After shutdown, this runtime's pi and ctx are no longer valid.
   let closed = false;
 
-  // Each notice names the job by its shortest unique ID prefix.
+  // Each notice names the job by its shortest unique ID prefix
+  // and ends with the tail of its log.
   async function announce(
     rows: Awaited<ReturnType<typeof sessionTasks>>["rows"],
     sessionId: string,
@@ -180,10 +181,15 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   ): Promise<void> {
     if (closed) return;
     const snapshot = await sessionTasks(storageRoot(), sessionId);
+    const tails = await Promise.all(rows.map((row) => outputTail(row.dir)));
     if (closed) return;
     sendTaskNotice(
       pi,
-      rows.map((row) => ({ row, shortId: displayJobId(row.job.id, snapshot) })),
+      rows.map((row, i) => ({
+        row,
+        shortId: displayJobId(row.job.id, snapshot),
+        tail: tails[i],
+      })),
       triggerTurn,
     );
   }

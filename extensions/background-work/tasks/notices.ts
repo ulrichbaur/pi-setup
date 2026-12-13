@@ -19,7 +19,12 @@ function outcome({ job, state }: TaskRow): string {
   }
 }
 
-export function noticeText(row: TaskRow, shortId: string): string {
+/** The notice for one job, ending with the tail of its log. */
+export function noticeText(
+  row: TaskRow,
+  shortId: string,
+  tail: string,
+): string {
   const { job, dir } = row;
   const label = job.label && terminalText(job.label).trim().slice(0, 120);
   const exit =
@@ -28,6 +33,7 @@ export function noticeText(row: TaskRow, shortId: string): string {
     `Background task${label ? ` (${label})` : ""} ${outcome(row)}${exit ? ` · ${exit}` : ""}.`,
     `Details: /tasks ${shortId}`,
     `Output log: ${terminalText(join(dir, "output.log"))}`,
+    tail ? `End of output:\n${tail}` : "No output.",
   ].join("\n");
 }
 
@@ -37,7 +43,7 @@ export function noticeText(row: TaskRow, shortId: string): string {
  */
 export function sendTaskNotice(
   pi: Pick<ExtensionAPI, "sendMessage">,
-  rows: { row: TaskRow; shortId: string }[],
+  rows: { row: TaskRow; shortId: string; tail: string }[],
   triggerTurn: boolean,
 ): void {
   if (!rows.length) return;
@@ -45,7 +51,7 @@ export function sendTaskNotice(
     {
       customType: NOTICE_TYPE,
       content: rows
-        .map(({ row, shortId }) => noticeText(row, shortId))
+        .map(({ row, shortId, tail }) => noticeText(row, shortId, tail))
         .join("\n\n"),
       display: true,
       details: { jobIds: rows.map(({ row }) => row.job.id) },

@@ -241,6 +241,7 @@ Pi can no longer stop it from `/tasks` or enforce the task timeout.
 If your script intentionally starts parallel workers with `&`, use `wait` to keep the shell alive until they finish.
 
 In the terminal and in RPC mode, a job completion reaches an active agent before its next model call or wakes an idle agent.
+The notice ends with the last 20 lines of the job's log, at most 4,000 characters, so the agent rarely needs to read the log.
 Requested stops, and jobs interrupted when Pi closed, show a notice without starting a turn.
 Print and JSON modes save results without waking the agent.
 
