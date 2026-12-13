@@ -53,9 +53,13 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
     name: "task_start",
     label: "Background task",
     description:
-      "Submit a non-interactive /bin/sh command to run in the background. Returns a job ID and output log path without waiting for the command to finish. The job stops when Pi exits or the session closes. Requires a saved session.",
+      "Submit a non-interactive /bin/sh command to run in the background. Returns a job ID and output log path without waiting for the command to finish. A notice with the job's outcome and the end of its output arrives as a message when the job ends. The job stops when Pi exits or the session closes. Requires a saved session.",
     promptSnippet:
       "Start a shell command in the background and return its log path",
+    promptGuidelines: [
+      "After task_start, continue with work that does not depend on the job. When nothing else is left, end your turn with a short reply that says what you are waiting for, and call no tool: the job's notice starts a new turn.",
+      "Do not poll task_status or run sleep to wait for a job. Never assume a job's result before its notice arrives.",
+    ],
     parameters: Type.Object(
       {
         command: Type.String({
@@ -103,7 +107,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
         content: [
           {
             type: "text",
-            text: `Submitted background job ${job.id}.\nOutput log: ${logPath}`,
+            text: `Submitted background job ${job.id}.\nOutput log: ${logPath}\nIts notice arrives when it ends; if your next step needs the result, end your turn without a tool call.`,
           },
         ],
         details: { jobId: job.id, logPath },

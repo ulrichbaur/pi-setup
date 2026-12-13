@@ -139,7 +139,7 @@ export function extensionTool(
       "Delegate only well-specified changes to implementer, and give it a scope: the files and directories it may change. Do not edit files in a running implementer's scope yourself.",
       "To continue an earlier subagent with its context, pass its session id and a follow-up task instead of restating the context.",
       "When a subagent result ends with a question, answer it yourself by continuing that subagent with its session id and your answer as the task. Ask the user only when you cannot answer it.",
-      "In the terminal and in RPC mode, subagents run in the background: the tool returns at once, and each run's result arrives later as a message. Continue with other work and do not poll for it. In print and JSON mode, the tool waits and returns the results.",
+      "In the terminal and in RPC mode, subagents run in the background: the tool returns at once, and each run's result arrives later as a message. Continue with work that does not depend on the results. When nothing else is left, end your turn with a short reply that says what you are waiting for, and call no tool: each result starts a new turn. Never assume a subagent's result before it arrives. In print and JSON mode, the tool waits and returns the results.",
       "Each background subagent run sends its own result, even when launched in parallel. Use subagent_status to check a run only when needed.",
       "Use subagent_stop to stop a background run you no longer need.",
     ],

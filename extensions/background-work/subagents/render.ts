@@ -225,7 +225,7 @@ export function backgroundText(results: AgentResult[]): string {
   const ids = results
     .map((result) => `${result.sessionId} (run ID: ${result.runId})`)
     .join(", ");
-  return `Started in the background: ${ids}. Each run sends a message when it ends. Use subagent_status for an on-demand check, not to poll for results. The user can follow it with /tasks.`;
+  return `Started in the background: ${ids}. Each run sends a message when it ends; if your next step needs a result, end your turn without a tool call. Use subagent_status for an on-demand check, not to poll for results. The user can follow it with /tasks.`;
 }
 
 export function renderDetails(

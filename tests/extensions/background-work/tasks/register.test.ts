@@ -343,6 +343,8 @@ test(
           return;
         }
         const started = await call("task_start", { command: "true" });
+        const [content] = started.content as Array<{ text: string }>;
+        assert.match(content.text, /end your turn without a tool call\.$/);
         const { logPath } = started.details as { logPath: string };
         await until(() => readJob(dirname(logPath)).finishedAt !== undefined);
       });
