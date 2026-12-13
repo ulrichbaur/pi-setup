@@ -17,6 +17,9 @@ This repository is an installable Pi package containing personal Pi resources.
 - keep runtime dependencies in `dependencies` and Pi-provided imports in `peerDependencies`.
 - store extension-managed Pi state below `PI_CODING_AGENT_DIR` when set; otherwise use `~/.pi/agent`.
   Resolve that directory with Pi's `getAgentDir()`; never compute it by hand.
+- check Pi's own docs before assuming how Pi behaves.
+  They ship in `node_modules/@earendil-works/pi-coding-agent/docs/`, such as `extensions.md`, `rpc.md`, `json.md`, and `settings.md`.
+  They describe the Pi in the lockfile, which lags behind the `pi` on `PATH`; when `pi --version` is newer, update the lockfile first.
 
 Do not commit credentials, generated state, sessions, `node_modules`, or machine-specific absolute paths.
 
@@ -40,4 +43,4 @@ Resist scope creep, in code and in documentation.
 - An unavailable runtime source degrades visibly.
   Show the error where the value would appear; never leave it blank.
 - When a safety check cannot run, fail closed.
-  Block the command, hide the skills, and say why.
+  Block the call, make the affected tools unavailable, and say why.
