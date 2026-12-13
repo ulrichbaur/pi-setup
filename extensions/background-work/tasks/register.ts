@@ -282,9 +282,12 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
     closed = true;
     for (const dispose of disposers) dispose();
     disposers = [];
-    // A reload keeps the session, so its jobs keep running.
+    // A reload keeps the session, so its jobs keep running. On quit, Pi's
+    // exit closes each worker's channel, and the worker stops its job and
+    // records it as interrupted. A stop requested here would race with the
+    // exit: Pi could exit before it records the worker's report.
     if (event?.reason === "reload") handOver(registry);
-    else registry.stopAll();
+    else if (event?.reason !== "quit") registry.stopAll();
   });
 
   return { registry, root: storageRoot };

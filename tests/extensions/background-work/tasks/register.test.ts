@@ -27,7 +27,7 @@ const piCli = join(
 );
 const extension = join(repo, "extensions/background-work/index.ts");
 
-test("a job stops with Pi, shows as interrupted on resume, and keeps its log", {
+test("a job stops with Pi, ends as interrupted, and keeps its log for a resume", {
   skip: process.platform === "win32",
   timeout: 20_000,
 }, async () => {
@@ -157,15 +157,17 @@ test("a job stops with Pi, shows as interrupted on resume, and keeps its log", {
           return false;
         }
       };
-      while (alive() && Date.now() < deadline) await delay(25);
+      while (
+        (readJob(dir).state !== "interrupted" || alive()) &&
+        Date.now() < deadline
+      )
+        await delay(25);
+      assert.equal(readJob(dir).state, "interrupted");
       assert.equal(alive(), false);
-      // Pi may exit before it records the stop, so the record can still
-      // say "stopping". The resume marks such a job as interrupted.
       assert.match(
         await runPi(resumePrompt, "--session", sessionFile),
         /job output/,
       );
-      assert.equal(readJob(dir).state, "interrupted");
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -348,6 +350,35 @@ test(
         const { logPath } = started.details as { logPath: string };
         await until(() => readJob(dirname(logPath)).finishedAt !== undefined);
       });
+    }
+  },
+);
+
+test(
+  "a quit leaves jobs to their workers, other shutdowns stop them",
+  unix,
+  async () => {
+    for (const reason of ["quit", "new", "resume", "fork"]) {
+      await withFeature(
+        "tui",
+        async ({ root, sessionId, registry, jobs, handlers }) => {
+          const { job, dir } = await registry.start(jobs(), sessionId, {
+            cwd: root,
+            command: "sleep 30",
+          });
+          await until(() => readJob(dir).state === "running");
+          handlers.session_shutdown({ reason });
+          // On quit, Pi's exit closes the worker's channel, and the worker
+          // records the end. This test process stays, so it stops the job.
+          assert.equal(
+            readJob(dir).state,
+            reason === "quit" ? "running" : "stopping",
+            reason,
+          );
+          if (reason === "quit") registry.stop(job.id);
+          await until(() => readJob(dir).finishedAt !== undefined);
+        },
+      );
     }
   },
 );

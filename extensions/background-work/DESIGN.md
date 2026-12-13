@@ -30,7 +30,12 @@ The subagent design is in `subagents/DESIGN.md`.
 - After a normal exit, Pi releases the worker.
   A child that the shell left running keeps running and is no longer controlled.
 - Jobs end with Pi.
-  Session shutdown stops every job this Pi owns, except on a reload.
+  Switching sessions stops every job this Pi owns, and Pi records each end.
+- On quit, Pi leaves its jobs to their workers.
+  Pi's exit closes each worker's channel, and the worker stops its job and records it as `interrupted`.
+  A stop requested at quit would race with the exit:
+  the worker would report the end to Pi, and Pi could exit before it records the report.
+  An SDK host that disposes the session without exiting keeps the jobs until its process exits.
 - A reload keeps the session, so the jobs keep running.
   The old runtime puts its `JobRegistry` into a process-wide slot, and the new runtime takes it.
   The registry refers to no old runtime state, and its listeners are removed at shutdown.
