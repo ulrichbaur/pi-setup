@@ -20,6 +20,17 @@ This repository is an installable Pi package containing personal Pi resources.
 
 Do not commit credentials, generated state, sessions, `node_modules`, or machine-specific absolute paths.
 
+## Scope
+
+Resist scope creep, in code and in documentation.
+
+- When a tool or feature cannot work in a mode or context, prefer removing it there
+  over adding guidance to work around it.
+- Before keeping code, tools, or doc text for a rare case, weigh how likely it is
+  and whether a fallback already covers it.
+- Keep a `DESIGN.md` to decisions and the reasons the code does not show.
+  Leave out what the code, a code comment, or the README already says.
+
 ## Failure handling
 
 - A malformed file the user wrote fails at load, with the file path in the message.
