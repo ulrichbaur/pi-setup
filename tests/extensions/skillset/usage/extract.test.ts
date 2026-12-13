@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { extractSkillUsageEvents } from "../../../../extensions/skillset/history/extract.ts";
+import { extractSkillUsageEvents } from "../../../../extensions/skillset/usage/extract.ts";
 
 const wrapper =
   '<skill name="deleted-name" location="/deleted/SKILL.md">\nReferences are relative to /deleted.\n\n  # Historical ü\n\n</skill>\n\nprivate request';

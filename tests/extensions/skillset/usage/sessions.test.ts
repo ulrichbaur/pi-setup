@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { collectSkillUsage } from "../../../../extensions/skillset/history/sessions.ts";
+import { collectSkillUsage } from "../../../../extensions/skillset/usage/sessions.ts";
 
 const invocation = {
   type: "message",

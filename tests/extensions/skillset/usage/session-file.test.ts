@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseSessionFile } from "../../../../extensions/skillset/history/session-file.ts";
+import { parseSessionFile } from "../../../../extensions/skillset/usage/session-file.ts";
 
 const header = JSON.stringify({
   type: "session",

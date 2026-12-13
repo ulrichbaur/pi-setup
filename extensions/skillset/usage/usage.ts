@@ -5,8 +5,8 @@ import {
   type ExtensionAPI,
   getAgentDir,
 } from "@earendil-works/pi-coding-agent";
-import { collectSkillUsage } from "../history/sessions.ts";
-import type { SkillUsageReport } from "../history/types.ts";
+import { collectSkillUsage } from "./sessions.ts";
+import type { SkillUsageReport } from "./types.ts";
 
 /** Creates an exclusive report file without maintaining report history. */
 export async function exportSkillUsage(
