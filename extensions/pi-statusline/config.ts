@@ -1,9 +1,10 @@
 /** Loads and updates the statusline's optional local configuration and supplies its defaults. */
 
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../../lib/is-record.ts";
+import { writeFileAtomically } from "./write.ts";
 
 export type StatuslineConfig = {
   opencodeGo?: {
@@ -78,18 +79,10 @@ function compactConfig(config: StatuslineConfig): StatuslineConfig {
   return { ...config, opencodeGo };
 }
 
-// Persist via temp-file + rename so an interrupted write never leaves a half-written config.
 export async function saveConfig(
   config: StatuslineConfig,
   path = CONFIG_PATH,
 ): Promise<void> {
   const compacted = compactConfig(config);
-  await mkdir(dirname(path), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
-  try {
-    await writeFile(temporary, `${JSON.stringify(compacted, null, 2)}\n`);
-    await rename(temporary, path);
-  } finally {
-    await rm(temporary, { force: true });
-  }
+  await writeFileAtomically(path, `${JSON.stringify(compacted, null, 2)}\n`);
 }

@@ -1,9 +1,9 @@
 /** Loads and updates the OpenCode Go auth token in the statusline's local secret file. */
 
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { readFile } from "node:fs/promises";
 import { isRecord } from "../../lib/is-record.ts";
 import { AUTH_PATH } from "./config.ts";
+import { writeFileAtomically } from "./write.ts";
 
 // Keep secrets out of the regular config and its diagnostic command output.
 export async function loadOpenCodeGoAuthToken(
@@ -24,16 +24,7 @@ export async function saveOpenCodeGoAuthToken(
   const opencodeGo = isRecord(auth.opencodeGo) ? auth.opencodeGo : {};
   auth.opencodeGo = { ...opencodeGo, authToken: token.trim() };
 
-  await mkdir(dirname(path), { recursive: true });
-  const temporary = `${path}.${process.pid}.tmp`;
-  try {
-    await writeFile(temporary, `${JSON.stringify(auth, null, 2)}\n`, {
-      mode: 0o600,
-    });
-    await rename(temporary, path);
-  } finally {
-    await rm(temporary, { force: true });
-  }
+  await writeFileAtomically(path, `${JSON.stringify(auth, null, 2)}\n`, 0o600);
 }
 
 async function loadAuth(path: string): Promise<Record<string, unknown>> {
