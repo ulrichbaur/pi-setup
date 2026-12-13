@@ -11,7 +11,7 @@ export function formatDisplayPath(absolutePath: string, cwd: string): string {
     : absolutePath;
 }
 
-export type GitStatusRecord = {
+type GitStatusRecord = {
   status: string;
   path: string;
   origPath?: string;

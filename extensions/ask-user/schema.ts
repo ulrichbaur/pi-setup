@@ -1,6 +1,6 @@
 import { type Static, Type } from "typebox";
 
-export const OptionSchema = Type.Object({
+const OptionSchema = Type.Object({
   label: Type.String({
     minLength: 1,
     description: "Short visible label, unique within the question",
@@ -25,7 +25,7 @@ export const OptionSchema = Type.Object({
   ),
 });
 
-export const QuestionSchema = Type.Object({
+const QuestionSchema = Type.Object({
   header: Type.String({
     minLength: 1,
     description: "Short tab label, unique within the form, for example Scope",
@@ -51,7 +51,6 @@ export const ParamsSchema = Type.Object({
   }),
 });
 
-export type Option = Static<typeof OptionSchema>;
 export type Question = Static<typeof QuestionSchema>;
 export type Params = Static<typeof ParamsSchema>;
 

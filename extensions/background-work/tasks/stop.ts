@@ -6,7 +6,7 @@ import { findTask, JOB_ID_PREFIX, sessionTasks } from "./task-store.ts";
 /** Covers the worker's grace period before it sends SIGKILL, plus a margin. */
 export const STOP_WAIT_MS = 7_000;
 
-export interface StopOutcome {
+interface StopOutcome {
   job: Job;
   /** True when the job had finished before the stop request. */
   alreadyEnded: boolean;

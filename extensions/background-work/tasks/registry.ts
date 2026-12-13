@@ -227,7 +227,7 @@ export class JobRegistry {
  * stops the old runtime's jobs instead of handing them to code that may not
  * fit them.
  */
-export const REGISTRY_VERSION = 2;
+const REGISTRY_VERSION = 2;
 const HANDOVER = Symbol.for("pi-setup/background-work/job-registry");
 type Handover = { version?: number; registry?: Partial<JobRegistry> };
 const slots = globalThis as Record<symbol, Handover | undefined>;

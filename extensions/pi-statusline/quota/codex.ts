@@ -13,13 +13,13 @@ import type {
 } from "./types.ts";
 
 // Codex has used both paths; try each so a backend migration does not remove the quota line.
-export const CODEX_USAGE_URLS = [
+const CODEX_USAGE_URLS = [
   "https://chatgpt.com/backend-api/wham/usage",
   "https://chatgpt.com/backend-api/codex/usage",
 ] as const;
 const AUTH_FILE = join(getAgentDir(), "auth.json");
 
-export type CodexCredentials = {
+type CodexCredentials = {
   accessToken: string;
   accountId: string;
   /** Epoch ms; only known when read from auth.json. */
@@ -45,7 +45,7 @@ type CodexUsageResponse = {
   rate_limit?: RateLimitBucket | null;
 };
 
-export type CodexAdapterOptions = {
+type CodexAdapterOptions = {
   /** Reads Pi's stored Codex login; tests inject this to avoid the real auth file. */
   readAuth?: () => Promise<CodexCredentials | undefined>;
 };

@@ -68,7 +68,7 @@ function parseTools(value: unknown): string[] {
 }
 
 /** The extensions that provide an agent's tools, and the tools not installed. */
-export interface ResolvedTools {
+interface ResolvedTools {
   extensions: string[];
   missing: MissingTools[];
 }

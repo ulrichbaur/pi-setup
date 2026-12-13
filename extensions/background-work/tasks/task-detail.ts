@@ -65,7 +65,7 @@ export function requestStop(
     : "Stop not accepted. The job has ended or runs in another Pi process.";
 }
 
-export interface TaskDetailOptions {
+interface TaskDetailOptions {
   /** Stops a job; false when the stop was not accepted. */
   stop: (id: string) => boolean;
   /** Reloads the rows after a stop. */

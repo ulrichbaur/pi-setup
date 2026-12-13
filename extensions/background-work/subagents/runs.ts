@@ -12,7 +12,7 @@ export interface SubagentRun {
 }
 
 /** Who asked a run to stop. */
-export type StopSource = "user" | "parent";
+type StopSource = "user" | "parent";
 
 /** The abort reason of a run that was asked to stop. */
 export class RunStop extends Error {

@@ -1,6 +1,6 @@
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 
-export type ParsedSession = {
+type ParsedSession = {
   cwd?: string;
   id?: string;
   parentSession?: string;

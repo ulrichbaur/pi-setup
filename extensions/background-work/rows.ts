@@ -29,7 +29,7 @@ export interface Sections {
   subagentHistory: Item[];
 }
 
-export type Tone = "success" | "error" | "warning" | "dim" | "muted";
+type Tone = "success" | "error" | "warning" | "dim" | "muted";
 
 function taskItem(row: TaskRow, snapshot: Snapshot): Item {
   return {
@@ -166,7 +166,7 @@ export function itemTitle(item: Item): string {
 }
 
 /** The items whose ID starts with the prefix, ignoring case. */
-export function matchItems(sections: Sections, prefix: string): Item[] {
+function matchItems(sections: Sections, prefix: string): Item[] {
   const lower = prefix.toLowerCase();
   return sectionItems(sections).filter((item) =>
     item.id.toLowerCase().startsWith(lower),

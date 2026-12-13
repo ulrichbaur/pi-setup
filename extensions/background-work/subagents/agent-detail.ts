@@ -14,7 +14,7 @@ function formatDuration(milliseconds: number): string {
 }
 
 /** One run as a single summary line. */
-export function agentRowText(run: SubagentRun, theme: Theme): string {
+function agentRowText(run: SubagentRun, theme: Theme): string {
   const { result } = run;
   return `${statusIcon(result, theme)} ${theme.bold(result.agent)} ${theme.fg(
     "dim",
@@ -22,7 +22,7 @@ export function agentRowText(run: SubagentRun, theme: Theme): string {
   )}`;
 }
 
-export interface AgentDetailOptions {
+interface AgentDetailOptions {
   hideThinking: () => boolean;
 }
 

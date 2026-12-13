@@ -35,7 +35,7 @@ export interface TranscriptDisplay {
   hideThinking: boolean;
 }
 
-export interface TranscriptViewOptions {
+interface TranscriptViewOptions {
   cwd: string;
   hideThinking?: boolean;
   streaming?: TranscriptMessage;

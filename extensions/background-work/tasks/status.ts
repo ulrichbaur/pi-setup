@@ -20,7 +20,7 @@ export function exitText(job: Job): string {
   return exit ? ` (${exit})` : "";
 }
 
-export interface JobStatus {
+interface JobStatus {
   jobId: string;
   label?: string;
   command?: string;
@@ -34,10 +34,7 @@ export interface JobStatus {
   outputTail?: string;
 }
 
-export function jobStatus(
-  { job, state, dir }: TaskRow,
-  now: number,
-): JobStatus {
+function jobStatus({ job, state, dir }: TaskRow, now: number): JobStatus {
   const startedAt = job.startedAt ? Date.parse(job.startedAt) : undefined;
   const endedAt = job.finishedAt ? Date.parse(job.finishedAt) : now;
   const finished = Boolean(job.finishedAt);

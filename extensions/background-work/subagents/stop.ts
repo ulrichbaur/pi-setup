@@ -8,7 +8,7 @@ import {
 import { runLookupFields } from "./status.ts";
 
 /** Covers the child's abort and the forced stop of a child that hangs. */
-export const STOP_WAIT_MS = 10_000;
+const STOP_WAIT_MS = 10_000;
 
 /** Resolves when the run ends, `waitMs` passes, or `signal` aborts. */
 function waitForEnd(

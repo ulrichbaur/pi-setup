@@ -9,7 +9,7 @@ import type {
   QuotaWindow,
 } from "./types.ts";
 
-export type OpenCodeGoOptions = {
+type OpenCodeGoOptions = {
   /** Sent as `x-org-id`. The status endpoint requires it. */
   workspaceId?: string;
   /** Sent as a Bearer token. */

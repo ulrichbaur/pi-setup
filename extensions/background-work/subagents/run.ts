@@ -237,7 +237,7 @@ export function assertAvailableModel(
   );
 }
 
-export interface SubagentArgumentOptions {
+interface SubagentArgumentOptions {
   tools: string[];
   extensions: string[];
   skills: readonly NamedSkill[];

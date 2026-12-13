@@ -19,7 +19,7 @@ import type { QuotaAdapter, QuotaStatus } from "./quota/types.ts";
 // Countdowns age while Pi is idle and no event redraws the footer.
 const TICK_MS = 30_000;
 
-export type StatuslineRuntime = {
+type StatuslineRuntime = {
   update(ctx: ExtensionContext): Promise<void>;
   setSubagentCost(cost: number): void;
   dispose(ctx: ExtensionContext): void;
