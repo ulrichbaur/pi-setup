@@ -203,6 +203,24 @@ export function combinedText(details: SubagentDetails): string {
     .join("\n\n---\n\n");
 }
 
+/** The text the parent model receives when a run passes its budget. */
+export function overrunText(result: AgentResult, budgetMs: number): string {
+  const { currentTool, currentToolArgs, recentTools, toolCount } =
+    result.progress;
+  const last = recentTools.at(-1);
+  const activity = currentTool
+    ? `It has used ${toolCount} tools and is running ${currentTool}: ${currentToolArgs ?? ""}`
+    : last
+      ? `It has used ${toolCount} tools, the last was ${last.tool}: ${last.args}`
+      : "It has not used a tool yet";
+  return [
+    `Background subagent ${result.agent} (${result.sessionId}, run ID: ${result.runId}) has run ${formatDuration(result.progress.durationMs)}, past its ${formatDuration(budgetMs)} budget, and keeps running.`,
+    `${activity.trim()}.`,
+    `It stops at ${formatDuration(2 * budgetMs)} with its partial output.`,
+    `If it is stuck or no longer needed, stop it with subagent_stop and runId ${result.runId}. Otherwise its result arrives when it ends; do not poll.`,
+  ].join("\n");
+}
+
 export function backgroundText(results: AgentResult[]): string {
   const ids = results
     .map((result) => `${result.sessionId} (run ID: ${result.runId})`)

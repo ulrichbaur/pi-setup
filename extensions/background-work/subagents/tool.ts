@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { relative } from "node:path";
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "../timeout.ts";
+import { MAX_TIMER_MS } from "../timeout.ts";
 import { isAvailable } from "./agents.ts";
 import type { SubagentConfig } from "./config.ts";
 import type { Limiter } from "./limiter.ts";
@@ -40,6 +40,12 @@ import type {
   Delivery,
   SubagentDetails,
 } from "./types.ts";
+
+/**
+ * A background run gets a notice at its budget and stops at twice the
+ * budget, so the default keeps runs within 30 minutes.
+ */
+const DEFAULT_BUDGET_MS = 15 * 60_000;
 
 const SESSION_DESCRIPTION =
   "Session id of an earlier subagent run to continue; task is then the follow-up message";
@@ -79,7 +85,7 @@ const TaskSchema = Type.Object({
     "Implementer only: files and directories it may change, relative to its working directory",
   ),
   timeoutMs: timeoutSchema(
-    "Override the runtime limit for this task. Use 0 to disable it.",
+    "Override the runtime budget for this task. Use 0 to disable it.",
   ),
 });
 
@@ -167,7 +173,7 @@ export function extensionTool(
         "Implementer only: files and directories it may change, in single mode",
       ),
       timeoutMs: timeoutSchema(
-        `Maximum runtime in milliseconds for each subagent. Defaults to ${DEFAULT_TIMEOUT_MS} (30 minutes). Use 0 to disable it.`,
+        `Runtime budget in milliseconds for each subagent. Defaults to ${DEFAULT_BUDGET_MS} (15 minutes). In the background, a run past its budget keeps running, you get one notice, and it stops at twice the budget; when the tool waits, it stops at the budget. Use 0 to disable it.`,
       ),
     }),
     async execute(
@@ -345,8 +351,7 @@ export function extensionTool(
       };
 
       const timeouts = requests.map(
-        (request) =>
-          request.timeoutMs ?? params.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        (request) => request.timeoutMs ?? params.timeoutMs ?? DEFAULT_BUDGET_MS,
       );
       if (background) {
         // The runs outlive this tool call, so its signal must not stop them.
@@ -367,6 +372,7 @@ export function extensionTool(
             { ...detached, ui },
             () => registry.changed(),
             timeouts[index],
+            (result) => delivery.overrun(token, result, timeouts[index]),
           ).then((result) =>
             // A stopped run does not wake the parent: the user chose to
             // stop it, or subagent_stop already reported the outcome.

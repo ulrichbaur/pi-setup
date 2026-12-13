@@ -134,6 +134,15 @@ A result starts a turn for the parent, except when the run was stopped:
 then the user chose to stop it, or `subagent_stop` already told the parent.
 A timeout is not a stop, so its result starts a turn.
 
+A background run that passes its budget is not stopped at once.
+Its work so far would be lost, although the run may be nearly done.
+Instead the parent gets one notice, which starts a turn,
+with the elapsed time and the run's current or last tool.
+The parent can stop the run with `subagent_stop` or let it continue.
+The notice comes once, so a parent that ignores it is not woken again.
+At twice the budget, the run stops as a timeout, so no run goes on forever.
+When the tool waits, no turn could receive a notice, so the budget stops the run.
+
 After a restart or a reload, runs that were cut off are reported once, without starting a turn,
 with their cost and how to continue their sessions.
 

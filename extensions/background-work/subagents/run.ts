@@ -457,6 +457,10 @@ function abortReason(
   return undefined;
 }
 
+/**
+ * Without onOverrun, a run stops at its budget. With it, the budget calls
+ * onOverrun once, and the run stops at twice the budget.
+ */
 async function runAgent(
   plan: RunPlan,
   run: SubagentRun,
@@ -464,6 +468,7 @@ async function runAgent(
   signal: AbortSignal,
   timeoutMs: number,
   onUpdate?: (result: AgentResult) => void,
+  onOverrun?: (result: AgentResult) => void,
 ): Promise<AgentResult> {
   const { agent, task, cwd, target } = plan;
   const { parentModel, availableModels, thinkingLevelFor, recordUsage, ui } =
@@ -493,12 +498,18 @@ async function runAgent(
   // with the same text, which would otherwise appear twice.
   let completed = "";
   let unfinished = "";
-  const timer =
+  const stopAt = (limitMs: number) => {
+    completed = result.output;
+    unfinished = contentText(result.live?.streaming?.content);
+    run.stop.abort(new RunTimeout(limitMs));
+  };
+  let timer =
     timeoutMs > 0
       ? setTimeout(() => {
-          completed = result.output;
-          unfinished = contentText(result.live?.streaming?.content);
-          run.stop.abort(new RunTimeout(timeoutMs));
+          if (!onOverrun) return stopAt(timeoutMs);
+          result.progress.durationMs = Date.now() - startedAt;
+          onOverrun(result);
+          timer = setTimeout(() => stopAt(2 * timeoutMs), timeoutMs).unref();
         }, timeoutMs).unref()
       : undefined;
   let runSettled = false;
@@ -676,13 +687,14 @@ export async function runOne(
   context: RunContext,
   update: () => void,
   timeoutMs = 0,
+  onOverrun?: (result: AgentResult) => void,
 ): Promise<AgentResult> {
   const signal = context.signal
     ? AbortSignal.any([context.signal, run.stop.signal])
     : run.stop.signal;
   try {
     await limiter.run(
-      () => runAgent(plan, run, context, signal, timeoutMs, update),
+      () => runAgent(plan, run, context, signal, timeoutMs, update, onOverrun),
       signal,
     );
   } catch (error) {

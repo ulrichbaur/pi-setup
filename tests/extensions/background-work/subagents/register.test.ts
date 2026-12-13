@@ -49,7 +49,7 @@ const { renderDetails } = await import(
 const { RunRegistry, isActive } = await import(
   "../../../../extensions/background-work/subagents/runs.ts"
 );
-const { RESULT_MESSAGE_TYPE } = await import(
+const { OVERRUN_MESSAGE_TYPE, RESULT_MESSAGE_TYPE } = await import(
   "../../../../extensions/background-work/subagents/types.ts"
 );
 const { fakeRun } = await import("./fake-run.ts");
@@ -767,11 +767,13 @@ test("parallel background runs notify independently and get a full runtime after
       (await peek({ runId: second.runId })).details[0].status,
       "running",
     );
-    await until(() => sent.length === 2);
+    // The budget sends a notice; twice the budget stops the run.
+    await until(() => sent.length === 3);
+    assert.equal(sent[1].message.customType, OVERRUN_MESSAGE_TYPE);
     const final = (await peek({ runId: second.runId })).details[0];
     assert.equal(final.status, "timed_out");
-    assert.match(final.error ?? "", /40 ms runtime limit/);
-    assert.match(String(sent[1].message.content), /Timed out/);
+    assert.match(final.error ?? "", /80 ms runtime limit/);
+    assert.match(String(sent[2].message.content), /Timed out/);
     assert.equal(footer.at(-1), undefined);
   } finally {
     handlers.session_shutdown();
@@ -787,27 +789,59 @@ test("parallel background runs notify independently and get a full runtime after
   }
 });
 
-test("a timeout delivers captured streaming text as partial output", {
+test("a background run past its budget sends one notice and keeps running", {
   timeout: 8_000,
 }, async () => {
   process.env.FAKE_PI_MODE = "partial";
-  const { run, arrived, sent } = load();
+  const { run, arrived, sent, registry, handlers } = load();
   try {
-    await run({
+    const started = await run({
       agent: "scout",
       task: "write slowly",
-      timeoutMs: 600,
+      timeoutMs: 300,
     });
+    const { runId, sessionId } = started.details.results[0];
     await arrived;
-    assert.match(
-      String(sent[0].message.content),
-      /Timed out: [^\n]+\n\nPartial output:\nUnfinished message:\nunfinished answer\n/,
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].message.customType, OVERRUN_MESSAGE_TYPE);
+    assert.equal(
+      sent[0].message.content,
+      `Background subagent scout (${sessionId}, run ID: ${runId}) has run 0.3s, past its 0.3s budget, and keeps running.\n` +
+        "It has not used a tool yet.\n" +
+        "It stops at 0.6s with its partial output.\n" +
+        `If it is stuck or no longer needed, stop it with subagent_stop and runId ${runId}. Otherwise its result arrives when it ends; do not poll.`,
     );
     assert.deepEqual(sent[0].options, {
       triggerTurn: true,
       deliverAs: "steer",
     });
-    assert.equal(sent.length, 1);
+    assert.equal(registry.list()[0].result.progress.status, "running");
+  } finally {
+    handlers.session_shutdown();
+    delete process.env.FAKE_PI_MODE;
+  }
+});
+
+test("a timeout delivers captured streaming text as partial output", {
+  timeout: 8_000,
+}, async () => {
+  process.env.FAKE_PI_MODE = "partial";
+  const { run, sent } = load();
+  try {
+    await run({
+      agent: "scout",
+      task: "write slowly",
+      timeoutMs: 300,
+    });
+    await until(() => sent.length === 2);
+    assert.match(
+      String(sent[1].message.content),
+      /Timed out: [^\n]+\n\nPartial output:\nUnfinished message:\nunfinished answer\n/,
+    );
+    assert.deepEqual(sent[1].options, {
+      triggerTurn: true,
+      deliverAs: "steer",
+    });
   } finally {
     delete process.env.FAKE_PI_MODE;
   }
@@ -817,21 +851,21 @@ test("a timeout keeps the last finished message before the unfinished one", {
   timeout: 8_000,
 }, async () => {
   process.env.FAKE_PI_MODE = "partial-after-message";
-  const { run, arrived, sent } = load();
+  const { run, sent } = load();
   try {
     await run({
       agent: "scout",
       task: "write slowly",
-      timeoutMs: 600,
+      timeoutMs: 300,
     });
-    await arrived;
-    const content = String(sent[0].message.content);
+    await until(() => sent.length === 2);
+    const content = String(sent[1].message.content);
     assert.match(
       content,
       /Partial output:\nfirst finding\n\nUnfinished message:\nunfinished answer\n/,
     );
     assert.equal(content.split("unfinished answer").length, 2);
-    const [result] = (sent[0].message.details as SubagentDetails).results;
+    const [result] = (sent[1].message.details as SubagentDetails).results;
     assert.equal(result.progress.status, "timed_out");
   } finally {
     delete process.env.FAKE_PI_MODE;

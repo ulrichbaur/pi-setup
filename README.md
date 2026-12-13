@@ -184,7 +184,7 @@ If one fails to load, a notice says why, and the other keeps working.
 | Start              | `task_start`                          | `subagent`                                   |
 | Check              | `task_status`                         | `subagent_status`                            |
 | Stop               | `task_stop`                           | `subagent_stop`                              |
-| Default time limit | 30 minutes                            | 30 minutes                                   |
+| Default time limit | 30 minutes                            | 15 minutes, stops at 30 in the background    |
 | Result arrives as  | a notice                              | a message, or the tool result in print mode  |
 | When Pi closes     | stops, shown as interrupted on resume | stops, reported on resume                    |
 | On `/reload`       | keeps running                         | stops, reported after the reload             |
@@ -310,8 +310,12 @@ A session selects its active run, or else its newest run.
 A run stopped by the user or by `subagent_stop` delivers its result without starting a new turn.
 It shows as Stopped, and a run cut off when Pi closed shows as Interrupted.
 
-Subagent runs default to a 30-minute runtime limit, starting when a run gets a slot.
-Set `timeoutMs` at launch, or override it per entry in `tasks`. Use `0` to disable the limit.
+Subagent runs default to a 15-minute runtime budget, starting when a run gets a slot.
+Set `timeoutMs` at launch, or override it per entry in `tasks`. Use `0` to disable the budget.
+A background run that passes its budget keeps running, and the parent gets one notice
+with the run's elapsed time and current activity, so it can stop the run or let it finish.
+At twice the budget, the run stops.
+When the tool waits for its runs, in print and JSON mode, a run stops at its budget.
 On timeout, the run stops and reports `timed_out` with any captured partial output.
 That output holds the last finished message, then the message that was still streaming, labeled "Unfinished message".
 Background runs stop when the session closes, including on `/reload`, and their sessions stay saved.

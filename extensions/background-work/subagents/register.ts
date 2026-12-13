@@ -17,7 +17,7 @@ import {
 } from "./agents.ts";
 import { loadConfig } from "./config.ts";
 import { Limiter } from "./limiter.ts";
-import { combinedText, renderDetails } from "./render.ts";
+import { combinedText, overrunText, renderDetails } from "./render.ts";
 import { interruptedResults, savedRuns, validResults } from "./restore.ts";
 import type { NamedSkill } from "./run.ts";
 import { isActive, RunRegistry, type SubagentRun } from "./runs.ts";
@@ -29,6 +29,7 @@ import { inScope } from "./tools/scope.ts";
 import {
   type AgentResult,
   type Delivery,
+  OVERRUN_MESSAGE_TYPE,
   RESULT_MESSAGE_TYPE,
   type SubagentDetails,
   type UsageStats,
@@ -69,6 +70,17 @@ export function registerSubagents(
           details,
         },
         { triggerTurn, deliverAs: "steer" },
+      );
+    },
+    overrun(token, result, budgetMs) {
+      if (!pending.has(token) || token.cancelled) return;
+      pi.sendMessage(
+        {
+          customType: OVERRUN_MESSAGE_TYPE,
+          content: overrunText(result, budgetMs),
+          display: true,
+        },
+        { triggerTurn: true, deliverAs: "steer" },
       );
     },
   };

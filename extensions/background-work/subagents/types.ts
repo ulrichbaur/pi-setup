@@ -92,6 +92,9 @@ export interface SubagentDetails {
 // The custom message that carries a background run's results.
 export const RESULT_MESSAGE_TYPE = "subagent-result";
 
+// The custom message that tells the parent a background run passed its budget.
+export const OVERRUN_MESSAGE_TYPE = "subagent-overrun";
+
 /**
  * A token is cancelled when its session shuts down, so a late result never
  * reaches another session.
@@ -102,5 +105,11 @@ export interface Delivery {
     token: { cancelled: boolean },
     details: SubagentDetails,
     options?: { triggerTurn?: boolean },
+  ): void;
+  /** Tells the parent that a run passed its budget and keeps running. */
+  overrun(
+    token: { cancelled: boolean },
+    result: AgentResult,
+    budgetMs: number,
   ): void;
 }
