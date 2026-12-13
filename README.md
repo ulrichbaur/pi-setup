@@ -424,6 +424,10 @@ It runs `pnpm check` before every commit:
 git config core.hooksPath scripts/hooks
 ```
 
+`pnpm fallow` reports unused files, exports, and dependencies,
+and imports that cross an extension's or a feature's boundary; `pnpm check` runs it.
+`pnpm dupes` reports duplicated code and is not part of `pnpm check`.
+
 `pnpm test` and `pnpm test:tui` keep Node's compile cache in `node_modules/.cache/node-compile/`.
 Processes the tests start reuse it, which cuts the suite's run time by about a quarter.
 The first run after a dependency update refills the cache and is slower.

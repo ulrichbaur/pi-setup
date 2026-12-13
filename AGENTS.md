@@ -13,6 +13,9 @@ This repository is an installable Pi package containing personal Pi resources.
   `extensions/foo/bar.ts` is tested by `tests/extensions/foo/bar.test.ts`.
 - put end-to-end tests that drive the Pi TUI in `tests/tui/`, named `*.tui.ts`,
   so `pnpm test` skips them; run them with `pnpm test:tui`.
+- `.fallowrc.json` enforces these import rules with zones.
+  Give a new multi-feature extension its feature zones and rules there, before the `extensions` zone:
+  a file joins the first zone that matches.
 - put Pi theme JSON files in `themes/`.
 - keep runtime dependencies in `dependencies` and Pi-provided imports in `peerDependencies`.
 - store extension-managed Pi state below `PI_CODING_AGENT_DIR` when set; otherwise use `~/.pi/agent`.

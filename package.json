@@ -8,7 +8,9 @@
     "node": ">=22.6.0"
   },
   "scripts": {
-    "check": "pnpm fmt-check && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm fmt-check && pnpm lint && pnpm typecheck && pnpm fallow && pnpm test",
+    "dupes": "fallow dupes",
+    "fallow": "fallow dead-code --quiet && fallow architecture --quiet",
     "fmt": "biome format --write .",
     "fmt-check": "biome format .",
     "lint": "biome check .",
@@ -36,6 +38,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.3",
     "@types/node": "^26.1.1",
+    "fallow": "3.57.0",
     "typebox": "^1.1.38",
     "typescript": "^7.0.2"
   }

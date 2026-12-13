@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.57.0",
+  "entry": ["extensions/*.ts", "extensions/*/index.ts"],
+  "supportEntry": ["scripts/*.ts"],
+  "ignoreBinaries": ["tmux"],
+  "rules": {
+    "unused-class-members": "off"
+  },
+  "boundaries": {
+    "zones": [
+      {
+        "name": "background-work features",
+        "autoDiscover": ["extensions/background-work"]
+      },
+      {
+        "name": "skillset features",
+        "autoDiscover": ["extensions/skillset"]
+      },
+      {
+        "name": "extensions",
+        "autoDiscover": ["extensions"]
+      },
+      {
+        "name": "single-file-extensions",
+        "patterns": ["extensions/*.ts"]
+      },
+      {
+        "name": "lib",
+        "patterns": ["lib/**"]
+      }
+    ],
+    "rules": [
+      {
+        "from": "extensions",
+        "allow": ["lib"]
+      },
+      {
+        "from": "extensions/background-work",
+        "allow": ["lib", "background-work features"]
+      },
+      {
+        "from": "extensions/skillset",
+        "allow": ["lib", "skillset features"]
+      },
+      {
+        "from": "background-work features",
+        "allow": ["lib", "extensions/background-work"]
+      },
+      {
+        "from": "skillset features",
+        "allow": ["lib", "extensions/skillset"]
+      },
+      {
+        "from": "single-file-extensions",
+        "allow": ["lib"]
+      },
+      {
+        "from": "lib",
+        "allow": []
+      }
+    ]
+  }
+}
