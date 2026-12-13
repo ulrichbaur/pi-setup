@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { promisify } from "node:util";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type {
+  ExtensionAPI,
+  ToolDefinition,
+} from "@earendil-works/pi-coding-agent";
 import { registerTasks } from "../../../../extensions/background-work/tasks/register.ts";
 import {
   DEFAULT_TIMEOUT_MS,
@@ -17,7 +20,6 @@ import { withTempDir } from "../../../helpers.ts";
 import { startFakeModel, text } from "../../../tui/fake-model.ts";
 import { until } from "./fake-jobs.ts";
 
-const exec = promisify(execFile);
 const repo = resolve(import.meta.dirname, "../../../..");
 const piCli = join(
   repo,
@@ -25,7 +27,7 @@ const piCli = join(
 );
 const extension = join(repo, "extensions/background-work/index.ts");
 
-test("a job stops with Pi, ends as interrupted, and keeps its log for a resume", {
+test("a job stops with Pi, shows as interrupted on resume, and keeps its log", {
   skip: process.platform === "win32",
   timeout: 20_000,
 }, async () => {
@@ -94,35 +96,40 @@ test("a job stops with Pi, ends as interrupted, and keeps its log for a resume",
           },
         }),
       );
-      const runPi = (...args: string[]) => {
-        const run = exec(
+      const piArgs = [
+        piCli,
+        "--provider",
+        "fake",
+        "--model",
+        "fake-model",
+        "--no-skills",
+        "--no-extensions",
+        "--extension",
+        extension,
+        "--session-dir",
+        sessions,
+      ];
+      const env = { ...process.env, PI_CODING_AGENT_DIR: agentDir };
+      // The task tools are offered only where Pi stays open, so Pi runs in
+      // RPC mode. Closing stdin after the run makes Pi exit.
+      const runPi = async (message: string, ...args: string[]) => {
+        const rpc = spawn(
           process.execPath,
-          [
-            piCli,
-            "--print",
-            "--provider",
-            "fake",
-            "--model",
-            "fake-model",
-            "--no-skills",
-            "--no-extensions",
-            "--extension",
-            extension,
-            "--session-dir",
-            sessions,
-            ...args,
-          ],
-          {
-            cwd,
-            env: { ...process.env, PI_CODING_AGENT_DIR: agentDir },
-            timeout: 7_000,
-          },
+          [...piArgs, "--mode", "rpc", ...args],
+          { cwd, env, timeout: 7_000 },
         );
-        run.child.stdin?.end();
-        return run;
+        let output = "";
+        rpc.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+          output += chunk;
+        });
+        const exited = once(rpc, "exit");
+        rpc.stdin.write(`${JSON.stringify({ type: "prompt", message })}\n`);
+        await until(() => output.includes('"type":"agent_settled"'));
+        rpc.stdin.end();
+        await exited;
+        return output;
       };
-      const initial = await runPi(prompt);
-      assert.match(initial.stdout, /Job submitted/);
+      assert.match(await runPi(prompt), /Job submitted/);
       assert.ok(logPath, "Pi did not return a log path");
       const files = await readdir(sessions);
       assert.equal(files.length, 1);
@@ -150,15 +157,15 @@ test("a job stops with Pi, ends as interrupted, and keeps its log for a resume",
           return false;
         }
       };
-      while (
-        (readJob(dir).state !== "interrupted" || alive()) &&
-        Date.now() < deadline
-      )
-        await delay(25);
-      assert.equal(readJob(dir).state, "interrupted");
+      while (alive() && Date.now() < deadline) await delay(25);
       assert.equal(alive(), false);
-      const resumed = await runPi("--session", sessionFile, resumePrompt);
-      assert.match(resumed.stdout, /job output/);
+      // Pi may exit before it records the stop, so the record can still
+      // say "stopping". The resume marks such a job as interrupted.
+      assert.match(
+        await runPi(resumePrompt, "--session", sessionFile),
+        /job output/,
+      );
+      assert.equal(readJob(dir).state, "interrupted");
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -178,6 +185,8 @@ async function withFeature(
     registry: Awaited<ReturnType<typeof registerTasks>>["registry"];
     jobs: () => string;
     handlers: Record<string, (event: unknown, ctx?: unknown) => void>;
+    tools: Record<string, ToolDefinition>;
+    active: () => string[];
     sent: Array<[unknown, unknown]>;
     close: () => void;
   }) => Promise<void>,
@@ -193,8 +202,16 @@ async function withFeature(
       const handlers: Record<string, (event: unknown, ctx?: unknown) => void> =
         {};
       const sent: Array<[unknown, unknown]> = [];
+      const tools: Record<string, ToolDefinition> = {};
+      let active = ["read", "task_start", "task_stop", "task_status", "bash"];
       const pi = {
-        registerTool: () => {},
+        registerTool: (tool: ToolDefinition) => {
+          tools[tool.name] = tool;
+        },
+        getActiveTools: () => active,
+        setActiveTools: (names: string[]) => {
+          active = names;
+        },
         on: (
           event: string,
           handler: (event: unknown, ctx?: unknown) => void,
@@ -222,6 +239,8 @@ async function withFeature(
         registry,
         jobs,
         handlers,
+        tools,
+        active: () => active,
         sent,
         close: () => {
           closed = true;
@@ -283,17 +302,50 @@ test(
   },
 );
 
-test("in print mode, a job end is not announced", unix, async () => {
-  await withFeature(
-    "print",
-    async ({ root, sessionId, registry, jobs, sent }) => {
-      const { dir } = await registry.start(jobs(), sessionId, {
-        cwd: root,
-        command: "exit 0",
+test(
+  "the task tools are offered only where a notice reports a job's end",
+  unix,
+  async () => {
+    for (const [mode, announced] of [
+      ["tui", true],
+      ["rpc", true],
+      ["print", false],
+      ["json", false],
+    ] as const) {
+      await withFeature(mode, async ({ root, sessionId, tools, active }) => {
+        assert.deepEqual(
+          active(),
+          announced
+            ? ["read", "task_start", "task_stop", "task_status", "bash"]
+            : ["read", "bash"],
+          mode,
+        );
+        const call = (name: string, params: Record<string, unknown>) =>
+          tools[name].execute("call", params, undefined, undefined, {
+            mode,
+            cwd: root,
+            sessionManager: {
+              getSessionFile: () => join(root, "session.jsonl"),
+              getSessionId: () => sessionId,
+            },
+          } as never);
+        if (!announced) {
+          for (const [name, params] of [
+            ["task_start", { command: "true" }],
+            ["task_stop", { jobId: "0" }],
+            ["task_status", {}],
+          ] as const)
+            await assert.rejects(
+              call(name, params),
+              /run the command with bash instead/,
+              `${mode} ${name}`,
+            );
+          return;
+        }
+        const started = await call("task_start", { command: "true" });
+        const { logPath } = started.details as { logPath: string };
+        await until(() => readJob(dirname(logPath)).finishedAt !== undefined);
       });
-      await until(() => readJob(dir).finishedAt !== undefined);
-      await delay(200);
-      assert.deepEqual(sent, []);
-    },
-  );
-});
+    }
+  },
+);

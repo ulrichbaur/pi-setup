@@ -36,6 +36,8 @@ async function load() {
     sendMessage: () => {},
     appendEntry: () => {},
     getSettings: () => ({}),
+    getActiveTools: () => tools,
+    setActiveTools: () => {},
     events: { emit: () => {}, on: () => () => {} },
     on: (event: string, handler: Handler) => {
       if (event === "session_start") starts.push(handler);
@@ -44,7 +46,7 @@ async function load() {
   await backgroundWork(pi);
   const notices: string[] = [];
   const ctx = {
-    mode: "print",
+    mode: "tui",
     sessionManager: {
       getSessionId: () => "00112233-4455-6677-8899-aabbccddeeff",
       getBranch: () => [],

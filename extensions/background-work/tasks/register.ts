@@ -33,6 +33,19 @@ export interface TasksHandle {
   root: () => string;
 }
 
+const TASK_TOOLS = ["task_start", "task_stop", "task_status"];
+
+const NO_NOTICE_TEXT =
+  "Background tasks run only in the terminal and in RPC mode, where a notice reports a job's end. In print and JSON mode, Pi exits after its answer and stops every job, so run the command with bash instead.";
+
+/**
+ * Pi stays open in the terminal and in RPC mode, so job ends are announced
+ * there. Print and JSON mode exit after the answer.
+ */
+function announces(mode: string): boolean {
+  return mode === "tui" || mode === "rpc";
+}
+
 export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   // A reload hands over the previous runtime's registry with its jobs.
   const registry = takeOver();
@@ -71,6 +84,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
     async execute(_id, params, signal, _onUpdate, ctx) {
       if (signal?.aborted)
         throw new Error("Background task launch was cancelled");
+      if (!announces(ctx.mode)) throw new Error(NO_NOTICE_TEXT);
       if (!ctx.sessionManager.getSessionFile()) {
         throw new Error(
           "Background tasks require a saved Pi session, which keeps the job's history and log.",
@@ -112,6 +126,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       { additionalProperties: false },
     ),
     async execute(_id, params, signal, _onUpdate, ctx) {
+      if (!announces(ctx.mode)) throw new Error(NO_NOTICE_TEXT);
       if (!ctx.sessionManager.getSessionFile()) {
         throw new Error("Background tasks require a saved Pi session.");
       }
@@ -147,6 +162,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       { additionalProperties: false },
     ),
     async execute(_id, params, _signal, _onUpdate, ctx) {
+      if (!announces(ctx.mode)) throw new Error(NO_NOTICE_TEXT);
       if (!ctx.sessionManager.getSessionFile()) {
         throw new Error("Background tasks require a saved Pi session.");
       }
@@ -198,6 +214,16 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   pi.on("session_start", (_event, ctx) => {
     for (const dispose of disposers) dispose();
     disposers = [];
+    // Without a notice, a job would end unseen, and Pi's exit stops every
+    // job, so the model never sees the task tools. Other active tools stay
+    // as the user chose them. A later start in the terminal or in RPC mode
+    // marks and announces the jobs this session's last run cut off.
+    if (!announces(ctx.mode)) {
+      pi.setActiveTools(
+        pi.getActiveTools().filter((name) => !TASK_TOOLS.includes(name)),
+      );
+      return;
+    }
     const sessionId = ctx.sessionManager.getSessionId();
     const root = storageRoot();
     // Each session announces only its own jobs.
@@ -211,28 +237,23 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       );
       return;
     }
-    // Pi stays open in the terminal and in RPC mode, so job ends are
-    // announced there. Print and JSON mode exit after the answer.
-    const announces = ctx.mode === "tui" || ctx.mode === "rpc";
     if (ctx.mode === "tui") disposers.push(watchTaskFooter(ctx.ui, registry));
-    if (announces) {
-      disposers.push(
-        registry.onEnd((job: Job, dir: string) => {
-          if (!dir.startsWith(own)) return;
-          const row = { job, state: job.state, dir };
-          // A stop was requested on purpose, so it does not wake the agent.
-          void announce([row], sessionId, job.state !== "stopped").catch(
-            (error: unknown) => {
-              if (closed) return;
-              ctx.ui.notify(
-                `Background task notice failed: ${terminalText(String(error))}`,
-                "error",
-              );
-            },
-          );
-        }),
-      );
-    }
+    disposers.push(
+      registry.onEnd((job: Job, dir: string) => {
+        if (!dir.startsWith(own)) return;
+        const row = { job, state: job.state, dir };
+        // A stop was requested on purpose, so it does not wake the agent.
+        void announce([row], sessionId, job.state !== "stopped").catch(
+          (error: unknown) => {
+            if (closed) return;
+            ctx.ui.notify(
+              `Background task notice failed: ${terminalText(String(error))}`,
+              "error",
+            );
+          },
+        );
+      }),
+    );
     void interruptedTasks(root, sessionId, (id) => registry.owns(id))
       .then(async ({ rows, errors }) => {
         if (closed) return;
@@ -241,7 +262,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
             `Background task record unavailable: ${terminalText(error)}`,
             "warning",
           );
-        if (!announces || !rows.length) return;
+        if (!rows.length) return;
         await announce(rows, sessionId, false);
         for (const row of rows) markNoticeSent(row);
       })

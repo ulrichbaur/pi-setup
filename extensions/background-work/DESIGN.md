@@ -74,6 +74,10 @@ The subagent design is in `subagents/DESIGN.md`.
 
 - A job's end sends a notice at once, in the terminal and in RPC mode.
   A requested stop and an interruption do not start a turn; other ends do.
+- Print and JSON mode announce nothing, and Pi exits after its answer, which stops every job.
+  So the task tools are removed from the active tools there, and refuse to run if called anyway.
+  The task feature does nothing else there: the next start in the terminal or in RPC mode
+  marks and announces the jobs that the session's last run cut off.
 - A notice ends with the same log tail as `task_status`: the last 20 lines, at most 4,000 characters.
   Most ends need no further read of the log.
   A log that cannot be read puts the error in place of the tail.
