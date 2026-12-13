@@ -2,8 +2,8 @@ import type { Dirent } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
-import { parseSessionFile } from "../../../lib/session-file.ts";
 import { extractSkillUsageEvents } from "./extract.ts";
+import { parseSessionFile } from "./session-file.ts";
 import type { SkillUsageCollection, SkillUsageEvent } from "./types.ts";
 
 function message(error: unknown): string {
