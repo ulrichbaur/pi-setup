@@ -20,13 +20,11 @@ There are four built-in agents, and no others load:
 - Analyst does work that needs judgment, such as reviews and checking claims.
 - Researcher searches the web and reads pages.
 - Implementer makes well-specified changes that the parent delegates.
-  At most `maxImplementers` implementers run at once, 2 by default.
 
-Scout and analyst get `read`, `grep`, `find`, `ls`, and `bash`.
-They use `bash` to inspect and verify, for example to run tests or read git history,
-not to change project files.
-Implementer also gets `edit` and `write`, and may change only the files in its scope.
-Researcher gets `web_search`, `web_fetch`, and `batch_web_fetch`, and no shell.
+Scout and analyst get read-only tools and `bash`,
+to verify with tests or git history, not to change project files.
+Implementer also gets `edit` and `write` for the files in its scope.
+Researcher gets the web tools and no shell.
 All four get `ask_parent`.
 
 The parent can name skills for each task, for example a review skill for a review.
@@ -79,7 +77,6 @@ that Pi has credentials for, else the parent's model.
 Preferences live in `subagents.json`,
 so a lookup can run on a fast model and a review on a strong one.
 The parent names a model only when the user asks for one.
-For reviews from several models, the call names a model for each task.
 
 The thinking level comes from the user's settings for the chosen model.
 It is always passed to the child,
@@ -135,13 +132,10 @@ A result starts a turn for the parent, except when the run was stopped:
 then the user chose to stop it, or `subagent_stop` already told the parent.
 A timeout is not a stop, so its result starts a turn.
 
-A background run that passes its budget is not stopped at once.
-Its work so far would be lost, although the run may be nearly done.
-Instead the parent gets one notice, which starts a turn,
-with the elapsed time and the run's current or last tool.
-The parent can stop the run with `subagent_stop` or let it continue.
-The notice comes once, so a parent that ignores it is not woken again.
-At twice the budget, the run stops as a timeout, so no run goes on forever.
+A background run past its budget keeps going, because its work would be lost
+although it may be nearly done.
+The parent gets one notice with the elapsed time and the current tool, and may stop the run.
+At twice the budget, the run stops as a timeout.
 When the tool waits, no turn could receive a notice, so the budget stops the run.
 
 After a restart or a reload, runs that were cut off are reported once, without starting a turn,
@@ -160,11 +154,7 @@ Pi reports a message before it writes it to the file,
 so joining them would need exact rules for where one ends and the other starts.
 While a continued session runs, its transcript therefore shows only the current run.
 
-Transcripts use Pi's own chat components, so they look like the main chat,
-including tool calls and an implementer's diffs.
-
-Transcripts are read-only.
-Continuing a session belongs to the parent model.
+Transcripts are read-only, because continuing a session belongs to the parent model.
 
 ## Cost
 
@@ -175,8 +165,7 @@ An interrupted run's cost is therefore already known;
 only a turn that was still streaming when Pi closed is missing.
 
 The total is the sum of the newest entry of every run on the current branch.
-The status line shows the total.
-It receives it on Pi's event bus, on the channel `subagents:cost` that `lib/subagent-cost.ts` defines.
+The status line receives it through the event channel in `lib/subagent-cost.ts`.
 
 ## Sessions
 
@@ -196,7 +185,6 @@ with the agent's current definition and the new call's model and skills.
 
 Sessions older than `sessionRetentionDays`, 365 by default, are deleted when Pi starts.
 Session files are small, so the default keeps them as long as old conversations are likely to matter.
-An older parent conversation loses its subagent transcripts.
 
 ## Open questions
 
@@ -206,6 +194,3 @@ An older parent conversation loses its subagent transcripts.
 - Enforcing write limits for `bash`, for example with a sandbox
   that makes the project read-only outside an implementer's scope.
   Today these limits are instructions, and tests that write build output make a sandbox fiddly.
-- Letting analyst prefer a model other than the parent's,
-  so reviews come from a second model by default.
-  Today the call names a model per task when the user wants that.
