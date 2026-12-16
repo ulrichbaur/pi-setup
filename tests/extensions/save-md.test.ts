@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import type {
@@ -77,21 +77,7 @@ test("markdownTarget rejects empty names and supports absolute paths", () => {
 test("/save-md writes Markdown and refuses to overwrite", () =>
   withTempDir("save-md-test-", async (directory) => {
     const notifications: string[] = [];
-    let command:
-      | ((args: string, ctx: ExtensionCommandContext) => Promise<void>)
-      | undefined;
-
-    const registerCommand = (
-      name: string,
-      definition: {
-        handler: (args: string, ctx: ExtensionCommandContext) => Promise<void>;
-      },
-    ) => {
-      assert.equal(name, "save-md");
-      command = definition.handler;
-    };
-    saveMarkdown({ registerCommand } as unknown as ExtensionAPI);
-    assert.ok(command);
+    const command = saveMdCommand();
 
     const context = {
       cwd: directory,
@@ -116,5 +102,65 @@ test("/save-md writes Markdown and refuses to overwrite", () =>
     assert.match(
       notifications.at(-1) ?? "",
       /^Could not save Markdown: EEXIST: file already exists/,
+    );
+  }));
+
+/** Registers /save-md and returns its handler. */
+function saveMdCommand() {
+  let command:
+    | ((args: string, ctx: ExtensionCommandContext) => Promise<void>)
+    | undefined;
+  saveMarkdown({
+    registerCommand: (
+      name: string,
+      definition: { handler: typeof command },
+    ) => {
+      assert.equal(name, "save-md");
+      command = definition.handler;
+    },
+  } as unknown as ExtensionAPI);
+  assert.ok(command);
+  return command;
+}
+
+test("/save-md with no assistant Markdown reports it and writes nothing", () =>
+  withTempDir("save-md-test-", async (directory) => {
+    const notices: Array<[string, string]> = [];
+    await saveMdCommand()("answer", {
+      cwd: directory,
+      waitForIdle: async () => {},
+      sessionManager: {
+        getBranch: () => [assistant([{ type: "thinking", thinking: "only" }])],
+      },
+      ui: {
+        notify: (message: string, level: string) =>
+          notices.push([message, level]),
+      },
+    } as unknown as ExtensionCommandContext);
+    assert.deepEqual(notices, [
+      [
+        "Could not save Markdown: No assistant message with Markdown text was found",
+        "error",
+      ],
+    ]);
+    assert.deepEqual(await readdir(directory), []);
+  }));
+
+test("/save-md waits for the running turn before it reads the answer", () =>
+  withTempDir("save-md-test-", async (directory) => {
+    let branch = [assistant([{ type: "text", text: "# Previous" }])];
+    await saveMdCommand()("answer", {
+      cwd: directory,
+      // The streaming answer ends while /save-md waits.
+      waitForIdle: async () => {
+        await new Promise((resolve) => setImmediate(resolve));
+        branch = [...branch, assistant([{ type: "text", text: "# Current" }])];
+      },
+      sessionManager: { getBranch: () => branch },
+      ui: { notify() {} },
+    } as unknown as ExtensionCommandContext);
+    assert.equal(
+      await readFile(join(directory, "answer.md"), "utf8"),
+      "# Current\n",
     );
   }));
