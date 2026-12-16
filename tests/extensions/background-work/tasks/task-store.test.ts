@@ -129,3 +129,30 @@ test("jobs Pi never saw end become interrupted and are announced once", async ()
     );
   });
 });
+
+test("running jobs come first, then history from the newest end", async () => {
+  await withTempDir("background-order-", async (root) => {
+    const at = (second: number) =>
+      `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z`;
+    const id = (n: number) =>
+      `${n}${n}${n}${n}${n}${n}${n}${n}-0000-4000-8000-000000000000`;
+    record(root, id(1), {
+      state: "exited",
+      createdAt: at(0),
+      finishedAt: at(10),
+    });
+    record(root, id(2), {
+      state: "exited",
+      createdAt: at(0),
+      finishedAt: at(30),
+    });
+    // A record without an end sorts by when it was created.
+    record(root, id(3), { state: "failed", createdAt: at(20) });
+    record(root, id(4), { state: "running", createdAt: at(0) });
+    const { rows } = await sessionTasks(root, session);
+    assert.deepEqual(
+      rows.map((row) => row.job.id),
+      [id(4), id(2), id(3), id(1)],
+    );
+  });
+});

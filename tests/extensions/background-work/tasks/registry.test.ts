@@ -320,6 +320,19 @@ test(
   },
 );
 
+test("a worker that dies on its own fails the job", options, async () => {
+  await withTempDir("pi-bg-registry-", async (root) => {
+    const registry = new JobRegistry();
+    const dir = await running(registry, root, "sleep 2");
+    const { id, workerPid } = readJob(dir);
+    process.kill(workerPid as number, "SIGKILL");
+    const job = await registry.waitForEnd(id, 8_000);
+    assert.equal(job?.state, "failed");
+    assert.equal(job?.error, "The job worker ended unexpectedly (SIGKILL)");
+    assert.equal(readJob(dir).state, "failed");
+  });
+});
+
 test(
   "a worker that dies during a stop says the job may still run",
   options,

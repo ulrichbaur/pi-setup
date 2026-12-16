@@ -47,12 +47,18 @@ async function setup(root: string, fields: Partial<ViewSources> = {}) {
     errors: [],
   };
   const stopped: string[] = [];
+  let acceptsStops = true;
+  let changed = () => {};
+  let current = snapshot;
   const jobs = {
     stop: (id: string) => {
       stopped.push(id);
-      return true;
+      return acceptsStops;
     },
-    subscribe: () => () => {},
+    subscribe: (listener: () => void) => {
+      changed = listener;
+      return () => {};
+    },
   } as unknown as JobRegistry;
   const runs = new RunRegistry();
   const done = fakeRun("scout-77aa01bc", "completed");
@@ -69,7 +75,7 @@ async function setup(root: string, fields: Partial<ViewSources> = {}) {
       closed = true;
     },
     {
-      tasks: { registry: jobs, load: async () => snapshot },
+      tasks: { registry: jobs, load: async () => current },
       subagents: { registry: runs, hideThinking: () => false },
       unavailable: [],
       ...fields,
@@ -77,7 +83,21 @@ async function setup(root: string, fields: Partial<ViewSources> = {}) {
     snapshot,
   );
   const screen = () => view.render(100).join("\n");
-  return { view, screen, stopped, busy, isClosed: () => closed };
+  return {
+    view,
+    screen,
+    stopped,
+    busy,
+    isClosed: () => closed,
+    refuseStops: () => {
+      acceptsStops = false;
+    },
+    // The job records change, and the registry reports it.
+    replaceJobs: (next: Snapshot) => {
+      current = next;
+      changed();
+    },
+  };
 }
 
 test("the list shows active work, then each kind's history", async () => {
@@ -140,6 +160,36 @@ test("x stops the selected job or subagent", async () => {
     view.handleInput(KEYS.down);
     view.handleInput("x");
     assert.deepEqual(stopped, [JOB]);
+    view.dispose();
+  });
+});
+
+test("a stop the registry refuses shows why", async () => {
+  await withTempDir("pi-background-view-", async (root) => {
+    const { view, screen, refuseStops } = await setup(root);
+    refuseStops();
+    view.handleInput(KEYS.down);
+    view.handleInput("x");
+    await delay(20);
+    assert.match(
+      screen(),
+      /Stop not accepted\. The job has ended or runs in another Pi process\./,
+    );
+    view.dispose();
+  });
+});
+
+test("an open job that disappears returns to the list with a notice", async () => {
+  await withTempDir("pi-background-view-", async (root) => {
+    const { view, screen, replaceJobs } = await setup(root);
+    view.handleInput(KEYS.down);
+    view.handleInput(KEYS.enter);
+    await delay(50);
+    assert.match(screen(), /Command: true/);
+    replaceJobs({ rows: [], errors: [] });
+    await delay(50);
+    assert.match(screen(), /Background work/);
+    assert.match(screen(), /The job is no longer available\./);
     view.dispose();
   });
 });
