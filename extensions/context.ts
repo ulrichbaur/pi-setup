@@ -1,10 +1,4 @@
 import type {
-  AssistantMessage,
-  ToolResultMessage,
-  UserMessage,
-} from "@earendil-works/pi-ai";
-import type {
-  ContextUsage,
   ExtensionAPI,
   ExtensionCommandContext,
   Theme,
@@ -121,13 +115,13 @@ function normalizeCategories(
 export function computeContextBreakdown(
   ctx: ExtensionCommandContext,
 ): ContextBreakdown | null {
-  const usage: ContextUsage | undefined = ctx.getContextUsage();
+  const usage = ctx.getContextUsage();
   if (!usage) return null;
 
   const contextEntries = ctx.sessionManager.buildContextEntries();
   const branch = ctx.sessionManager.getBranch();
   const toolTokens = new Map<string, number>();
-  let systemTokens = 0;
+  const systemTokens = estimateStringTokens(ctx.getSystemPrompt());
   let userTokens = 0;
   let assistantTokens = 0;
   let thinkingTokens = 0;
@@ -136,21 +130,14 @@ export function computeContextBreakdown(
   let customTokens = 0;
   let imageTokens = 0;
 
-  try {
-    systemTokens = estimateStringTokens(ctx.getSystemPrompt());
-  } catch {
-    systemTokens = 0;
-  }
-
   for (const entry of contextEntries) {
     if (entry.type === "message") {
       const message = entry.message;
       if (message.role === "user") {
-        const user = message as UserMessage;
-        if (typeof user.content === "string") {
-          userTokens += estimateStringTokens(user.content);
+        if (typeof message.content === "string") {
+          userTokens += estimateStringTokens(message.content);
         } else {
-          for (const block of user.content) {
+          for (const block of message.content) {
             if (block.type === "text") {
               userTokens += estimateStringTokens(block.text);
             } else if (block.type === "image") {
@@ -159,8 +146,7 @@ export function computeContextBreakdown(
           }
         }
       } else if (message.role === "assistant") {
-        const assistant = message as AssistantMessage;
-        for (const block of assistant.content) {
+        for (const block of message.content) {
           if (block.type === "text") {
             assistantTokens += estimateStringTokens(block.text);
           } else if (block.type === "thinking") {
@@ -172,11 +158,10 @@ export function computeContextBreakdown(
           }
         }
       } else if (message.role === "toolResult") {
-        const result = message as ToolResultMessage;
-        const tokens = estimateContentTokens(result.content);
+        const tokens = estimateContentTokens(message.content);
         toolTokens.set(
-          result.toolName,
-          (toolTokens.get(result.toolName) ?? 0) + tokens,
+          message.toolName,
+          (toolTokens.get(message.toolName) ?? 0) + tokens,
         );
       } else if (
         message.role === "bashExecution" &&
@@ -204,10 +189,10 @@ export function computeContextBreakdown(
     messageCount += 1;
     if (entry.message.role !== "assistant") continue;
     turnCount += 1;
-    const assistant = entry.message as AssistantMessage;
-    cacheRead += assistant.usage?.cacheRead ?? 0;
-    cacheWrite += assistant.usage?.cacheWrite ?? 0;
-    totalCost += assistant.usage?.cost?.total ?? 0;
+    const { usage } = entry.message;
+    cacheRead += usage?.cacheRead ?? 0;
+    cacheWrite += usage?.cacheWrite ?? 0;
+    totalCost += usage?.cost?.total ?? 0;
   }
 
   const estimatedCategories: ContextCategory[] = [];
@@ -249,7 +234,7 @@ export function computeContextBreakdown(
       `tool:${name}`,
       `Tool: ${name}`,
       tokens,
-      TOOL_COLORS[index % TOOL_COLORS.length] ?? "toolTitle",
+      TOOL_COLORS[index % TOOL_COLORS.length],
     );
   });
 
@@ -346,11 +331,6 @@ function renderGrid(
     remainingTokens = Math.max(1, remainingTokens - category.tokens);
   }
 
-  const free = breakdown.categories.find((category) => category.key === "free");
-  while (cells.length < cellCount) {
-    cells.push(contextCell(free ?? breakdown.categories[0], theme));
-  }
-
   const lines: string[] = [];
   for (let row = 0; row < rows; row += 1) {
     lines.push(cells.slice(row * columns, (row + 1) * columns).join(""));
@@ -396,9 +376,8 @@ export function renderContextOverlay(
   lines.push(row());
 
   for (const gridLine of renderGrid(breakdown, innerWidth, theme)) {
-    const centered = `${" ".repeat(Math.max(0, Math.floor((innerWidth - visibleWidth(gridLine)) / 2)))}${gridLine}`;
     lines.push(
-      `${border("│")}${padVisible(centered, innerWidth)}${border("│")}`,
+      `${border("│")}${padVisible(gridLine, innerWidth)}${border("│")}`,
     );
   }
 
