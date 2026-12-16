@@ -40,7 +40,7 @@ export function createStatuslineRuntime(
   let tick: ReturnType<typeof setInterval> | undefined;
   let refreshedResetAt = 0;
   // Quota requests outlive the turn that triggered them; only shutdown cancels them.
-  let shutdown = new AbortController();
+  const shutdown = new AbortController();
 
   // Redraw countdowns, and refresh once when a shown window has reset.
   function onTick(): void {
@@ -138,10 +138,8 @@ export function createStatuslineRuntime(
     // A model/session event may have started a newer update while quota I/O was pending.
     if (version !== updateVersion) return;
     // Keep the last usable reading visible while a refresh is temporarily unavailable.
-    if (quota && provider && (quota.windows.length > 0 || quota.error)) {
-      lastQuotaByProvider.set(provider, quota);
-    }
     if (!quota) return;
+    if (provider) lastQuotaByProvider.set(provider, quota);
 
     latestSnapshot = createStatusSnapshot(pi, ctx, { quota, subagentCost });
     requestRender?.();
@@ -153,16 +151,14 @@ export function createStatuslineRuntime(
     requestRender?.();
   }
 
+  // Pi discards this runtime after shutdown, so nothing is reset for reuse.
   function dispose(ctx: ExtensionContext): void {
     updateVersion++;
     clearInterval(tick);
-    tick = undefined;
     lastCtx = undefined;
     shutdown.abort();
-    shutdown = new AbortController();
     if (ctx.mode === "tui" && footerInstalled) {
       ctx.ui.setFooter(undefined);
-      footerInstalled = false;
       requestRender = undefined;
     }
   }
@@ -176,9 +172,8 @@ async function resolveQuota(
   signal: AbortSignal,
 ): Promise<QuotaStatus | undefined> {
   const provider = ctx.model?.provider;
-  const adapter = adapters.find(
-    (candidate) =>
-      candidate.provider === provider || provider?.includes(candidate.provider),
+  const adapter = adapters.find((candidate) =>
+    provider?.includes(candidate.provider),
   );
   if (!adapter) return undefined;
   return adapter.getQuota({
@@ -255,7 +250,7 @@ export function createStatusSnapshot(
   ctx: ExtensionContext,
   overrides: Pick<StatusSnapshot, "quota" | "subagentCost"> = {},
 ): StatusSnapshot {
-  const totals = readSessionTotals(ctx);
+  const totals = readBranchUsage(ctx);
   return {
     provider: ctx.model?.provider,
     model: ctx.model?.id,
@@ -264,31 +259,32 @@ export function createStatusSnapshot(
     inputTokens: totals.input,
     outputTokens: totals.output,
     sessionCost: totals.cost,
-    cacheHitRate: readCacheHitRate(ctx),
+    cacheHitRate: totals.cacheHitRate,
     ...overrides,
   };
 }
 
 function readContextUsage(ctx: ExtensionContext): StatusSnapshot["context"] {
-  const usage = ctx.getContextUsage() as
-    | { tokens: number | null; contextWindow?: number }
-    | undefined;
+  const usage = ctx.getContextUsage();
   if (usage?.tokens == null) return undefined;
-  return {
-    tokens: usage.tokens,
-    maxTokens: usage.contextWindow ?? ctx.model?.contextWindow,
-  };
+  return { tokens: usage.tokens, maxTokens: usage.contextWindow };
 }
 
-// Sum the active branch only, excluding messages from abandoned conversation branches.
-function readSessionTotals(ctx: ExtensionContext): {
+/**
+ * Sums token use and cost over the active branch only, excluding abandoned
+ * branches. The cache-hit rate is the latest assistant response's, as in
+ * Pi's default footer.
+ */
+function readBranchUsage(ctx: ExtensionContext): {
   input: number;
   output: number;
   cost: number;
+  cacheHitRate: number | undefined;
 } {
   let input = 0;
   let output = 0;
   let cost = 0;
+  let latest: AssistantMessage["usage"] | undefined;
   for (const entry of ctx.sessionManager.getBranch()) {
     if (entry.type !== "message" || entry.message.role !== "assistant")
       continue;
@@ -296,23 +292,13 @@ function readSessionTotals(ctx: ExtensionContext): {
     input += usage?.input ?? 0;
     output += usage?.output ?? 0;
     cost += usage?.cost?.total ?? 0;
+    if (usage) latest = usage;
   }
-  return { input, output, cost };
-}
-
-function readCacheHitRate(ctx: ExtensionContext): number | undefined {
-  // Match Pi's default footer by showing the latest assistant response's cache ratio.
-  const entries = ctx.sessionManager.getBranch();
-  for (let i = entries.length - 1; i >= 0; i--) {
-    const entry = entries[i];
-    if (entry.type !== "message" || entry.message.role !== "assistant")
-      continue;
-    const usage = (entry.message as AssistantMessage).usage;
-    if (!usage) continue;
-    const promptTokens =
-      (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
-    if (promptTokens > 0) return ((usage.cacheRead ?? 0) / promptTokens) * 100;
-    break;
-  }
-  return undefined;
+  const promptTokens =
+    (latest?.input ?? 0) + (latest?.cacheRead ?? 0) + (latest?.cacheWrite ?? 0);
+  const cacheHitRate =
+    promptTokens > 0
+      ? ((latest?.cacheRead ?? 0) / promptTokens) * 100
+      : undefined;
+  return { input, output, cost, cacheHitRate };
 }

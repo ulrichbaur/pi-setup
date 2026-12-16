@@ -33,7 +33,11 @@ test("snapshot derives context, token totals, cost, and latest cache-hit rate", 
   });
   const ctx = {
     model: { provider: "codex", id: "gpt", contextWindow: 200_000 },
-    getContextUsage: () => ({ tokens: 10_000 }),
+    getContextUsage: () => ({
+      tokens: 10_000,
+      contextWindow: 200_000,
+      percent: 5,
+    }),
     sessionManager: {
       getBranch: () => [
         assistant(0.1, 80, 20),
