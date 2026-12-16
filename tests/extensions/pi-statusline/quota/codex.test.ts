@@ -36,42 +36,91 @@ test("Codex normalization maps windows, clamps usage, and accepts reset formats"
   );
 });
 
+// The adapter reads the account ID from the token, as Pi's own Codex client does.
+function jwt(claims: Record<string, unknown>): string {
+  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
+  return `header.${payload}.signature`;
+}
+
+const TOKEN = jwt({
+  "https://api.openai.com/auth": { chatgpt_account_id: "acct" },
+});
+
+function contextWithToken(token: string | undefined) {
+  return { modelRegistry: { getApiKeyForProvider: async () => token } };
+}
+
+test("Codex adapter reports an unusable login without fetching", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => (globalThis.fetch = originalFetch));
+  globalThis.fetch = async () => assert.fail("fetch must not run");
+
+  const adapter = createCodexQuotaAdapter();
+  for (const ctx of [
+    {},
+    contextWithToken(undefined),
+    contextWithToken("  "),
+    contextWithToken(jwt({ sub: "no account claim" })),
+  ]) {
+    assert.equal(
+      (await adapter.getQuota(ctx))?.error,
+      "codex: no usable login, re-run pi login",
+    );
+  }
+});
+
+test("Codex adapter sends the registry token and its account ID", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => (globalThis.fetch = originalFetch));
+  const adapter = createCodexQuotaAdapter();
+
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("authorization"), `Bearer ${TOKEN}`);
+    assert.equal(headers.get("chatgpt-account-id"), "acct");
+    return Response.json({
+      rate_limit: { primary_window: { used_percent: 25 } },
+    });
+  }) as typeof fetch;
+  const status = await adapter.getQuota({
+    modelRegistry: {
+      getApiKeyForProvider: async (provider) => {
+        assert.equal(provider, "openai-codex");
+        return TOKEN;
+      },
+    },
+  });
+  assert.equal(status?.windows[0].percentRemaining, 75);
+});
+
 test("Codex adapter reports definitive failures instead of throwing", async (t) => {
   const originalFetch = globalThis.fetch;
   t.after(() => (globalThis.fetch = originalFetch));
+  const adapter = createCodexQuotaAdapter();
+  const ctx = contextWithToken(TOKEN);
 
-  const expired = createCodexQuotaAdapter({
-    readAuth: async () => ({
-      accessToken: "token",
-      accountId: "acct",
-      expiresAt: Date.now() - 1_000,
-    }),
-  });
-  assert.equal(
-    (await expired.getQuota({}))?.error,
-    "codex: token expired, re-run pi login",
-  );
-
-  const adapter = createCodexQuotaAdapter({
-    readAuth: async () => ({ accessToken: "token", accountId: "acct" }),
-  });
   globalThis.fetch = async () =>
     ({ ok: true, json: async () => ({ unexpected: true }) }) as Response;
   assert.equal(
-    (await adapter.getQuota({}))?.error,
+    (await adapter.getQuota(ctx))?.error,
     "codex: no usage parsed, response shape may have changed",
   );
+
+  globalThis.fetch = async () => new Response('{"rate_limit": <html>');
+  await assert.rejects(adapter.getQuota(ctx), {
+    message: "Codex returned invalid JSON",
+  });
 
   let calls = 0;
   globalThis.fetch = async () =>
     ({ ok: false, status: calls++ === 0 ? 404 : 401 }) as Response;
   assert.equal(
-    (await adapter.getQuota({}))?.error,
+    (await adapter.getQuota(ctx))?.error,
     "codex: login rejected, re-run pi login",
   );
 
   globalThis.fetch = async () => ({ ok: false, status: 404 }) as Response;
-  await assert.rejects(adapter.getQuota({}), /request failed \(404\)/);
+  await assert.rejects(adapter.getQuota(ctx), /request failed \(404\)/);
 });
 
 test("Codex labels model-specific windows by their actual duration", () => {

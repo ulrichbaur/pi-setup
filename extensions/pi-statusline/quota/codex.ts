@@ -1,29 +1,18 @@
 /** Fetches Codex usage with Pi credentials and normalizes its rate-limit response. */
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../../../lib/is-record.ts";
 import { errorStatus } from "./status.ts";
-import type {
-  QuotaAdapter,
-  QuotaAdapterContext,
-  QuotaStatus,
-  QuotaWindow,
-} from "./types.ts";
+import type { QuotaAdapter, QuotaStatus, QuotaWindow } from "./types.ts";
 
 // Codex has used both paths; try each so a backend migration does not remove the quota line.
 const CODEX_USAGE_URLS = [
   "https://chatgpt.com/backend-api/wham/usage",
   "https://chatgpt.com/backend-api/codex/usage",
 ] as const;
-const AUTH_FILE = join(getAgentDir(), "auth.json");
 
 type CodexCredentials = {
   accessToken: string;
   accountId: string;
-  /** Epoch ms; only known when read from auth.json. */
-  expiresAt?: number;
 };
 
 type UsageWindow = {
@@ -45,25 +34,16 @@ type CodexUsageResponse = {
   rate_limit?: RateLimitBucket | null;
 };
 
-type CodexAdapterOptions = {
-  /** Reads Pi's stored Codex login; tests inject this to avoid the real auth file. */
-  readAuth?: () => Promise<CodexCredentials | undefined>;
-};
-
-export function createCodexQuotaAdapter(
-  options: CodexAdapterOptions = {},
-): QuotaAdapter {
-  const readAuth = options.readAuth ?? readCodexAuth;
+export function createCodexQuotaAdapter(): QuotaAdapter {
   return {
     provider: "codex",
     async getQuota(ctx) {
-      const credentials = await getCodexCredentials(ctx, readAuth);
-      if (!credentials) return undefined;
-      if (
-        credentials.expiresAt !== undefined &&
-        credentials.expiresAt < Date.now()
-      ) {
-        return errorStatus("codex", "codex: token expired, re-run pi login");
+      // Pi refreshes the login; no token means the refresh failed or there is no login.
+      const credentials = parseCodexCredentials(
+        await ctx.modelRegistry?.getApiKeyForProvider("openai-codex"),
+      );
+      if (!credentials) {
+        return errorStatus("codex", "codex: no usable login, re-run pi login");
       }
 
       const headers = {
@@ -81,9 +61,13 @@ export function createCodexQuotaAdapter(
           rejected ||= response.status === 401;
           continue;
         }
-        const status = normalizeCodexUsage(
-          (await response.json()) as CodexUsageResponse,
-        );
+        // A parse error quotes the body, so replace it with a fixed message.
+        const data = await response.json().catch((error) => {
+          if (error instanceof SyntaxError)
+            throw new Error("Codex returned invalid JSON");
+          throw error;
+        });
+        const status = normalizeCodexUsage(data as CodexUsageResponse);
         return (
           status ??
           errorStatus(
@@ -100,50 +84,13 @@ export function createCodexQuotaAdapter(
   };
 }
 
-async function getCodexCredentials(
-  ctx: QuotaAdapterContext,
-  readAuth: () => Promise<CodexCredentials | undefined>,
-): Promise<CodexCredentials | undefined> {
-  // Prefer the registry's current token; auth.json is a fallback for existing Pi logins.
-  const registryToken = await ctx.modelRegistry
-    ?.getApiKeyForProvider("openai-codex")
-    .catch(() => undefined);
-  return parseCodexRegistryCredentials(registryToken) ?? (await readAuth());
-}
-
-function parseCodexRegistryCredentials(
+function parseCodexCredentials(
   raw: string | undefined,
 ): CodexCredentials | undefined {
   const value = raw?.trim();
   if (!value) return undefined;
   const accountId = extractAccountIdFromJwt(value);
   return accountId ? { accessToken: value, accountId } : undefined;
-}
-
-async function readCodexAuth(): Promise<CodexCredentials | undefined> {
-  try {
-    const auth = JSON.parse(await readFile(AUTH_FILE, "utf8")) as unknown;
-    if (!isRecord(auth)) return undefined;
-    const entry = auth["openai-codex"];
-    if (!isRecord(entry) || entry.type !== "oauth") return undefined;
-    const accessToken =
-      typeof entry.access === "string" ? entry.access.trim() : undefined;
-    const accountId =
-      typeof entry.accountId === "string"
-        ? entry.accountId.trim()
-        : typeof entry.account_id === "string"
-          ? entry.account_id.trim()
-          : undefined;
-    const expiresAt =
-      typeof entry.expires === "number" && Number.isFinite(entry.expires)
-        ? entry.expires
-        : undefined;
-    return accessToken && accountId
-      ? { accessToken, accountId, expiresAt }
-      : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 export function normalizeCodexUsage(
