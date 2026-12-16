@@ -1,6 +1,10 @@
 import { isRecord } from "../../../lib/is-record.ts";
 import { isActive, type SubagentRun } from "./runs.ts";
-import type { AgentResult, UsageStats } from "./types.ts";
+import {
+  type AgentResult,
+  RESULT_MESSAGE_TYPE,
+  type UsageStats,
+} from "./types.ts";
 
 const SUBAGENT_TOOL = "subagent";
 
@@ -65,10 +69,7 @@ export function interruptedResults(
  * The runs saved in the branch, oldest first. A restored run is never
  * active: one still pending or running ended when its session closed.
  */
-export function savedRuns(
-  entries: readonly unknown[],
-  resultMessageType: string,
-): SubagentRun[] {
+export function savedRuns(entries: readonly unknown[]): SubagentRun[] {
   const runs: SubagentRun[] = [];
   const undelivered = new Map<string, SubagentRun>();
   for (const entry of entries) {
@@ -93,7 +94,7 @@ export function savedRuns(
       }
     } else if (
       entry.type === "custom_message" &&
-      entry.customType === resultMessageType
+      entry.customType === RESULT_MESSAGE_TYPE
     ) {
       for (const result of validResults(entry.details)) {
         const id = result.runId;

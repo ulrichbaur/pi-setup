@@ -2,7 +2,7 @@ import { isAbsolute, relative, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export const SCOPE_FLAG = "subagent-scope";
-const EDITING_TOOLS = new Set(["edit", "write"]);
+export const EDITING_TOOLS = new Set(["edit", "write"]);
 
 /** Whether `path` is one of the scope's paths or lies below one of them. */
 export function inScope(path: string, scope: readonly string[]): boolean {

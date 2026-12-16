@@ -10,7 +10,6 @@ import { RunRegistry } from "../../../../extensions/background-work/subagents/ru
 import { sessionRows } from "../../../../extensions/background-work/subagents/session-view.ts";
 import { emptyTranscript } from "../../../../extensions/background-work/subagents/transcript.ts";
 import { transcriptView } from "../../../../extensions/background-work/subagents/transcript-view.ts";
-import { RESULT_MESSAGE_TYPE } from "../../../../extensions/background-work/subagents/types.ts";
 import { BackgroundView } from "../../../../extensions/background-work/view.ts";
 import { keys } from "../fake-keys.ts";
 import { fakeRun } from "./fake-run.ts";
@@ -142,9 +141,7 @@ test("a continued session stays one row, live while running and whole once finis
         details: { results: [run.result] },
       },
     }));
-    const restored = sessionRows(
-      savedRuns(entries, RESULT_MESSAGE_TYPE).reverse(),
-    );
+    const restored = sessionRows(savedRuns(entries).reverse());
     assert.equal(restored.length, 1);
     assert.equal(restored[0].result.usage.cost, 0.05);
     continuous(

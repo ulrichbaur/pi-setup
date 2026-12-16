@@ -30,12 +30,16 @@ export const DEFAULT_CONFIG: SubagentConfig = {
   agents: {},
 };
 
-function positiveInteger(
-  value: unknown,
-  field: string,
-  fallback: number,
-): number {
-  if (value === undefined) return fallback;
+type Limit =
+  | "maxConcurrency"
+  | "maxParallelTasks"
+  | "maxImplementers"
+  | "sessionRetentionDays";
+
+/** A positive integer limit, or its default when the config omits it. */
+function limit(config: Record<string, unknown>, field: Limit): number {
+  const value = config[field];
+  if (value === undefined) return DEFAULT_CONFIG[field];
   if (!Number.isInteger(value) || (value as number) < 1) {
     throw new Error(`${CONFIG_PATH}: ${field} must be a positive integer`);
   }
@@ -89,26 +93,10 @@ export function parseSubagentConfig(value: unknown): SubagentConfig {
   }
 
   return {
-    maxConcurrency: positiveInteger(
-      value.maxConcurrency,
-      "maxConcurrency",
-      DEFAULT_CONFIG.maxConcurrency,
-    ),
-    maxParallelTasks: positiveInteger(
-      value.maxParallelTasks,
-      "maxParallelTasks",
-      DEFAULT_CONFIG.maxParallelTasks,
-    ),
-    maxImplementers: positiveInteger(
-      value.maxImplementers,
-      "maxImplementers",
-      DEFAULT_CONFIG.maxImplementers,
-    ),
-    sessionRetentionDays: positiveInteger(
-      value.sessionRetentionDays,
-      "sessionRetentionDays",
-      DEFAULT_CONFIG.sessionRetentionDays,
-    ),
+    maxConcurrency: limit(value, "maxConcurrency"),
+    maxParallelTasks: limit(value, "maxParallelTasks"),
+    maxImplementers: limit(value, "maxImplementers"),
+    sessionRetentionDays: limit(value, "sessionRetentionDays"),
     extensions: extensions.map((source) => (source as string).trim()),
     agents,
   };

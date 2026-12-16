@@ -24,37 +24,34 @@ function toolResult(toolName: string, details: unknown) {
 }
 
 test("saved tool results and delivered messages become finished runs", () => {
-  const runs = savedRuns(
-    [
-      { type: "session" },
-      toolResult("subagent", {
+  const runs = savedRuns([
+    { type: "session" },
+    toolResult("subagent", {
+      mode: "single",
+      results: [result("scout-00000001", "completed")],
+    }),
+    toolResult("read", { results: [result("scout-99999999", "completed")] }),
+    toolResult("subagent", {
+      mode: "parallel",
+      background: true,
+      results: [
+        { ...result("worker-00000002", "pending"), runId: "run-2" },
+        { ...result("worker-00000003", "pending"), runId: "run-3" },
+      ],
+    }),
+    {
+      type: "custom_message",
+      customType: TYPE,
+      details: {
         mode: "single",
-        results: [result("scout-00000001", "completed")],
-      }),
-      toolResult("read", { results: [result("scout-99999999", "completed")] }),
-      toolResult("subagent", {
-        mode: "parallel",
-        background: true,
         results: [
-          { ...result("worker-00000002", "pending"), runId: "run-2" },
-          { ...result("worker-00000003", "pending"), runId: "run-3" },
+          { ...result("worker-00000002", "completed"), runId: "run-2" },
+          { agent: 1 },
         ],
-      }),
-      {
-        type: "custom_message",
-        customType: TYPE,
-        details: {
-          mode: "single",
-          results: [
-            { ...result("worker-00000002", "completed"), runId: "run-2" },
-            { agent: 1 },
-          ],
-        },
       },
-      { type: "custom_message", customType: "other", details: {} },
-    ],
-    TYPE,
-  );
+    },
+    { type: "custom_message", customType: "other", details: {} },
+  ]);
   assert.deepEqual(
     runs.map(({ result }) => [
       result.sessionId,
@@ -77,18 +74,15 @@ test("background continuations restore by run ID rather than session ID", () => 
       results: [{ ...result(sessionId, "pending"), runId }],
     });
   const first = { ...result(sessionId, "completed"), runId: "first" };
-  const restored = savedRuns(
-    [
-      launch("first"),
-      launch("second"),
-      {
-        type: "custom_message",
-        customType: TYPE,
-        details: { results: [first] },
-      },
-    ],
-    TYPE,
-  );
+  const restored = savedRuns([
+    launch("first"),
+    launch("second"),
+    {
+      type: "custom_message",
+      customType: TYPE,
+      details: { results: [first] },
+    },
+  ]);
   assert.deepEqual(
     restored.map(({ result, undelivered }) => [
       resultKey(result),
@@ -108,23 +102,20 @@ test("interrupted launches report whether their session can be continued", () =>
       background: true,
       results: [{ ...result(sessionId, "pending"), runId }],
     });
-  const runs = savedRuns(
-    [
-      launch("scout-00000001", "saved"),
-      launch("scout-00000002", "unsaved"),
-      launch("scout-00000003", "delivered"),
-      {
-        type: "custom_message",
-        customType: TYPE,
-        details: {
-          results: [
-            { ...result("scout-00000003", "completed"), runId: "delivered" },
-          ],
-        },
+  const runs = savedRuns([
+    launch("scout-00000001", "saved"),
+    launch("scout-00000002", "unsaved"),
+    launch("scout-00000003", "delivered"),
+    {
+      type: "custom_message",
+      customType: TYPE,
+      details: {
+        results: [
+          { ...result("scout-00000003", "completed"), runId: "delivered" },
+        ],
       },
-    ],
-    TYPE,
-  );
+    },
+  ]);
   const results = interruptedResults(
     runs,
     (sessionId) =>
@@ -185,27 +176,24 @@ test("an interrupted run's cost is its newest recorded usage", async () => {
       runId: "earlier",
       messageEnd: 2,
     };
-    const runs = savedRuns(
-      [
-        toolResult("subagent", { background: true, results: [earlier] }),
-        {
-          type: "custom_message",
-          customType: TYPE,
-          details: { results: [earlier] },
-        },
-        toolResult("subagent", {
-          background: true,
-          results: [
-            {
-              ...result("scout-00000001", "pending"),
-              id: "cut",
-              runId: "cut",
-            },
-          ],
-        }),
-      ],
-      TYPE,
-    );
+    const runs = savedRuns([
+      toolResult("subagent", { background: true, results: [earlier] }),
+      {
+        type: "custom_message",
+        customType: TYPE,
+        details: { results: [earlier] },
+      },
+      toolResult("subagent", {
+        background: true,
+        results: [
+          {
+            ...result("scout-00000001", "pending"),
+            id: "cut",
+            runId: "cut",
+          },
+        ],
+      }),
+    ]);
     const recorded = {
       input: 10,
       output: 5,
@@ -229,17 +217,14 @@ test("an interrupted run's cost is its newest recorded usage", async () => {
 test("saved results without a session ID are skipped", () => {
   const old = { ...result("scout-00000001", "completed") };
   delete (old as Partial<typeof old>).sessionId;
-  const runs = savedRuns(
-    [
-      toolResult("subagent", { results: [old] }),
-      {
-        type: "custom_message",
-        customType: TYPE,
-        details: { results: [old, result("scout-00000002", "completed")] },
-      },
-    ],
-    TYPE,
-  );
+  const runs = savedRuns([
+    toolResult("subagent", { results: [old] }),
+    {
+      type: "custom_message",
+      customType: TYPE,
+      details: { results: [old, result("scout-00000002", "completed")] },
+    },
+  ]);
   assert.deepEqual(
     runs.map((run) => run.result.sessionId),
     ["scout-00000002"],
@@ -250,17 +235,14 @@ test("a launch saved without a run ID is never restored as active", () => {
   // Older versions saved background launches without a run ID.
   const launch = result("scout-00000001", "pending");
   const delivered = result("scout-00000001", "completed");
-  const runs = savedRuns(
-    [
-      toolResult("subagent", { background: true, results: [launch] }),
-      {
-        type: "custom_message",
-        customType: TYPE,
-        details: { results: [delivered] },
-      },
-    ],
-    TYPE,
-  );
+  const runs = savedRuns([
+    toolResult("subagent", { background: true, results: [launch] }),
+    {
+      type: "custom_message",
+      customType: TYPE,
+      details: { results: [delivered] },
+    },
+  ]);
   assert.deepEqual(
     runs.map((run) => run.result.progress.status),
     ["interrupted", "completed"],

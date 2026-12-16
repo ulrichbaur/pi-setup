@@ -9,6 +9,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { CONFIG_PATH, type SubagentConfig } from "./config.ts";
 import { AGENT_NAME_PATTERN } from "./sessions.ts";
+import { EDITING_TOOLS } from "./tools/scope.ts";
 import type { AgentDefinition, MissingTools } from "./types.ts";
 
 const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
@@ -24,7 +25,6 @@ const BUILTIN_TOOLS = new Set([
   "edit",
   "write",
 ]);
-const EDITING_TOOLS = new Set(["edit", "write"]);
 const SCOPE_EXTENSION = join(EXTENSION_DIR, "tools", "scope.ts");
 const SMART_FETCH = "npm:pi-smart-fetch";
 const WEB_SEARCH = "npm:pi-web-search";

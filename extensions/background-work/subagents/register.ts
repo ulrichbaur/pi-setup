@@ -25,7 +25,7 @@ import { findSession, pruneSessions } from "./sessions.ts";
 import { statusTool, watchSubagentStatus } from "./status.ts";
 import { stopTool } from "./stop.ts";
 import { extensionTool, type ToolServices } from "./tool.ts";
-import { inScope } from "./tools/scope.ts";
+import { EDITING_TOOLS, inScope } from "./tools/scope.ts";
 import {
   type AgentResult,
   type Delivery,
@@ -171,7 +171,7 @@ export function registerSubagents(
   // The parent stays out of the files a running implementer may change,
   // whichever extension provides its edit and write tools.
   pi.on("tool_call", (event, ctx) => {
-    if (event.toolName !== "edit" && event.toolName !== "write") return;
+    if (!EDITING_TOOLS.has(event.toolName)) return;
     const input = event.input as { path?: unknown };
     if (typeof input.path !== "string") return;
     const target = resolve(ctx.cwd, input.path);
@@ -229,7 +229,7 @@ export function registerSubagents(
     for (const notice of unavailableNotices) ctx.ui.notify(notice, "warning");
     const branch = ctx.sessionManager.getBranch();
     readBranchUsage(branch);
-    const runs = savedRuns(branch, RESULT_MESSAGE_TYPE);
+    const runs = savedRuns(branch);
     for (const run of runs) registry.add(run);
     reportInterrupted(runs);
     if (ctx.mode === "tui")

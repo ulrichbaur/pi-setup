@@ -183,19 +183,16 @@ test("a subagent row shows its session's cost once it has one", () => {
 test("an old result without a session ID leaves no row and no error", () => {
   const old = { ...fakeRun("scout-00000031", "completed").result };
   delete (old as Partial<typeof old>).sessionId;
-  const runs = savedRuns(
-    [
-      {
-        type: "message",
-        message: {
-          role: "toolResult",
-          toolName: "subagent",
-          details: { results: [old] },
-        },
+  const runs = savedRuns([
+    {
+      type: "message",
+      message: {
+        role: "toolResult",
+        toolName: "subagent",
+        details: { results: [old] },
       },
-    ],
-    "subagent-result",
-  );
+    },
+  ]);
   const sections = buildSections(undefined, sessionRows(runs));
   assert.deepEqual(sectionItems(sections), []);
   assert.deepEqual(completions(sections, "s"), []);
@@ -204,24 +201,21 @@ test("an old result without a session ID leaves no row and no error", () => {
 test("an old launch and its delivered result show as one finished row", () => {
   const launch = fakeRun("scout-00000041", "pending").result;
   const delivered = fakeRun("scout-00000041", "completed").result;
-  const runs = savedRuns(
-    [
-      {
-        type: "message",
-        message: {
-          role: "toolResult",
-          toolName: "subagent",
-          details: { background: true, results: [launch] },
-        },
+  const runs = savedRuns([
+    {
+      type: "message",
+      message: {
+        role: "toolResult",
+        toolName: "subagent",
+        details: { background: true, results: [launch] },
       },
-      {
-        type: "custom_message",
-        customType: "subagent-result",
-        details: { results: [delivered] },
-      },
-    ],
-    "subagent-result",
-  );
+    },
+    {
+      type: "custom_message",
+      customType: "subagent-result",
+      details: { results: [delivered] },
+    },
+  ]);
   // The registry lists runs newest first.
   const sections = buildSections(undefined, sessionRows([...runs].reverse()));
   assert.deepEqual(sections.active, []);
