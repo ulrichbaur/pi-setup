@@ -499,7 +499,7 @@ async function runAgent(
           timer = setTimeout(() => stopAt(2 * timeoutMs), timeoutMs).unref();
         }, timeoutMs).unref()
       : undefined;
-  let runSettled = false;
+  let settledRun = false;
   let temporaryDirectory: string | undefined;
   try {
     signal.throwIfAborted();
@@ -524,18 +524,12 @@ async function runAgent(
     );
     const child = new RpcChild(invocation.command, invocation.args, cwd);
 
-    let settle = () => {};
-    let settledRun = false;
-    const settled = new Promise<void>((resolve) => {
-      settle = () => {
-        settledRun = true;
-        resolve();
-      };
-    });
+    const settled = Promise.withResolvers<void>();
     child.onRecord((record) => {
       if (record.type === "agent_settled") {
         clearTimeout(timer);
-        settle();
+        settledRun = true;
+        settled.resolve();
         return;
       }
       if (
@@ -573,7 +567,7 @@ async function runAgent(
         );
       }
       const finished = await Promise.race([
-        settled.then(() => true),
+        settled.promise.then(() => true),
         child.exited.then(() => false),
       ]);
       if (!finished) {
@@ -602,7 +596,6 @@ async function runAgent(
     ) {
       result.progress.error = child.stderr();
     }
-    runSettled = settledRun;
   } finally {
     clearTimeout(timer);
     if (temporaryDirectory)
@@ -614,7 +607,7 @@ async function runAgent(
     result.progress.error,
     finalStatus(
       result.exitCode,
-      runSettled,
+      settledRun,
       result.progress.warning !== undefined,
       result.progress.error,
     ),
