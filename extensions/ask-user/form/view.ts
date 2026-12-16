@@ -61,8 +61,10 @@ function optionLines(state: FormState, theme: Theme, width: number): string[] {
 }
 
 function previewLines(state: FormState, theme: Theme, width: number): string[] {
+  // On the comment row, the preview stays on the last option.
+  const { options } = state.questions[state.tab];
   const option =
-    state.questions[state.tab].options[state.previewOptions[state.tab]];
+    options[Math.min(state.cursors[state.tab], options.length - 1)];
   const lines = [theme.fg("dim", `Preview: ${option.label}`)];
   if (!option.preview) return [...lines, theme.fg("muted", "No preview")];
   const body = wrap(option.preview, width);

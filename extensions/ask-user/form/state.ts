@@ -9,8 +9,6 @@ export interface FormState {
   questions: Question[];
   tab: number;
   cursors: number[];
-  /** The last option the cursor was on, for the preview pane. */
-  previewOptions: number[];
   selected: boolean[][];
   comments: string[];
   /** 0 is Submit, 1 is Cancel. */
@@ -24,7 +22,6 @@ export function createState(questions: Question[]): FormState {
     questions,
     tab: 0,
     cursors: questions.map(() => 0),
-    previewOptions: questions.map(() => 0),
     selected: questions.map((question) => question.options.map(() => false)),
     comments: questions.map(() => ""),
     reviewCursor: 0,
@@ -66,9 +63,10 @@ export function moveCursor(state: FormState, delta: number): void {
     return;
   }
   const last = state.questions[state.tab].options.length;
-  const cursor = Math.min(Math.max(state.cursors[state.tab] + delta, 0), last);
-  state.cursors[state.tab] = cursor;
-  if (cursor < last) state.previewOptions[state.tab] = cursor;
+  state.cursors[state.tab] = Math.min(
+    Math.max(state.cursors[state.tab] + delta, 0),
+    last,
+  );
 }
 
 /** Toggles option `index` on the current question tab, if it exists. */

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import type { AskForm } from "../../../extensions/ask-user/form/component.ts";
-import { BLOCKED_TEXT } from "../../../extensions/ask-user/gate.ts";
 import askUser, {
+  BLOCKED_TEXT,
   DESCRIPTION,
   NO_TUI_TEXT,
   PROMPT_GUIDELINES,
@@ -134,6 +134,10 @@ test("a second form waits for a message the user wrote", async () => {
   emit("input", { source: "interactive", text: "go on" });
   assert.equal((await run()).isError, undefined);
   assert.equal(forms(), 2);
+
+  emit("input", { source: "rpc", text: "and on" });
+  assert.equal((await run()).isError, undefined);
+  assert.equal(forms(), 3);
 });
 
 test("a cancelled form also uses up the message", async () => {

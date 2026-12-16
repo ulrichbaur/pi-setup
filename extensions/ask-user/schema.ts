@@ -1,4 +1,5 @@
 import { type Static, Type } from "typebox";
+import { isRecord } from "../../lib/is-record.ts";
 
 const OptionSchema = Type.Object({
   label: Type.String({
@@ -83,10 +84,6 @@ export function checkParams(params: Params): string | undefined {
     }
   }
   return undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A call in pi-ask's format has `id` or `prompt` on a question, or `value` on an option. */

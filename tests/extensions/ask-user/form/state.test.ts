@@ -33,11 +33,8 @@ test("the cursor stops at the first option and at the comment field", () => {
   assert.equal(state.cursors[0], 0);
   moveCursor(state, 3);
   assert.ok(onCommentRow(state));
-  assert.equal(state.previewOptions[0], 0);
   moveCursor(state, 1);
   assert.equal(state.cursors[0], 3);
-  moveCursor(state, -1);
-  assert.equal(state.previewOptions[0], 2);
 });
 
 test("tabs stop at the first question and at the review tab", () => {

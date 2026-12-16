@@ -3,12 +3,14 @@ import type {
   ExtensionAPI,
 } from "@earendil-works/pi-coding-agent";
 import { AskForm, type FormResult } from "./form/component.ts";
-import { BLOCKED_TEXT, FormGate } from "./gate.ts";
 import { renderCall, renderResult } from "./render.ts";
 import { CANCELLED_TEXT, type Details, submittedText } from "./result.ts";
 import { checkParams, ParamsSchema } from "./schema.ts";
 
 export const TOOL_NAME = "ask_user";
+
+export const BLOCKED_TEXT =
+  "No form shown. A form already opened since the user's last message. Ask in chat and end your turn.";
 
 export const NO_TUI_TEXT =
   "No form shown. ask_user needs the interactive terminal. Ask in chat.";
@@ -54,7 +56,8 @@ export function formResult(
 }
 
 export default function askUser(pi: ExtensionAPI): void {
-  const gate = new FormGate();
+  // One form per message the user wrote.
+  let formOpened = false;
 
   pi.registerTool({
     name: TOOL_NAME,
@@ -67,11 +70,11 @@ export default function askUser(pi: ExtensionAPI): void {
 
     async execute(_toolCallId, params, signal, _onUpdate, ctx) {
       if (ctx.mode !== "tui") return errorResult(NO_TUI_TEXT);
-      if (gate.used) return errorResult(BLOCKED_TEXT);
+      if (formOpened) return errorResult(BLOCKED_TEXT);
       const problem = checkParams(params);
       if (problem) return errorResult(`No form shown. ${problem}`);
 
-      gate.markOpened();
+      formOpened = true;
       process.stdout.write(BELL);
       const result = await ctx.ui.custom<FormResult>(
         (tui, theme, _keybindings, done) => {
@@ -89,12 +92,13 @@ export default function askUser(pi: ExtensionAPI): void {
       renderResult(result, theme, context),
   });
 
+  // A message an extension sent does not reset the limit.
   pi.on("input", (event) => {
-    gate.onInput(event);
+    if (event.source !== "extension") formOpened = false;
   });
 
   pi.on("session_start", (_event, ctx) => {
-    gate.reset();
+    formOpened = false;
     if (ctx.mode !== "tui") {
       pi.setActiveTools(
         pi.getActiveTools().filter((name) => name !== TOOL_NAME),

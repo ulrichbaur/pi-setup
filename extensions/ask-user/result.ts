@@ -1,3 +1,5 @@
+import { isRecord } from "../../lib/is-record.ts";
+
 export interface Answer {
   header: string;
   question: string;
@@ -35,10 +37,6 @@ export function submittedText(answers: readonly Answer[]): string {
 function indentComment(comment: string): string[] {
   const [first, ...rest] = comment.split("\n");
   return [`   Comment: ${first}`, ...rest.map((line) => `   ${line}`)];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Whether `details` has the current shape, so the renderer can draw it. */

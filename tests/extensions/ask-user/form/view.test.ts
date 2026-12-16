@@ -75,6 +75,16 @@ test("the preview sits beside the options on a wide terminal", () => {
   assert.match(text, /No preview/);
 });
 
+test("on the comment row the preview stays on the last option", () => {
+  const state = createState(withPreview);
+  moveCursor(state, 1);
+  moveCursor(state, 1);
+  const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join(
+    "\n",
+  );
+  assert.match(text, /Preview: List/);
+});
+
 test("the preview moves under the options on a narrow terminal", () => {
   const state = createState(withPreview);
   const lines = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH - 1, editor);

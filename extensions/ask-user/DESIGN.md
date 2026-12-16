@@ -12,10 +12,9 @@ because pi-ask's guidance asked for a form whenever several options existed.
 
 ## Layout
 
-- `index.ts` registers the tool, the form limit, and the mode check.
+- `index.ts` registers the tool, enforces the form limit, and checks the mode.
   The tool's exposure is `model-only`, so scripts that call tools cannot open a form.
 - `schema.ts` holds the input schema and the checks the schema cannot express.
-- `gate.ts` enforces the form limit.
 - `result.ts` builds the result text and `details`.
 - `render.ts` draws calls and results, including old pi-ask calls.
 - `form/` holds the TUI component: state, keys, layout, and the preview pane.
