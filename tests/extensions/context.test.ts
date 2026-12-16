@@ -184,6 +184,78 @@ test("computeContextBreakdown counts `!` shell output but not `!!` output", () =
   );
 });
 
+/** A breakdown of `entries` while Pi reports the given token count. */
+function breakdownOf(
+  contextEntries: SessionEntry[],
+  tokens: number | null,
+): ContextBreakdown {
+  const breakdown = computeContextBreakdown({
+    getContextUsage: () => ({
+      tokens,
+      contextWindow: 10_000,
+      percent: tokens === null ? null : (tokens / 10_000) * 100,
+    }),
+    getSystemPrompt: () => "",
+    sessionManager: {
+      buildContextEntries: () => contextEntries,
+      getBranch: () => contextEntries,
+    },
+  } as unknown as ExtensionCommandContext);
+  assert.ok(breakdown);
+  return breakdown;
+}
+
+test("without a token count from Pi, the overlay uses the estimate and no percent", () => {
+  // Right after compaction, Pi knows no token count until the next response.
+  const breakdown = breakdownOf(
+    [
+      entry("message", {
+        message: { role: "user", content: "x".repeat(36_000), timestamp: 0 },
+      }),
+    ],
+    null,
+  );
+  assert.equal(breakdown.totalTokens, 9_000);
+  assert.equal(
+    breakdown.categories.find((category) => category.key === "free")?.tokens,
+    1_000,
+  );
+  const text = renderContextOverlay(breakdown, theme, 80).join("\n");
+  assert.match(text, /│ Context Window Usage +│/);
+  assert.doesNotMatch(text, /Consider \/compact/);
+});
+
+test("user images count as Images and tool-result images toward their tool", () => {
+  const image = { type: "image", data: "", mimeType: "image/png" };
+  const breakdown = breakdownOf(
+    [
+      entry("message", {
+        message: { role: "user", content: [image], timestamp: 0 },
+      }),
+      entry("message", {
+        message: {
+          role: "toolResult",
+          toolCallId: "call-1",
+          toolName: "screenshot",
+          content: [image],
+          isError: false,
+          timestamp: 0,
+        },
+      }),
+    ],
+    null,
+  );
+  assert.deepEqual(
+    breakdown.categories
+      .filter((category) => category.key !== "free")
+      .map(({ key, tokens }) => [key, tokens]),
+    [
+      ["tool:screenshot", 1_600],
+      ["images", 1_600],
+    ],
+  );
+});
+
 test("renderContextOverlay keeps every line within the available width", () => {
   const breakdown: ContextBreakdown = {
     categories: [
