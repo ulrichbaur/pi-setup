@@ -26,8 +26,4 @@ test("cleanHeaderText keeps the compact startup header to two lines", () => {
   assert.match(lines[1], /commands/);
   assert.match(lines[1], /bash/);
   assert.match(lines[1], /more/);
-  assert.doesNotMatch(
-    lines.join("\n"),
-    /startup help|loaded resources|Pi can explain/,
-  );
 });

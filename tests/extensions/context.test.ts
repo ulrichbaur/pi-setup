@@ -69,6 +69,16 @@ const theme = {
 
 test("computeContextBreakdown categorizes active context and session stats", () => {
   const assistant = entry("message", { message: assistantMessage() });
+  const compacted = entry("message", {
+    message: {
+      role: "toolResult",
+      toolCallId: "call-0",
+      toolName: "grep",
+      content: [{ type: "text", text: "old match" }],
+      isError: false,
+      timestamp: 0,
+    },
+  });
   const contextEntries: SessionEntry[] = [
     entry("message", {
       message: { role: "user", content: "Explain this code", timestamp: 0 },
@@ -104,7 +114,8 @@ test("computeContextBreakdown categorizes active context and session stats", () 
     getSystemPrompt: () => "System instructions",
     sessionManager: {
       buildContextEntries: () => contextEntries,
-      getBranch: () => contextEntries,
+      // The branch also holds the turn the compaction summarized.
+      getBranch: () => [compacted, assistant, ...contextEntries],
     },
   } as unknown as ExtensionCommandContext;
 
@@ -112,11 +123,15 @@ test("computeContextBreakdown categorizes active context and session stats", () 
   assert.ok(breakdown);
   assert.equal(breakdown.totalTokens, 8_500);
   assert.equal(breakdown.contextWindow, 10_000);
-  assert.equal(breakdown.turnCount, 1);
-  assert.equal(breakdown.messageCount, 3);
-  assert.equal(breakdown.cacheRead, 40);
-  assert.equal(breakdown.cacheWrite, 20);
-  assert.equal(breakdown.totalCost, 0.0033);
+  // Session stats count the whole branch; categories only the context.
+  assert.equal(breakdown.turnCount, 2);
+  assert.equal(breakdown.messageCount, 5);
+  assert.equal(breakdown.cacheRead, 80);
+  assert.equal(breakdown.cacheWrite, 40);
+  assert.ok(Math.abs(breakdown.totalCost - 0.0066) < 1e-12);
+  assert.ok(
+    !breakdown.categories.some((category) => category.key === "tool:grep"),
+  );
   assert.equal(
     breakdown.categories.reduce(
       (total, category) => total + category.tokens,
@@ -256,7 +271,7 @@ test("user images count as Images and tool-result images toward their tool", () 
   );
 });
 
-test("renderContextOverlay keeps every line within the available width", () => {
+test("renderContextOverlay fills the width inside its border and suggests fixes", () => {
   const breakdown: ContextBreakdown = {
     categories: [
       {
@@ -283,14 +298,24 @@ test("renderContextOverlay keeps every line within the available width", () => {
     turnCount: 6,
   };
 
-  const lines = renderContextOverlay(breakdown, theme, 60);
-  assert.ok(lines.length > 10);
-  assert.match(lines.join("\n"), /Context Window Usage \(85\.0%\)/);
-  assert.match(lines.join("\n"), /Consider \/compact/);
-  assert.equal(
-    lines.every((line) => visibleWidth(line) <= 60),
-    true,
-  );
+  // 60 columns fit one legend column, 80 fit two.
+  for (const width of [60, 80]) {
+    const lines = renderContextOverlay(breakdown, theme, width);
+    assert.ok(
+      lines.every((line) => visibleWidth(line) === width),
+      `${width}`,
+    );
+    assert.match(lines[0], /^╭─+╮$/);
+    assert.match(lines.at(-1) ?? "", /^╰─+╯$/);
+    assert.ok(
+      lines.slice(1, -1).every((line) => /^│.*│$/.test(line)),
+      `${width}`,
+    );
+  }
+  const text = renderContextOverlay(breakdown, theme, 80).join("\n");
+  assert.match(text, /Context Window Usage \(85\.0%\)/);
+  assert.match(text, /Consider \/compact/);
+  assert.match(text, /Tool: read uses 65% of context/);
 });
 
 test("/context reports that non-TUI modes cannot show the overlay", async () => {

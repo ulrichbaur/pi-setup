@@ -37,24 +37,27 @@ test("assistantMarkdown extracts Markdown text blocks", () => {
   );
 });
 
-test("latestAssistantMarkdown uses the newest textual assistant message", () => {
+test("latestAssistantMarkdown skips newer entries without assistant text", () => {
+  const user = {
+    type: "message",
+    id: "user",
+    parentId: "assistant",
+    timestamp: "2026-01-01T00:00:01Z",
+    message: { role: "user", content: "Prompt" },
+  } as unknown as SessionEntry;
+  const toolCallOnly = assistant([
+    { type: "toolCall", id: "call-2", name: "read", arguments: {} },
+  ]);
   assert.equal(
     latestAssistantMarkdown([
       assistant([{ type: "text", text: "Older" }]),
-      {
-        type: "message",
-        id: "user",
-        parentId: "assistant",
-        timestamp: "2026-01-01T00:00:01Z",
-        message: { role: "user", content: "Prompt" },
-      } as unknown as SessionEntry,
-      assistant([
-        { type: "toolCall", id: "call-2", name: "read", arguments: {} },
-      ]),
-      assistant([{ type: "text", text: "Newest" }]),
+      assistant([{ type: "text", text: "Newest text" }]),
+      user,
+      toolCallOnly,
     ]),
-    "Newest",
+    "Newest text",
   );
+  assert.equal(latestAssistantMarkdown([user, toolCallOnly]), null);
 });
 
 test("markdownTarget adds the suffix and supports subdirectories", () => {
