@@ -7,6 +7,7 @@ import {
   assertAvailableModel,
   finalStatus,
   namedSkills,
+  pendingResult,
   planRun,
   selectSubagentModel,
   subagentArguments,
@@ -159,6 +160,13 @@ test("named skills must be loaded", () => {
   });
 });
 
+/** A scout result as a run leaves it before the child's first event. */
+function runningResult() {
+  const result = pendingResult("scout", "t", "scout-00000001");
+  result.progress.status = "running";
+  return result;
+}
+
 const AGENTS = [
   {
     name: "scout",
@@ -168,7 +176,6 @@ const AGENTS = [
     missing: [],
     modelPreferences: [],
     systemPrompt: "",
-    source: "package" as const,
   },
   {
     name: "worker",
@@ -178,7 +185,6 @@ const AGENTS = [
     missing: [],
     modelPreferences: [],
     systemPrompt: "",
-    source: "package" as const,
   },
 ];
 
@@ -293,28 +299,7 @@ test("a resumed run keeps its agent and working directory", async () => {
 });
 
 test("progress tracks tools that run at the same time", () => {
-  const result: Parameters<typeof applyEvent>[0] = {
-    agent: "scout",
-    task: "t",
-    sessionId: "scout-00000001",
-    output: "",
-    exitCode: -1,
-    usage: {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      cost: 0,
-      turns: 0,
-    },
-    progress: {
-      status: "running",
-      recentTools: [],
-      toolCount: 0,
-      durationMs: 0,
-      lastMessage: "",
-    },
-  };
+  const result = runningResult();
   const start = (id: string, toolName: string, path: string) =>
     applyEvent(result, {
       type: "tool_execution_start",
@@ -340,28 +325,7 @@ test("progress tracks tools that run at the same time", () => {
 });
 
 test("a successful retry clears the failed turn's error", () => {
-  const result: Parameters<typeof applyEvent>[0] = {
-    agent: "scout",
-    task: "t",
-    sessionId: "scout-00000001",
-    output: "",
-    exitCode: -1,
-    usage: {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      cost: 0,
-      turns: 0,
-    },
-    progress: {
-      status: "running",
-      recentTools: [],
-      toolCount: 0,
-      durationMs: 0,
-      lastMessage: "",
-    },
-  };
+  const result = runningResult();
   const turn = (message: Record<string, unknown>) =>
     applyEvent(result, {
       type: "message_end",
@@ -393,28 +357,7 @@ test("a settled run survives a forced stop; other failures do not", () => {
 });
 
 test("a question to the parent counts only when the run ends with it", () => {
-  const result: Parameters<typeof applyEvent>[0] = {
-    agent: "scout",
-    task: "t",
-    sessionId: "scout-00000001",
-    output: "",
-    exitCode: -1,
-    usage: {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      cost: 0,
-      turns: 0,
-    },
-    progress: {
-      status: "running",
-      recentTools: [],
-      toolCount: 0,
-      durationMs: 0,
-      lastMessage: "",
-    },
-  };
+  const result = runningResult();
   const ask = (id: string, question: string) => {
     applyEvent(result, {
       type: "tool_execution_start",

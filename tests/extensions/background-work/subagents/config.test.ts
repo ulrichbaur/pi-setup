@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
-import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
-import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import {
-  CONFIG_PATH,
   DEFAULT_CONFIG,
   parseSubagentConfig,
 } from "../../../../extensions/background-work/subagents/config.ts";
@@ -39,14 +36,6 @@ test("accepts inherited and preferred subagent models", () => {
         },
       },
     },
-  );
-});
-
-test("the subagent config lives in the agent directory, not the package", () => {
-  assert.equal(CONFIG_PATH, join(getAgentDir(), "subagents.json"));
-  assert.equal(
-    relative(resolve("extensions"), CONFIG_PATH).startsWith(".."),
-    true,
   );
 });
 

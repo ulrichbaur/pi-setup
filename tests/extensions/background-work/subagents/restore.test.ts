@@ -1,13 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import {
   interruptedResults,
   resultKey,
   savedRuns,
 } from "../../../../extensions/background-work/subagents/restore.ts";
-import { withTempDir } from "../../../helpers.ts";
 import { fakeRun } from "./fake-run.ts";
 
 const TYPE = "subagent-result";
@@ -134,8 +131,6 @@ test("interrupted launches report whether their session can be continued", () =>
     /Its subagent session scout-00000001 is saved\. To finish the work, call subagent with that session/,
   );
   assert.match(results[1].output, /No subagent session was saved/);
-  // Without recorded usage, the cost stays as the launch saved it.
-  assert.equal(results[0].usage.cost, 0);
   assert.equal(results[1].progress.lastMessage, results[1].output);
   assert.equal(
     results[0].progress.error,
@@ -143,75 +138,40 @@ test("interrupted launches report whether their session can be continued", () =>
   );
 });
 
-/** A session file whose assistant messages each cost `costs[i]`. */
-function sessionFile(path: string, costs: number[]): void {
-  const lines = [JSON.stringify({ type: "session", id: "x" })];
-  for (const cost of costs) {
-    lines.push(
-      JSON.stringify({
-        type: "message",
-        message: { role: "user", content: "go" },
-      }),
-      JSON.stringify({
-        type: "message",
-        message: {
-          role: "assistant",
-          content: [],
-          usage: { input: 10, output: 5, cost: { total: cost } },
-        },
-      }),
-    );
-  }
-  writeFileSync(path, `${lines.join("\n")}\n`);
-}
-
-test("an interrupted run's cost is its newest recorded usage", async () => {
-  await withTempDir("restore-usage-", async (root) => {
-    mkdirSync(join(root, "sessions"));
-    const path = join(root, "sessions", "2026_scout-00000001.jsonl");
-    // Two messages from an earlier, delivered run, then two from this run.
-    sessionFile(path, [0.01, 0.02]);
-    const earlier = {
-      ...result("scout-00000001", "completed"),
-      runId: "earlier",
-      messageEnd: 2,
-    };
-    const runs = savedRuns([
-      toolResult("subagent", { background: true, results: [earlier] }),
-      {
-        type: "custom_message",
-        customType: TYPE,
-        details: { results: [earlier] },
-      },
-      toolResult("subagent", {
-        background: true,
-        results: [
-          {
-            ...result("scout-00000001", "pending"),
-            id: "cut",
-            runId: "cut",
-          },
-        ],
-      }),
-    ]);
-    const recorded = {
-      input: 10,
-      output: 5,
-      cacheRead: 0,
-      cacheWrite: 0,
-      cost: 0.02,
-      turns: 1,
-    };
-    const [cut] = interruptedResults(
-      runs,
-      () => path,
-      (id) => (id === "cut" ? recorded : undefined),
-    );
-    assert.equal(cut.runId, "cut");
-    assert.deepEqual(cut.usage, recorded);
-    // The pane can show the session's transcript.
-    assert.equal(cut.sessionFile, path);
+test("an interrupted run's usage is its newest recorded one, else the saved one", () => {
+  const saved = {
+    input: 10,
+    output: 5,
+    cacheRead: 0,
+    cacheWrite: 0,
+    cost: 0.005,
+    turns: 1,
+  };
+  const launch = (sessionId: string, id: string) => ({
+    ...result(sessionId, "pending"),
+    id,
+    runId: id,
+    usage: saved,
   });
+  const runs = savedRuns([
+    toolResult("subagent", {
+      background: true,
+      results: [
+        launch("scout-00000001", "recorded"),
+        launch("scout-00000002", "unrecorded"),
+      ],
+    }),
+  ]);
+  const recorded = { ...saved, cost: 0.02, turns: 2 };
+  const [withRecord, withoutRecord] = interruptedResults(
+    runs,
+    (sessionId) => `/sessions/${sessionId}.jsonl`,
+    (id) => (id === "recorded" ? recorded : undefined),
+  );
+  assert.deepEqual(withRecord.usage, recorded);
+  assert.deepEqual(withoutRecord.usage, saved);
+  // The pane can show the session's transcript.
+  assert.equal(withRecord.sessionFile, "/sessions/scout-00000001.jsonl");
 });
 
 test("saved results without a session ID are skipped", () => {

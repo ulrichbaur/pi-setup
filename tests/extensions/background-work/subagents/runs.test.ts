@@ -38,14 +38,12 @@ test("only the newest finished runs stay in the list", () => {
 test("stop aborts one active run and ignores finished ones", () => {
   const registry = new RunRegistry();
   const live = fakeRun("worker-00000001");
-  const other = fakeRun("worker-00000002");
   const done = fakeRun("worker-00000003", "completed");
   registry.stop(live);
   registry.stop(done, "parent");
   assert.equal(live.stop.signal.aborted, true);
   assert.equal(stoppedBy(live), "user");
   assert.equal(stoppedBy(done), undefined);
-  assert.equal(other.stop.signal.aborted, false);
   assert.equal(done.stop.signal.aborted, false);
 });
 

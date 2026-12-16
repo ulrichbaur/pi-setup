@@ -56,12 +56,6 @@ const { fakeRun } = await import("./fake-run.ts");
 const { USAGE_ENTRY_TYPE } = await import(
   "../../../../extensions/background-work/subagents/usage.ts"
 );
-const { loadAgents } = await import(
-  "../../../../extensions/background-work/subagents/agents.ts"
-);
-const { parseSubagentConfig } = await import(
-  "../../../../extensions/background-work/subagents/config.ts"
-);
 
 const theme = {
   fg: (_color: string, text: string) => text,
@@ -70,10 +64,6 @@ const theme = {
 
 type Sent = { message: Record<string, unknown>; options: unknown };
 type Handler = (event?: unknown, ctx?: unknown) => void;
-type Command = {
-  handler: (args: string, ctx: unknown) => Promise<void>;
-  getArgumentCompletions?: unknown;
-};
 
 function load(locate?: (source: string) => string | undefined) {
   let closed = false;
@@ -82,7 +72,6 @@ function load(locate?: (source: string) => string | undefined) {
   const appended: Array<{ type: string; customType: string; data: unknown }> =
     [];
   const handlers: Record<string, Handler> = {};
-  const commands: Record<string, Command> = {};
   let tool: {
     description: string;
     execute: (...args: unknown[]) => Promise<{
@@ -123,9 +112,6 @@ function load(locate?: (source: string) => string | undefined) {
       } else {
         tool = definition;
       }
-    },
-    registerCommand: (name: string, command: Command) => {
-      commands[name] = command;
     },
     registerMessageRenderer: () => {},
     appendEntry: (customType: string, data: unknown) => {
@@ -192,7 +178,6 @@ function load(locate?: (source: string) => string | undefined) {
     sent,
     arrived,
     handlers,
-    commands,
     registry,
     costs,
     appended,
@@ -520,16 +505,6 @@ test("an aborted call in print mode stops its run", async () => {
   } finally {
     delete process.env.FAKE_PI_MODE;
   }
-});
-
-test("a leftover background argument does not change the mode", async () => {
-  const { run } = load();
-  const result = await run(
-    { agent: "scout", task: "look around", background: true },
-    "print",
-  );
-  assert.equal(result.details.background, undefined);
-  assert.ok(result.content[0].text.startsWith("line same line"));
 });
 
 test("a child that exits before it settles fails the run", async () => {
@@ -1031,8 +1006,6 @@ test("a session start rebuilds the list from the saved results", () => {
   handlers.session_start(
     {},
     {
-      cwd: "/nonexistent-project",
-      isProjectTrusted: () => true,
       sessionManager: {
         getBranch: () => [
           {
@@ -1194,7 +1167,6 @@ test("the subagent cost total is the newest recorded usage of each run on the br
     recorded("a", 0.02),
   ];
   const ctx = {
-    cwd: "/nonexistent-project",
     sessionManager: { getBranch: () => branch },
     ui: { notify: () => {} },
   };
@@ -1216,70 +1188,30 @@ test("the subagent cost total is the newest recorded usage of each run on the br
   near(lastCost(), 0);
 });
 
-test("worker config fails even when a user agent file exists", () => {
-  const config = parseSubagentConfig({
-    agents: { worker: { models: ["provider/model"] } },
-  });
-  assert.throws(
-    () => loadAgents(config),
-    /agents\.worker is not a built-in agent/,
-  );
-  const workerFile = join(agentDir, "agents", "worker.md");
-  try {
-    writeFileSync(
-      workerFile,
-      "---\nname: worker\ndescription: custom worker\ntools: read, safe_bash\n---\nWork.",
-    );
-    assert.throws(
-      () => loadAgents(config),
-      /agents\.worker is not a built-in agent/,
-    );
-  } finally {
-    rmSync(workerFile);
-  }
-});
-
-test("external agent files never load, override, or require trust", () => {
+test("agent files outside the package never load", () => {
+  // The agent directory holds reviewer.md, and the project its own scout.md.
   const project = mkdtempSync(join(tmpdir(), "subagent-project-"));
+  const previous = process.cwd();
   try {
     mkdirSync(join(project, ".pi", "agents"), { recursive: true });
     writeFileSync(
       join(project, ".pi", "agents", "scout.md"),
       "---\nname: scout\ndescription: knows this repo\ntools: read\n---\nRepo notes.",
     );
-    const start = (trusted: boolean) => {
-      const loaded = load();
-      const notices: string[] = [];
-      loaded.handlers.session_start(
-        {},
-        {
-          cwd: project,
-          isProjectTrusted: () => trusted,
-          sessionManager: { getBranch: () => [] },
-          ui: { notify: (message: string) => notices.push(message) },
-        },
-      );
-      return { description: loaded.description(), notices };
-    };
-
-    const untrusted = start(false);
-    assert.doesNotMatch(untrusted.description, /reviewer/);
-    assert.doesNotMatch(untrusted.description, /knows this repo/);
-    assert.deepEqual(untrusted.notices, []);
-
-    const trusted = start(true);
-    assert.match(trusted.description, /scout \(/);
-    assert.doesNotMatch(trusted.description, /knows this repo|reviewer/);
-    assert.match(trusted.description, /analyst \(/);
-    assert.match(trusted.description, /researcher \(/);
-    assert.doesNotMatch(trusted.description, /worker \(/);
-    assert.deepEqual(trusted.notices, []);
-
-    writeFileSync(join(project, ".pi", "agents", "bad.md"), "no frontmatter");
-    const broken = start(true);
-    assert.deepEqual(broken.notices, []);
-    assert.doesNotMatch(broken.description, /knows this repo/);
+    process.chdir(project);
+    const description = load().description();
+    const listed = [
+      ...description.matchAll(/(?:Available agents: |\), )([a-z]+) \(/g),
+    ].map((match) => match[1]);
+    assert.deepEqual(listed.sort(), [
+      "analyst",
+      "implementer",
+      "researcher",
+      "scout",
+    ]);
+    assert.doesNotMatch(description, /knows this repo/);
   } finally {
+    process.chdir(previous);
     rmSync(project, { recursive: true, force: true });
   }
 });

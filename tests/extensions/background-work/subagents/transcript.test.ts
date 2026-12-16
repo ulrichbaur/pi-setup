@@ -86,7 +86,7 @@ test("tool results stay pending until their message arrives", () => {
   assert.equal(transcript.messages.length, 1);
 });
 
-test("a run's messages load from its range of the session file", async () => {
+test("a transcript loads every shown message of the session file", async () => {
   await withTempDir("subagent-transcript-", (directory) => {
     const path = join(directory, "session.jsonl");
     const line = (value: unknown) => `${JSON.stringify(value)}\n`;
