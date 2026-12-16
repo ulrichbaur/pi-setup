@@ -121,3 +121,29 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
     assert.deepEqual(notices, [["Added 2 file mentions to prompt", "info"]]);
   });
 });
+
+test("a failed file discovery is shown as an error", async () => {
+  let command: any;
+  files({
+    registerCommand(_name: string, options: any) {
+      command = options.handler;
+    },
+    registerShortcut() {},
+    async exec() {
+      return { code: 1, stdout: "", stderr: "boom", killed: false };
+    },
+  } as unknown as ExtensionAPI);
+  const notices: [string, string][] = [];
+  await command("", {
+    mode: "tui",
+    cwd: "/repo",
+    ui: {
+      notify: (message: string, level: string) =>
+        notices.push([message, level]),
+      custom: () => assert.fail("no picker without files"),
+    },
+  });
+  assert.deepEqual(notices, [
+    ["Could not load files: Git discovery failed in /repo: boom", "error"],
+  ]);
+});

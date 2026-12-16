@@ -73,6 +73,35 @@ test("Git lists tracked and nonignored untracked files, with dirty files first",
   });
 });
 
+test("a file removed with git rm still shows, as deleted", async () => {
+  await withTempDir("files-discovery-", async (cwd) => {
+    const git = (...args: string[]) => pi.exec("git", args, { cwd });
+    await git("init", "-q");
+    await writeFile(join(cwd, "kept.ts"), "kept");
+    await writeFile(join(cwd, "removed.ts"), "removed");
+    await git("add", ".");
+    await git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.com",
+      "commit",
+      "-qm",
+      "init",
+    );
+    // ls-files --cached no longer lists a staged deletion; only status does.
+    await git("rm", "-q", "removed.ts");
+    const files = await discoverFiles(pi, cwd);
+    assert.deepEqual(
+      files.map((file) => [file.displayPath, file.status]),
+      [
+        ["removed.ts", "D"],
+        ["kept.ts", undefined],
+      ],
+    );
+  });
+});
+
 test("non-Git directories recursively include hidden and ignored files, without following directory symlinks", async () => {
   await withTempDir("files-local-", async (cwd) => {
     await writeFile(join(cwd, "normal.txt"), "normal");
