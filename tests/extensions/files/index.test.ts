@@ -6,7 +6,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import files from "../../../extensions/files/index.ts";
 import { withTempDir } from "../../helpers.ts";
 
-test("files registers alt+o instead of ctrl+shift+o", () => {
+test("files registers /files and alt+o", () => {
   const shortcuts: string[] = [];
   const commands: string[] = [];
   files({
@@ -20,7 +20,6 @@ test("files registers alt+o instead of ctrl+shift+o", () => {
 
   assert.deepEqual(commands, ["files"]);
   assert.deepEqual(shortcuts, ["alt+o"]);
-  assert.ok(!shortcuts.includes("ctrl+shift+o"));
 });
 
 test("confirmation appends once to the exact existing draft; cancel and reopen leave it alone", async () => {

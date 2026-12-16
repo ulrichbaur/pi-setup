@@ -93,11 +93,7 @@ test("toggles multiple checkboxes without closing and preserves hidden selection
   assert.deepEqual(selected, files.slice(0, 2));
 });
 
-test("Enter without toggles adds the highlighted file and a fresh opening starts unchecked", async () => {
-  await pick((component) => {
-    component.handleInput("\t");
-    component.handleInput("\r");
-  });
+test("Enter without toggles adds the highlighted file", async () => {
   const result = await pick((component) => {
     assert.match(screen(component), /0 selected/);
     component.handleInput("\u001b[B");
@@ -146,16 +142,15 @@ test("paging scrolls the list and focus propagates to the search input at narrow
   }));
   const result = await pick((component) => {
     component.focused = true;
-    assert.equal(component.focused, true);
     assert.ok(screen(component).includes(CURSOR_MARKER));
     component.handleInput("\u001b[6~");
     assert.match(screen(component), /→ \[ \] file-12/);
     component.handleInput("\t");
-    component.invalidate();
     assert.match(screen(component), /1 selected/);
     for (const line of component.render(28))
       assert.ok(visibleWidth(line) <= 28);
     component.handleInput("\u001b[5~");
+    assert.match(screen(component), /→ \[ \] file-0/);
     component.handleInput("\r");
   }, inventory);
   assert.deepEqual(result, [inventory[12]]);

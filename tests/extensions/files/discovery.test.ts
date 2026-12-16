@@ -68,8 +68,18 @@ test("Git lists tracked and nonignored untracked files, with dirty files first",
         ["clean.ts", undefined],
       ],
     );
+    // Paths below the working directory are relative; the rest are absolute.
     const fromSubdir = await discoverFiles(pi, join(cwd, "nested"));
-    assert.equal(fromSubdir.length, files.length);
+    assert.deepEqual(
+      fromSubdir.map((file) => [file.displayPath, file.status]),
+      [
+        [join(cwd, "deleted.ts"), "D"],
+        [join(cwd, "dirty.ts"), "M"],
+        ["new.ts", "??"],
+        [join(cwd, ".gitignore"), undefined],
+        [join(cwd, "clean.ts"), undefined],
+      ],
+    );
   });
 });
 
