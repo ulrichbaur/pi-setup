@@ -48,7 +48,7 @@ function isExecutable(path: string): boolean {
  * Finds `fd` for `@` file completion: Pi's own copy first, then the PATH.
  * Pi's lookup is not exported, so this repeats it.
  */
-function findFd(): string | null {
+export function findFd(): string | null {
   const own = join(getAgentDir(), "bin", "fd");
   if (isExecutable(own)) return own;
   for (const directory of (process.env.PATH ?? "").split(delimiter)) {

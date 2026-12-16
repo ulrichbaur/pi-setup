@@ -86,6 +86,13 @@ test("a pi-ask call is told apart from a current call", () => {
   assert.ok(isCurrentCall(current));
   assert.ok(!isPiAskCall(current));
   assert.ok(!isPiAskCall({ questions: "nope" }));
+  // Older pi-ask calls may lack ids; a prompt or an option value still marks them.
+  assert.ok(isPiAskCall({ questions: [{ prompt: "Which?", options: [] }] }));
+  assert.ok(
+    isPiAskCall({
+      questions: [{ question: "Which?", options: [{ value: "a" }] }],
+    }),
+  );
   assert.ok(!isCurrentCall(undefined));
   assert.deepEqual(piAskPrompts(fixture.arguments), [
     "Where should the cache live?",

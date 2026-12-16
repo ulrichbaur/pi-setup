@@ -115,3 +115,20 @@ test("no line is wider than the terminal", () => {
     }
   }
 });
+
+test("a long preview is cut off with a count of the lines left", () => {
+  const preview = Array.from({ length: 30 }, (_, i) => `row ${i}`).join("\n");
+  const state = createState([
+    {
+      header: "Layout",
+      question: "Which layout?",
+      options: [{ label: "Tall", preview }, { label: "Short" }],
+    },
+  ]);
+  const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join(
+    "\n",
+  );
+  assert.match(text, /row 23/);
+  assert.doesNotMatch(text, /row 24/);
+  assert.match(text, /… 6 more lines/);
+});
