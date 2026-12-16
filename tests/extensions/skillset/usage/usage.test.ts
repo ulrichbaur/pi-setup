@@ -57,14 +57,18 @@ test("exports immutable unique timestamped reports beneath the configured agent 
     );
     assert.equal((await readdir(join(directory, "skill-usage"))).length, 3);
     assert.ok(notifications[0]![0].includes(join(directory, "skill-usage")));
+    const rejected: Array<[string, string]> = [];
     await handler("extra", {
       hasUI: true,
       ui: {
-        notify(text: string) {
-          assert.match(text, /no arguments/);
+        notify(text: string, level: string) {
+          rejected.push([text, level]);
         },
       },
     });
+    assert.deepEqual(rejected, [
+      ["Skill usage: `/usage` has no arguments", "error"],
+    ]);
     assert.equal((await readdir(join(directory, "skill-usage"))).length, 3);
   } finally {
     if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;

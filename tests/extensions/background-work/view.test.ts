@@ -97,7 +97,7 @@ test("the list shows active work, then each kind's history", async () => {
     assert.equal(lines[4], "Shell history");
     assert.match(
       lines[5],
-      /^ {2}task {3}c2000 +Failed \(exit 2\) · 14s +npm test|true$/,
+      /^ {2}task {3}c2000 +Failed \(exit 2\) · 14s +true$/,
     );
     assert.equal(lines[6], "Subagent history");
     assert.match(lines[7], /^ {2}agent {2}scout-77aa01bc {2}Completed · 0s/);

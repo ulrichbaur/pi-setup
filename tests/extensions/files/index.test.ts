@@ -52,6 +52,8 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
     let draft = original;
     let writes = 0;
     let opens = 0;
+    // A failed assertion inside `custom` reaches the user as an error notice.
+    const notices: [string, string][] = [];
     const context = {
       mode: "tui",
       cwd: directory,
@@ -60,7 +62,9 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
           assert.fail("file discovery must not read session history"),
       },
       ui: {
-        notify() {},
+        notify(text: string, level: string) {
+          notices.push([text, level]);
+        },
         select() {
           assert.fail("no per-file action menu");
         },
@@ -114,5 +118,6 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
     assert.equal(draft, `${original}@alpha.ts @beta.ts`);
     assert.equal(writes, 1);
     assert.equal(opens, 2);
+    assert.deepEqual(notices, [["Added 2 file mentions to prompt", "info"]]);
   });
 });
