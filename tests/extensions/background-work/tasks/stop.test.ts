@@ -91,6 +91,23 @@ test(
   },
 );
 
+test("aborting the wait still stops the job", options, async () => {
+  await withTempDir("pi-bg-stop-", async (root) => {
+    const registry = new JobRegistry();
+    const dir = await running(registry, root, "sleep 30");
+    const startedAt = Date.now();
+    const outcome = await stopTask(registry, root, session, readJob(dir).id, {
+      signal: AbortSignal.abort(),
+      waitMs: 10_000,
+    });
+    assert.ok(Date.now() - startedAt < 2_000, "the call did not wait");
+    assert.equal(outcome.alreadyEnded, false);
+    assert.equal(outcome.job.finishedAt, undefined);
+    await until(() => readJob(dir).finishedAt !== undefined);
+    assert.equal(readJob(dir).state, "stopped");
+  });
+});
+
 test("unknown, ambiguous, invalid, and foreign jobs fail", async () => {
   await withTempDir("pi-bg-stop-", async (root) => {
     const registry = new JobRegistry();

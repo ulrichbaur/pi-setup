@@ -18,7 +18,7 @@ import {
 } from "../../../../extensions/background-work/tasks/runner.ts";
 import { withTempDir } from "../../../helpers.ts";
 import { startFakeModel, text } from "../../../tui/fake-model.ts";
-import { until } from "./fake-jobs.ts";
+import { record, until } from "./fake-jobs.ts";
 
 const repo = resolve(import.meta.dirname, "../../../..");
 const piCli = join(
@@ -337,6 +337,70 @@ test(
         );
       },
     );
+  },
+);
+
+test(
+  "interrupted jobs are announced once, without starting a turn",
+  unix,
+  async () => {
+    await withFeature("rpc", async ({ sessionId, jobs, handlers, sent }) => {
+      // A job Pi never saw end, from a run of Pi that has closed.
+      const dir = record(jobs(), "c3000000-0000-4000-8000-000000000003", {
+        label: "Lost",
+        startedAt: new Date().toISOString(),
+      });
+      const start = () =>
+        handlers.session_start(
+          {},
+          {
+            mode: "rpc",
+            sessionManager: { getSessionId: () => sessionId },
+            ui: { notify: () => {}, setStatus: () => {} },
+          },
+        );
+      start();
+      await until(() => readJob(dir).noticeSent === true);
+      assert.equal(sent.length, 1);
+      const [[message, options]] = sent;
+      assert.match(
+        String((message as { content: string }).content),
+        /^Background task \(Lost\) interrupted when Pi closed/i,
+      );
+      assert.deepEqual(options, { deliverAs: "steer", triggerTurn: false });
+      start();
+      await delay(200);
+      assert.equal(sent.length, 1);
+    });
+  },
+);
+
+test(
+  "task_start runs without a limit at timeoutMs 0, in a cwd relative to Pi's",
+  unix,
+  async () => {
+    await withFeature("rpc", async ({ root, sessionId, tools }) => {
+      await mkdir(join(root, "sub"));
+      const started = await tools.task_start.execute(
+        "call",
+        { command: "true", timeoutMs: 0, cwd: "sub" },
+        undefined,
+        undefined,
+        {
+          mode: "rpc",
+          cwd: root,
+          sessionManager: {
+            getSessionFile: () => join(root, "session.jsonl"),
+            getSessionId: () => sessionId,
+          },
+        } as never,
+      );
+      const dir = dirname((started.details as { logPath: string }).logPath);
+      const job = readJob(dir);
+      assert.equal(job.timeoutMs, null);
+      assert.equal(job.cwd, join(root, "sub"));
+      await until(() => readJob(dir).finishedAt !== undefined);
+    });
   },
 );
 
