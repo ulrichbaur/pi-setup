@@ -85,10 +85,13 @@ test("print mode waits for a real subagent and hands its result to the parent", 
         ],
         {
           cwd,
+          // Pi loads the extension through its own TypeScript loader.
+          // Coverage from that process would corrupt the merged report.
           env: {
             ...process.env,
             PI_CODING_AGENT_DIR: agentDir,
             PI_SKIP_VERSION_CHECK: "1",
+            NODE_V8_COVERAGE: undefined,
           },
           timeout: 25_000,
         },

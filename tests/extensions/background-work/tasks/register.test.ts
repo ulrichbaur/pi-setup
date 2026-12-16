@@ -109,7 +109,13 @@ test("a job stops with Pi, ends as interrupted, and keeps its log for a resume",
         "--session-dir",
         sessions,
       ];
-      const env = { ...process.env, PI_CODING_AGENT_DIR: agentDir };
+      // Pi loads the extension through its own TypeScript loader. Coverage
+      // from that process would corrupt the merged coverage report.
+      const env = {
+        ...process.env,
+        PI_CODING_AGENT_DIR: agentDir,
+        NODE_V8_COVERAGE: undefined,
+      };
       // The task tools are offered only where Pi stays open, so Pi runs in
       // RPC mode. Closing stdin after the run makes Pi exit.
       const runPi = async (message: string, ...args: string[]) => {

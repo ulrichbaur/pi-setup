@@ -15,6 +15,7 @@
     "fmt-check": "biome format .",
     "lint": "biome check .",
     "test": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node --test --experimental-strip-types 'tests/**/*.test.ts'",
+    "test:coverage": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" c8 --reporter=text --include='extensions/**' --include='lib/**' node --test --experimental-strip-types 'tests/**/*.test.ts'",
     "test:tui": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node --test --experimental-strip-types 'tests/tui/**/*.tui.ts'",
     "typecheck": "tsc --noEmit"
   },
@@ -38,6 +39,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.5.3",
     "@types/node": "^26.1.1",
+    "c8": "^12.0.0",
     "fallow": "3.57.0",
     "typebox": "^1.1.38",
     "typescript": "^7.0.2"
