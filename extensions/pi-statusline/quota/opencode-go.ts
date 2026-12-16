@@ -23,36 +23,27 @@ function parseMeter(
   if (typeof used !== "number" || !Number.isFinite(used)) return undefined;
 
   const percentRemaining = 100 - Math.min(100, Math.max(0, used));
+  // An empty or malformed timestamp gives an invalid date, shown as none.
   const resetsAt =
-    typeof meter.resetsAt === "string" && meter.resetsAt
-      ? new Date(meter.resetsAt)
-      : undefined;
+    typeof meter.resetsAt === "string" ? new Date(meter.resetsAt) : undefined;
 
   return {
     label,
     percentRemaining,
     precision: 0,
     resetsAt:
-      resetsAt instanceof Date && !Number.isNaN(resetsAt.getTime())
-        ? resetsAt
-        : undefined,
+      resetsAt && !Number.isNaN(resetsAt.getTime()) ? resetsAt : undefined,
   };
 }
 
 export function parseOpenCodeGoUsage(data: unknown): QuotaWindow[] {
-  if (!isRecord(data)) return [];
-  const usage = isRecord(data.usage) ? data.usage : undefined;
-  if (!usage) return [];
-
-  const windows: QuotaWindow[] = [];
-  for (const window of [
+  if (!isRecord(data) || !isRecord(data.usage)) return [];
+  const { usage } = data;
+  return [
     parseMeter(usage.rolling, "5h"),
     parseMeter(usage.weekly, "7d"),
     parseMeter(usage.monthly, "30d"),
-  ]) {
-    if (window) windows.push(window);
-  }
-  return windows;
+  ].filter((window): window is QuotaWindow => window !== undefined);
 }
 
 export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
