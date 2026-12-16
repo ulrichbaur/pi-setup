@@ -1,7 +1,6 @@
 /** Fetches Codex usage with Pi credentials and normalizes its rate-limit response. */
 
 import { isRecord } from "../../../lib/is-record.ts";
-import { errorStatus } from "./status.ts";
 import type { QuotaAdapter, QuotaStatus, QuotaWindow } from "./types.ts";
 
 // Codex has used both paths; try each so a backend migration does not remove the quota line.
@@ -24,8 +23,6 @@ type UsageWindow = {
 };
 
 type RateLimitBucket = {
-  allowed?: boolean;
-  limit_reached?: boolean;
   primary_window?: UsageWindow | null;
   secondary_window?: UsageWindow | null;
 };
@@ -43,7 +40,10 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
         await ctx.modelRegistry?.getApiKeyForProvider("openai-codex"),
       );
       if (!credentials) {
-        return errorStatus("codex", "codex: no usable login, re-run pi login");
+        return {
+          windows: [],
+          error: "codex: no usable login, re-run pi login",
+        };
       }
 
       const headers = {
@@ -69,16 +69,15 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
         });
         const status = normalizeCodexUsage(data as CodexUsageResponse);
         return (
-          status ??
-          errorStatus(
-            "codex",
-            "codex: no usage parsed, response shape may have changed",
-          )
+          status ?? {
+            windows: [],
+            error: "codex: no usage parsed, response shape may have changed",
+          }
         );
       }
       // A retired URL answers 404, so one 401 from either URL means the login was rejected.
       if (rejected)
-        return errorStatus("codex", "codex: login rejected, re-run pi login");
+        return { windows: [], error: "codex: login rejected, re-run pi login" };
       throw new Error(`Codex usage request failed (${lastStatus})`);
     },
   };
@@ -108,9 +107,7 @@ export function normalizeCodexUsage(
       bucket.secondary_window,
     ),
   ].filter((window): window is QuotaWindow => window !== undefined);
-  return windows.length
-    ? { provider: "codex", windows, fetchedAt: new Date() }
-    : undefined;
+  return windows.length ? { windows } : undefined;
 }
 
 // Clamp provider values before display and retain their decimal precision.

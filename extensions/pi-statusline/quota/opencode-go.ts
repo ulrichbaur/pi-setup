@@ -1,7 +1,6 @@
 /** Fetches OpenCode Go usage from the inference API and normalizes meter windows. */
 
 import { isRecord } from "../../../lib/is-record.ts";
-import { errorStatus } from "./status.ts";
 import type {
   QuotaAdapter,
   QuotaAdapterContext,
@@ -62,20 +61,20 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
     async getQuota(ctx: QuotaAdapterContext): Promise<QuotaStatus | undefined> {
       // A models.json override can point the provider, and its key, at another host.
       if (URL.parse(ctx.baseUrl ?? "")?.origin !== USAGE_ORIGIN) {
-        return errorStatus(
-          "opencode-go",
-          "opencode-go: usage needs the opencode.ai endpoint",
-        );
+        return {
+          windows: [],
+          error: "opencode-go: usage needs the opencode.ai endpoint",
+        };
       }
       // Pi resolves the stored login, a models.json key, and OPENCODE_API_KEY.
       const key = (
         await ctx.modelRegistry?.getApiKeyForProvider("opencode-go")
       )?.trim();
       if (!key) {
-        return errorStatus(
-          "opencode-go",
-          "opencode-go: no API key, connect OpenCode Go in Pi",
-        );
+        return {
+          windows: [],
+          error: "opencode-go: no API key, connect OpenCode Go in Pi",
+        };
       }
 
       try {
@@ -88,22 +87,23 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
         });
 
         if (response.status === 401) {
-          return errorStatus(
-            "opencode-go",
-            "opencode-go: API key rejected or expired",
-          );
+          return {
+            windows: [],
+            error: "opencode-go: API key rejected or expired",
+          };
         }
         if (!response.ok) {
           const type = await errorType(response);
           // A typed 403 is OpenCode's own refusal; a retry will not change it.
           // An untyped one may come from a proxy and pass.
           if (response.status === 403 && type) {
-            return errorStatus(
-              "opencode-go",
-              type === "EntitlementError"
-                ? "opencode-go: OpenCode Go subscription required"
-                : `opencode-go: access denied (${type})`,
-            );
+            return {
+              windows: [],
+              error:
+                type === "EntitlementError"
+                  ? "opencode-go: OpenCode Go subscription required"
+                  : `opencode-go: access denied (${type})`,
+            };
           }
           throw new OpenCodeGoError(
             `OpenCode Go usage error ${response.status}${type ? ` (${type})` : ""}`,
@@ -126,12 +126,13 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
         });
         const windows = parseOpenCodeGoUsage(data);
         if (!windows.length) {
-          return errorStatus(
-            "opencode-go",
-            "opencode-go: no usage meters (no active plan, or the API changed)",
-          );
+          return {
+            windows: [],
+            error:
+              "opencode-go: no usage meters (no active plan, or the API changed)",
+          };
         }
-        return { provider: "opencode-go", windows, fetchedAt: new Date() };
+        return { windows };
       } catch (err) {
         if (err instanceof OpenCodeGoError) throw err;
         const message = err instanceof Error ? err.message : String(err);

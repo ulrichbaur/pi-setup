@@ -54,12 +54,7 @@ export function withQuotaCache(
       cached = { ...cached, stale: true };
       return cached;
     }
-    return {
-      provider: adapter.provider,
-      windows: [],
-      fetchedAt: new Date(now()),
-      error: `${adapter.provider}: ${message}`,
-    };
+    return { windows: [], error: `${adapter.provider}: ${message}` };
   }
 
   return {

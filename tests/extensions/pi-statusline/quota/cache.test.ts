@@ -7,9 +7,7 @@ import type {
 } from "../../../../extensions/pi-statusline/quota/types.ts";
 
 const quota = (overrides: Partial<QuotaStatus> = {}): QuotaStatus => ({
-  provider: "codex",
   windows: [{ label: "5h", percentRemaining: 75, precision: 0 }],
-  fetchedAt: new Date(),
   ...overrides,
 });
 

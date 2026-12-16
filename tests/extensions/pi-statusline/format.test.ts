@@ -11,9 +11,7 @@ const stripAnsi = (value: string) =>
   value.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g"), "");
 
 const quota = (overrides: Partial<QuotaStatus> = {}): QuotaStatus => ({
-  provider: "codex",
   windows: [{ label: "5h", percentRemaining: 75, precision: 0 }],
-  fetchedAt: new Date(),
   ...overrides,
 });
 
