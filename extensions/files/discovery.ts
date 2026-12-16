@@ -92,7 +92,6 @@ export async function discoverFiles(
     files.push({
       canonicalPath: file,
       displayPath: formatDisplayPath(file, cwd),
-      isDirectory: false,
       ...(status ? { status } : {}),
     });
   }

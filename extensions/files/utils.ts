@@ -14,25 +14,21 @@ export function formatDisplayPath(absolutePath: string, cwd: string): string {
 type GitStatusRecord = {
   status: string;
   path: string;
-  origPath?: string;
 };
 
-/** Porcelain -z rename records put the destination before the original path. */
+/**
+ * Porcelain -z rename and copy records put the destination first and the
+ * original path in the next field, which is skipped.
+ */
 export function parseGitStatusOutput(stdout: string): GitStatusRecord[] {
   const fields = stdout.split("\0").filter(Boolean);
   const records: GitStatusRecord[] = [];
   for (let i = 0; i < fields.length; i += 1) {
     const field = fields[i];
-    if (!field || field.length < 4) continue;
+    if (field.length < 4) continue;
     const status = field.slice(0, 2);
-    const filePath = field.slice(3);
-    if (!filePath) continue;
-    const record: GitStatusRecord = { status, path: filePath };
-    if (/[RC]/.test(status) && fields[i + 1]) {
-      record.origPath = fields[i + 1];
-      i += 1;
-    }
-    records.push(record);
+    records.push({ status, path: field.slice(3) });
+    if (/[RC]/.test(status)) i += 1;
   }
   return records;
 }

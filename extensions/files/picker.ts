@@ -3,6 +3,7 @@ import { DynamicBorder } from "@earendil-works/pi-coding-agent";
 import {
   Container,
   fuzzyFilter,
+  getSelectPageIndex,
   Input,
   SelectList,
   Spacer,
@@ -12,7 +13,6 @@ import {
 export type PickerFile = {
   canonicalPath: string;
   displayPath: string;
-  isDirectory: boolean;
   status?: string;
 };
 
@@ -40,7 +40,7 @@ export async function showFilePicker(
 
     const items = files.map((file) => ({
       value: file.canonicalPath,
-      label: `${file.displayPath}${file.isDirectory ? " [directory]" : ""}${file.status ? ` [${file.status}]` : ""}`,
+      label: `${file.displayPath}${file.status ? ` [${file.status}]` : ""}`,
     }));
     let filtered = items;
     let highlighted = 0;
@@ -114,6 +114,13 @@ export async function showFilePicker(
           }
           return;
         }
+        const page = getSelectPageIndex(
+          keybindings,
+          data,
+          highlighted,
+          filtered.length,
+          PAGE_SIZE,
+        );
         if (keybindings.matches(data, "tui.input.tab")) {
           const current = filtered[highlighted];
           if (current) {
@@ -128,13 +135,8 @@ export async function showFilePicker(
           highlighted = filtered.length
             ? (highlighted + 1) % filtered.length
             : 0;
-        } else if (keybindings.matches(data, "tui.select.pageUp")) {
-          highlighted = Math.max(0, highlighted - PAGE_SIZE);
-        } else if (keybindings.matches(data, "tui.select.pageDown")) {
-          highlighted = Math.max(
-            0,
-            Math.min(filtered.length - 1, highlighted + PAGE_SIZE),
-          );
+        } else if (page !== undefined) {
+          highlighted = page;
         } else {
           const previous = search.getValue();
           search.handleInput(data);

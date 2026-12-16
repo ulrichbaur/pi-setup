@@ -32,8 +32,8 @@ test("rename and copy records consume the original path field", () => {
       "R  new.ts\0old.ts\0C  copy.ts\0original.ts\0 D gone.ts\0",
     ),
     [
-      { status: "R ", path: "new.ts", origPath: "old.ts" },
-      { status: "C ", path: "copy.ts", origPath: "original.ts" },
+      { status: "R ", path: "new.ts" },
+      { status: "C ", path: "copy.ts" },
       { status: " D", path: "gone.ts" },
     ],
   );

@@ -41,14 +41,10 @@ const runFileBrowser = async (
 export default function (pi: ExtensionAPI): void {
   pi.registerCommand("files", {
     description: "Select Git or local files for the prompt",
-    handler: async (_args, ctx) => {
-      await runFileBrowser(pi, ctx);
-    },
+    handler: (_args, ctx) => runFileBrowser(pi, ctx),
   });
   pi.registerShortcut("alt+o", {
     description: "Select Git or local files for the prompt",
-    handler: async (ctx) => {
-      await runFileBrowser(pi, ctx);
-    },
+    handler: (ctx) => runFileBrowser(pi, ctx),
   });
 }

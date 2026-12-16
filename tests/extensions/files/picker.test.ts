@@ -10,7 +10,6 @@ import {
 const files: PickerFile[] = ["alpha.ts", "beta.ts", "gamma.ts"].map((name) => ({
   canonicalPath: `/project/${name}`,
   displayPath: name,
-  isDirectory: false,
 }));
 const bindings: Record<string, string[]> = {
   "tui.select.up": ["\u001b[A"],
@@ -144,7 +143,6 @@ test("paging scrolls the list and focus propagates to the search input at narrow
   const inventory = Array.from({ length: 30 }, (_, index) => ({
     canonicalPath: `/project/file-${index}`,
     displayPath: `file-${index}`,
-    isDirectory: false,
   }));
   const result = await pick((component) => {
     component.focused = true;

@@ -70,7 +70,6 @@ test("Git lists tracked and nonignored untracked files, with dirty files first",
     );
     const fromSubdir = await discoverFiles(pi, join(cwd, "nested"));
     assert.equal(fromSubdir.length, files.length);
-    assert.ok(files.every((file) => !file.isDirectory));
   });
 });
 
