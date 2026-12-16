@@ -608,31 +608,53 @@ async function runAgent(
     if (temporaryDirectory)
       await rm(temporaryDirectory, { recursive: true, force: true });
   }
-  result.progress.error = abortReason(run, context) ?? result.progress.error;
-
-  result.progress.durationMs = Date.now() - startedAt;
-  if (run.stop.signal.reason instanceof RunTimeout) {
-    result.progress.status = "timed_out";
-    result.output = [
-      completed,
-      unfinished && `Unfinished message:\n${unfinished}`,
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-    result.question = undefined;
-  } else if (wasStopped(run, context)) {
-    result.progress.status = "stopped";
-    result.output ||= `${result.progress.error}.`;
-  } else {
-    result.progress.status = finalStatus(
+  finishRun(
+    run,
+    context,
+    result.progress.error,
+    finalStatus(
       result.exitCode,
       runSettled,
       result.progress.warning !== undefined,
       result.progress.error,
-    );
-    if (!result.output && result.progress.error) {
-      result.output = `Error: ${result.progress.error}`;
+    ),
+    [completed, unfinished && `Unfinished message:\n${unfinished}`]
+      .filter(Boolean)
+      .join("\n\n"),
+  );
+  onUpdate?.(result);
+  return result;
+}
+
+/**
+ * Gives an ended run its final status, error, and output, and frees its
+ * transcript. A timeout or a stop decides the status first; otherwise the
+ * run ends as `ended`. `timeoutOutput` is the output saved at a timeout.
+ */
+function finishRun(
+  run: SubagentRun,
+  context: RunContext,
+  error: string | undefined,
+  ended: "completed" | "failed",
+  timeoutOutput?: string,
+): void {
+  const { result } = run;
+  result.progress.error = abortReason(run, context) ?? error;
+  if (run.startedAt !== undefined)
+    result.progress.durationMs = Date.now() - run.startedAt;
+  if (run.stop.signal.reason instanceof RunTimeout) {
+    result.progress.status = "timed_out";
+    if (timeoutOutput !== undefined) {
+      result.output = timeoutOutput;
+      result.question = undefined;
     }
+  } else if (wasStopped(run, context)) {
+    result.progress.status = "stopped";
+    result.output ||= `${result.progress.error}.`;
+  } else {
+    result.progress.status = ended;
+    if (result.progress.error)
+      result.output ||= `Error: ${result.progress.error}`;
   }
   const truncated = truncateHead(result.output, {
     maxLines: DEFAULT_MAX_LINES,
@@ -644,8 +666,6 @@ async function runAgent(
     releaseTranscript([...result.live.messages, result.live.streaming]);
   }
   result.live = undefined;
-  onUpdate?.(result);
-  return result;
 }
 
 /**
@@ -670,24 +690,12 @@ export async function runOne(
       signal,
     );
   } catch (error) {
-    const { result, startedAt } = run;
-    const timedOut = run.stop.signal.reason instanceof RunTimeout;
-    const stopped = !timedOut && wasStopped(run, context);
-    if (result.live)
-      releaseTranscript([...result.live.messages, result.live.streaming]);
-    result.live = undefined;
-    result.progress.status = timedOut
-      ? "timed_out"
-      : stopped
-        ? "stopped"
-        : "failed";
-    if (startedAt !== undefined)
-      result.progress.durationMs = Date.now() - startedAt;
-    result.progress.error =
-      abortReason(run, context) ??
-      (error instanceof Error ? error.message : String(error));
-    if (stopped) result.output ||= `${result.progress.error}.`;
-    else if (!timedOut) result.output ||= `Error: ${result.progress.error}`;
+    finishRun(
+      run,
+      context,
+      error instanceof Error ? error.message : String(error),
+      "failed",
+    );
   }
   update();
   return run.result;
