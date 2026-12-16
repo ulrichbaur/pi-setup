@@ -5,7 +5,9 @@
 // running after stdin closes. "linger-briefly" exits LINGER_MS after stdin
 // closes. "partial" streams text and waits for abort;
 // "partial-after-message" first finishes one message. On abort, both send a
-// notification and end the streaming message with its text and cost.
+// notification, of type FAKE_PI_NOTIFY_TYPE or "info", and end the streaming
+// message with its text and cost. "long" finishes like "complete" with an
+// answer of LONG_LINES lines.
 import { createLineSplitter } from "../../../../extensions/background-work/subagents/rpc.ts";
 
 const MODES = [
@@ -17,9 +19,11 @@ const MODES = [
   "linger-briefly",
   "partial",
   "partial-after-message",
+  "long",
 ];
 const STREAMED = "unfinished answer";
 const LINGER_MS = 1_200;
+const LONG_LINES = 2_500;
 
 // Tests that start the fake pass the mode as the first argument. The
 // extension starts it like Pi, with Pi's arguments; then FAKE_PI_MODE
@@ -58,7 +62,7 @@ const splitter = createLineSplitter((line) => {
         id: "notify-1",
         method: "notify",
         message: "stopping",
-        notifyType: "info",
+        notifyType: process.env.FAKE_PI_NOTIFY_TYPE ?? "info",
       });
       send({
         type: "message_end",
@@ -114,7 +118,13 @@ const splitter = createLineSplitter((line) => {
   }
   send({
     type: "message_end",
-    message: { role: "assistant", content: "line same line" },
+    message: {
+      role: "assistant",
+      content:
+        mode === "long"
+          ? Array.from({ length: LONG_LINES }, (_, i) => `line ${i}`).join("\n")
+          : "line same line",
+    },
   });
   send({
     type: "extension_ui_request",

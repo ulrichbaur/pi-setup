@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -144,6 +145,7 @@ function load(locate?: (source: string) => string | undefined) {
   const registry = new RunRegistry();
   subagents(pi, registry, locate);
   const notices: string[] = [];
+  const levels: string[] = [];
   const ctx = {
     cwd: process.cwd(),
     modelRegistry: {
@@ -154,9 +156,10 @@ function load(locate?: (source: string) => string | undefined) {
     },
     hasUI: true,
     ui: {
-      notify: (message: string) => {
+      notify: (message: string, type = "info") => {
         if (closed) throw new Error("This extension ctx is stale");
         notices.push(message);
+        levels.push(type);
       },
     },
   };
@@ -169,6 +172,7 @@ function load(locate?: (source: string) => string | undefined) {
   return {
     run,
     notices,
+    levels,
     // Pi invalidates the old runtime after its shutdown handlers run.
     close: () => {
       closed = true;
@@ -618,6 +622,79 @@ test("a settled child that must be stopped keeps its result, with a warning", {
     assert.equal(child.output, "line\u2028same line");
   } finally {
     delete process.env.FAKE_PI_MODE;
+  }
+});
+
+test("a long answer is cut off with a marker", async () => {
+  process.env.FAKE_PI_MODE = "long";
+  const { run } = load();
+  try {
+    const result = await run({ agent: "scout", task: "list" }, "print");
+    const { output } = result.details.results[0];
+    assert.ok(output.endsWith("\n\n[Subagent output truncated]"));
+    assert.match(output, /\nline 1999\n/);
+    assert.doesNotMatch(output, /line 2000/);
+  } finally {
+    delete process.env.FAKE_PI_MODE;
+  }
+});
+
+test("a child's notification reaches the user with its session and type", {
+  timeout: 15_000,
+}, async () => {
+  // The fake notifies when its run is aborted, here by the timeout.
+  process.env.FAKE_PI_MODE = "partial";
+  const { run, notices, levels } = load();
+  try {
+    for (const [sent, shown] of [
+      ["warning", "warning"],
+      ["error", "error"],
+      ["debug", "info"],
+    ]) {
+      process.env.FAKE_PI_NOTIFY_TYPE = sent;
+      notices.length = 0;
+      levels.length = 0;
+      const result = await run(
+        { agent: "scout", task: "write slowly", timeoutMs: 300 },
+        "print",
+      );
+      const { sessionId } = result.details.results[0];
+      assert.deepEqual(notices, [`${sessionId}: stopping`]);
+      assert.deepEqual(levels, [shown]);
+    }
+  } finally {
+    delete process.env.FAKE_PI_MODE;
+    delete process.env.FAKE_PI_NOTIFY_TYPE;
+  }
+});
+
+test("a failed cleanup of old subagent sessions shows a warning", {
+  timeout: 5_000,
+}, async () => {
+  // A session entry that cannot be read stops the cleanup.
+  const sessions = join(agentDir, "subagents", "sessions");
+  mkdirSync(sessions, { recursive: true });
+  const broken = join(sessions, "2026-01-01_scout-0000dead.jsonl");
+  symlinkSync(join(sessions, "missing"), broken);
+  const { handlers } = load();
+  const warnings: string[] = [];
+  try {
+    handlers.session_start(
+      {},
+      {
+        sessionManager: { getBranch: () => [] },
+        ui: {
+          notify: (message: string, type: string) => {
+            if (type === "warning") warnings.push(message);
+          },
+        },
+      },
+    );
+    await until(() => warnings.length > 0);
+    assert.deepEqual(warnings.length, 1);
+    assert.match(warnings[0], /^Subagent session cleanup failed: ENOENT/);
+  } finally {
+    rmSync(broken, { force: true });
   }
 });
 
