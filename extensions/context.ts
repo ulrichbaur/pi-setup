@@ -131,6 +131,7 @@ export function computeContextBreakdown(
   let userTokens = 0;
   let assistantTokens = 0;
   let thinkingTokens = 0;
+  let shellTokens = 0;
   let compactionTokens = 0;
   let customTokens = 0;
   let imageTokens = 0;
@@ -176,6 +177,14 @@ export function computeContextBreakdown(
         toolTokens.set(
           result.toolName,
           (toolTokens.get(result.toolName) ?? 0) + tokens,
+        );
+      } else if (
+        message.role === "bashExecution" &&
+        !message.excludeFromContext
+      ) {
+        // `!cmd` output reaches the model; `!!cmd` output does not.
+        shellTokens += estimateStringTokens(
+          `${message.command}\n${message.output}`,
         );
       }
     } else if (entry.type === "compaction" || entry.type === "branch_summary") {
@@ -244,6 +253,13 @@ export function computeContextBreakdown(
     );
   });
 
+  addCategory(
+    estimatedCategories,
+    "shell",
+    "Shell output",
+    shellTokens,
+    "bashMode",
+  );
   addCategory(
     estimatedCategories,
     "compaction",

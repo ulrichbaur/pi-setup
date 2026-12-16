@@ -144,6 +144,46 @@ test("computeContextBreakdown categorizes active context and session stats", () 
   }
 });
 
+test("computeContextBreakdown counts `!` shell output but not `!!` output", () => {
+  const shell = (command: string, output: string, excluded: boolean) =>
+    entry("message", {
+      message: {
+        role: "bashExecution",
+        command,
+        output,
+        exitCode: 0,
+        cancelled: false,
+        truncated: false,
+        timestamp: 0,
+        excludeFromContext: excluded,
+      },
+    });
+  const contextEntries = [
+    // "git diff\n" plus 39 characters is 48 characters, or 12 tokens.
+    shell("git diff", "x".repeat(39), false),
+    shell("cat big.log", "y".repeat(4_000), true),
+  ];
+  const context = {
+    // Without a reported token count, the estimate is used unscaled.
+    getContextUsage: () => ({
+      tokens: null,
+      contextWindow: 10_000,
+      percent: null,
+    }),
+    getSystemPrompt: () => "",
+    sessionManager: {
+      buildContextEntries: () => contextEntries,
+      getBranch: () => contextEntries,
+    },
+  } as unknown as ExtensionCommandContext;
+
+  const breakdown = computeContextBreakdown(context);
+  assert.deepEqual(
+    breakdown?.categories.filter((category) => category.key !== "free"),
+    [{ key: "shell", label: "Shell output", tokens: 12, color: "bashMode" }],
+  );
+});
+
 test("renderContextOverlay keeps every line within the available width", () => {
   const breakdown: ContextBreakdown = {
     categories: [
