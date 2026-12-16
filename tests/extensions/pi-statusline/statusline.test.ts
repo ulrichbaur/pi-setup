@@ -239,6 +239,29 @@ test("cancelling a turn does not cancel quota requests; shutdown does", async ()
   assert.equal(received?.aborted, true);
 });
 
+test("quota adapters receive the active model's base URL", async () => {
+  let received: string | undefined;
+  const adapter: QuotaAdapter = {
+    provider: "codex",
+    async getQuota({ baseUrl }) {
+      received = baseUrl;
+      return quota();
+    },
+  };
+  const runtime = createStatuslineRuntime(
+    { getThinkingLevel: () => "off" } as ExtensionAPI,
+    [adapter],
+  );
+  const base = makeContext("tui", { setFooter: () => {} });
+  const ctx = {
+    ...base,
+    model: { ...base.model, baseUrl: "https://example.com/v1" },
+  } as ExtensionContext;
+  await runtime.update(ctx);
+  runtime.dispose(ctx);
+  assert.equal(received, "https://example.com/v1");
+});
+
 function makeContext(
   mode: "tui" | "rpc",
   ui: { setFooter(value: unknown): void },

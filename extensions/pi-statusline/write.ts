@@ -1,4 +1,4 @@
-/** Writes the statusline's files through a temporary file and a rename. */
+/** Writes the statusline config through a temporary file and a rename. */
 
 import { mkdir, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -11,7 +11,6 @@ import { dirname } from "node:path";
 export async function writeFileAtomically(
   path: string,
   text: string,
-  mode?: number,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const target = await realpath(path).catch((error: NodeJS.ErrnoException) => {
@@ -20,7 +19,7 @@ export async function writeFileAtomically(
   });
   const temporary = `${target}.${process.pid}.tmp`;
   try {
-    await writeFile(temporary, text, mode === undefined ? {} : { mode });
+    await writeFile(temporary, text);
     await rename(temporary, target);
   } finally {
     await rm(temporary, { force: true });

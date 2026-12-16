@@ -68,20 +68,16 @@ It runs only in TUI mode.
 
 Quota display is on by default.
 To configure it, run `/statusline`, which opens a menu.
-There you turn the Codex and OpenCode Go quota sources on or off,
-edit the OpenCode Go workspace ID, set the auth token, and preview the current config.
+There you turn the Codex and OpenCode Go quota sources on or off and preview the current config.
 Changes stay in memory until you choose **Save & reload**.
 **Discard & exit** drops them.
 The menu reads the config from disk each time it opens, so it shows edits made elsewhere.
 
-The non-secret config lives in `~/.pi/agent/pi-statusline.json`,
+The config lives in `~/.pi/agent/pi-statusline.json`,
 or below `PI_CODING_AGENT_DIR` when that variable is set:
 
 ```json
 {
-  "opencodeGo": {
-    "workspaceId": "your-workspace-id"
-  },
   "quotas": {
     "codex": true,
     "opencodeGo": true
@@ -90,23 +86,11 @@ or below `PI_CODING_AGENT_DIR` when that variable is set:
 ```
 
 Codex uses Pi's `openai-codex` login.
-OpenCode Go requires both the workspace ID and an auth token.
-The workspace ID is sent as the `x-org-id` header; requests without it fail.
-The auth token is the value of the `__Host-console_session` cookie
-from a logged-in opencode.ai console session.
-It goes in `~/.pi/agent/pi-statusline.auth.json`, or below `PI_CODING_AGENT_DIR`:
-
-```json
-{
-  "opencodeGo": {
-    "authToken": "token-value"
-  }
-}
-```
-
-If you create the auth file by hand, protect it with `chmod 600 ~/.pi/agent/pi-statusline.auth.json`.
+OpenCode Go uses the key Pi uses for the `opencode-go` provider,
+from `/login opencode-go` or `OPENCODE_API_KEY`,
+and reads usage from `https://opencode.ai/inference/go/v1/usage`.
 To disable a quota source, set its `quotas` value to `false` in the menu.
-Run `/reload` after you change either file by hand.
+Run `/reload` after you change the file by hand.
 
 ### Files
 

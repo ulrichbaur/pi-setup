@@ -10,22 +10,27 @@ import {
 } from "../../../extensions/pi-statusline/config.ts";
 import { withTempDir } from "../../helpers.ts";
 
-test("saveConfig writes JSON, round-trips through loadConfig, and drops empty opencodeGo blocks", () =>
+test("saveConfig writes JSON and round-trips through loadConfig", () =>
   withTempDir("pi-statusline-", async (dir) => {
     const configPath = join(dir, "config.json");
-    const withWorkspace: StatuslineConfig = {
+    const config: StatuslineConfig = {
       quotas: { codex: false, opencodeGo: true },
-      opencodeGo: { workspaceId: "ws-1" },
     };
-    await saveConfig(withWorkspace, configPath);
-    assert.deepEqual(await loadConfig(configPath), withWorkspace);
+    await saveConfig(config, configPath);
+    assert.deepEqual(await loadConfig(configPath), config);
+    assert.deepEqual(JSON.parse(await readFile(configPath, "utf8")), config);
+  }));
 
-    await saveConfig(
-      { quotas: { codex: false, opencodeGo: true }, opencodeGo: {} },
+test("loadConfig ignores legacy opencodeGo settings", () =>
+  withTempDir("pi-statusline-", async (dir) => {
+    const configPath = join(dir, "config.json");
+    await writeFile(
       configPath,
+      JSON.stringify({
+        opencodeGo: { workspaceId: "ws-1" },
+        quotas: { codex: false, opencodeGo: true },
+      }),
     );
-    const raw = JSON.parse(await readFile(configPath, "utf8"));
-    assert.equal(raw.opencodeGo, undefined);
     assert.deepEqual(await loadConfig(configPath), {
       quotas: { codex: false, opencodeGo: true },
     });
@@ -47,10 +52,6 @@ test("loadConfig names the file when it is malformed or mistyped", () =>
     await rejects(
       '{ "quotas": { "codex": "no" } }',
       /quotas\.codex must be true or false/,
-    );
-    await rejects(
-      '{ "opencodeGo": { "workspaceId": 7 } }',
-      /opencodeGo\.workspaceId must be a string/,
     );
     assert.deepEqual(
       await loadConfig(join(dir, "missing.json")),

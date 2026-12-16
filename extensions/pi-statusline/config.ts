@@ -7,9 +7,6 @@ import { isRecord } from "../../lib/is-record.ts";
 import { writeFileAtomically } from "./write.ts";
 
 export type StatuslineConfig = {
-  opencodeGo?: {
-    workspaceId?: string;
-  };
   quotas: {
     codex: boolean;
     opencodeGo: boolean;
@@ -26,7 +23,6 @@ export const DEFAULT_CONFIG: StatuslineConfig = {
 // Keep extension state alongside Pi's configured agent directory when one is supplied.
 const AGENT_DIR = getAgentDir();
 export const CONFIG_PATH = join(AGENT_DIR, "pi-statusline.json");
-export const AUTH_PATH = join(AGENT_DIR, "pi-statusline.auth.json");
 
 export async function loadConfig(
   path = CONFIG_PATH,
@@ -53,36 +49,12 @@ function parseConfig(raw: unknown, source: string): StatuslineConfig {
     if (quotas[key] !== undefined && typeof quotas[key] !== "boolean")
       throw new Error(`${source}: quotas.${key} must be true or false`);
   }
-  const opencodeGo = raw.opencodeGo;
-  if (opencodeGo !== undefined) {
-    if (!isRecord(opencodeGo))
-      throw new Error(`${source}: opencodeGo must be an object`);
-    if (
-      opencodeGo.workspaceId !== undefined &&
-      typeof opencodeGo.workspaceId !== "string"
-    )
-      throw new Error(`${source}: opencodeGo.workspaceId must be a string`);
-  }
-  return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    quotas: { ...DEFAULT_CONFIG.quotas, ...quotas },
-  } as StatuslineConfig;
-}
-
-// Strip an empty opencodeGo block so the persisted file holds only real settings.
-function compactConfig(config: StatuslineConfig): StatuslineConfig {
-  const opencodeGo =
-    config.opencodeGo && Object.keys(config.opencodeGo).length > 0
-      ? config.opencodeGo
-      : undefined;
-  return { ...config, opencodeGo };
+  return { quotas: { ...DEFAULT_CONFIG.quotas, ...quotas } };
 }
 
 export async function saveConfig(
   config: StatuslineConfig,
   path = CONFIG_PATH,
 ): Promise<void> {
-  const compacted = compactConfig(config);
-  await writeFileAtomically(path, `${JSON.stringify(compacted, null, 2)}\n`);
+  await writeFileAtomically(path, `${JSON.stringify(config, null, 2)}\n`);
 }

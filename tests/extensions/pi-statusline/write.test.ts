@@ -4,7 +4,6 @@ import {
   mkdir,
   readdir,
   readFile,
-  stat,
   symlink,
   writeFile,
 } from "node:fs/promises";
@@ -33,14 +32,14 @@ test(
     }),
 );
 
-test("a new file is created with its directory and mode", () =>
+test("a new file is created with its directory", () =>
   withTempDir("pi-statusline-write-", async (directory) => {
-    const path = join(directory, "nested", "auth.json");
+    const path = join(directory, "nested", "statusline.json");
 
-    await writeFileAtomically(path, "secret\n", 0o600);
+    await writeFileAtomically(path, "{}\n");
 
-    assert.equal(await readFile(path, "utf8"), "secret\n");
-    if (process.platform !== "win32")
-      assert.equal((await stat(path)).mode & 0o777, 0o600);
-    assert.deepEqual(await readdir(join(directory, "nested")), ["auth.json"]);
+    assert.equal(await readFile(path, "utf8"), "{}\n");
+    assert.deepEqual(await readdir(join(directory, "nested")), [
+      "statusline.json",
+    ]);
   }));

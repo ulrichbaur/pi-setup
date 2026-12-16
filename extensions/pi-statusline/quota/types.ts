@@ -23,6 +23,8 @@ export type QuotaStatus = {
 export type QuotaAdapterContext = {
   /** Aborts on Pi shutdown or when the cache's request timeout expires. */
   signal?: AbortSignal;
+  /** The active model's base URL, so an adapter can tell where its key belongs. */
+  baseUrl?: string;
   modelRegistry?: {
     getApiKeyForProvider(provider: string): Promise<string | undefined>;
   };

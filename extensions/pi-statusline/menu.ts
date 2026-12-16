@@ -1,9 +1,9 @@
 /**
- * Interactive menu for editing the statusline config and OpenCode Go auth token.
+ * Interactive menu for editing the statusline config.
  *
- * The menu keeps a working copy of the config and token in memory and reports
- * back the user's verdict ("save" or "discard"). The caller decides when to
- * persist the working state so the menu never touches disk on its own.
+ * The menu keeps a working copy of the config in memory and reports back the
+ * user's verdict ("save" or "discard"). The caller decides when to persist the
+ * working state so the menu never touches disk on its own.
  */
 
 import {
@@ -21,21 +21,15 @@ import {
   SettingsList,
   Text,
 } from "@earendil-works/pi-tui";
-import { saveOpenCodeGoAuthToken } from "./auth.ts";
-import { type StatuslineConfig, saveConfig } from "./config.ts";
+import type { StatuslineConfig } from "./config.ts";
 
 export type MenuState = {
   config: StatuslineConfig;
-  authToken: string | undefined;
-  authTokenChanged: boolean;
   configPath: string;
-  authPath: string;
 };
 
 type TopAction =
   | { kind: "edit-quotas" }
-  | { kind: "edit-workspace" }
-  | { kind: "edit-auth" }
   | { kind: "show-config" }
   | { kind: "save" }
   | { kind: "discard" };
@@ -51,37 +45,6 @@ export async function showStatuslineMenu(
     if (action.kind === "edit-quotas") {
       const next = await showQuotasMenu(current.config, ctx);
       current = { ...current, config: next };
-    } else if (action.kind === "edit-workspace") {
-      // Both fields are required while the quota is on, so an empty entry keeps
-      // the current value; disabling the quota replaces clearing it.
-      const workspaceId = current.config.opencodeGo?.workspaceId;
-      const result = (
-        await ctx.ui.input(
-          "OpenCode Go workspace ID",
-          workspaceId
-            ? `${workspaceId} (leave empty to keep)`
-            : "Paste the workspace ID",
-        )
-      )?.trim();
-      if (result) {
-        const opencodeGo = {
-          ...current.config.opencodeGo,
-          workspaceId: result,
-        };
-        current = { ...current, config: { ...current.config, opencodeGo } };
-      }
-    } else if (action.kind === "edit-auth") {
-      const result = (
-        await ctx.ui.input(
-          "OpenCode Go auth token",
-          current.authToken
-            ? "Paste a new __Host-console_session cookie value (leave empty to keep)"
-            : "Paste the __Host-console_session cookie value",
-        )
-      )?.trim();
-      if (result) {
-        current = { ...current, authToken: result, authTokenChanged: true };
-      }
     } else if (action.kind === "show-config") {
       await showConfigDialog(current, ctx);
     } else if (action.kind === "save") {
@@ -90,14 +53,6 @@ export async function showStatuslineMenu(
       return null;
     }
   }
-}
-
-// Write the working state to disk; called by index.ts after the menu resolves.
-export async function commitStatuslineChanges(state: MenuState): Promise<void> {
-  if (state.authTokenChanged && state.authToken) {
-    await saveOpenCodeGoAuthToken(state.authToken, state.authPath);
-  }
-  await saveConfig(state.config, state.configPath);
 }
 
 // -- Top menu -----------------------------------------------------------
@@ -114,16 +69,6 @@ async function showTopMenu(
         description: quotaSummary(state.config.quotas),
       },
       {
-        value: "edit-workspace",
-        label: "OpenCode Go workspace ID",
-        description: state.config.opencodeGo?.workspaceId ?? "(unset)",
-      },
-      {
-        value: "edit-auth",
-        label: "OpenCode Go auth token",
-        description: state.authToken ? "(set)" : "(unset)",
-      },
-      {
         value: "show-config",
         label: "Show current config",
         description: state.configPath,
@@ -131,9 +76,7 @@ async function showTopMenu(
       {
         value: "save",
         label: "Save & reload",
-        description: state.authTokenChanged
-          ? "persist pending changes"
-          : "rewrite config (no auth changes)",
+        description: "persist config changes",
       },
       {
         value: "discard",
@@ -182,10 +125,6 @@ function actionFor(value: string): TopAction {
   switch (value) {
     case "edit-quotas":
       return { kind: "edit-quotas" };
-    case "edit-workspace":
-      return { kind: "edit-workspace" };
-    case "edit-auth":
-      return { kind: "edit-auth" };
     case "show-config":
       return { kind: "show-config" };
     case "save":

@@ -1,4 +1,4 @@
-/** Fetches OpenCode Go usage from the console JSON API and normalizes meter windows. */
+/** Fetches OpenCode Go usage from the inference API and normalizes meter windows. */
 
 import { isRecord } from "../../../lib/is-record.ts";
 import { errorStatus } from "./status.ts";
@@ -9,43 +9,21 @@ import type {
   QuotaWindow,
 } from "./types.ts";
 
-type OpenCodeGoOptions = {
-  /** Sent as `x-org-id`. The status endpoint requires it. */
-  workspaceId?: string;
-  /** Sent as a Bearer token. */
-  authToken?: string;
-};
-
-const STATUS_URL = "https://opencode.ai/console/api/go/status";
-const USER_AGENT =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Gecko/20100101 Firefox/148.0";
+const USAGE_URL = "https://opencode.ai/inference/go/v1/usage";
+const USAGE_ORIGIN = new URL(USAGE_URL).origin;
 
 /** A failure whose message is already fit for the footer. */
 class OpenCodeGoError extends Error {}
-
-// The API encodes micro-cent amounts as whole numbers, usually as strings.
-function parseMicroCents(value: unknown): number | undefined {
-  if (typeof value === "number")
-    return Number.isFinite(value) && value >= 0 ? value : undefined;
-  return typeof value === "string" && /^\d+$/.test(value)
-    ? Number(value)
-    : undefined;
-}
 
 function parseMeter(
   meter: unknown,
   label: "5h" | "7d" | "30d",
 ): QuotaWindow | undefined {
   if (!isRecord(meter)) return undefined;
-  const limit = parseMicroCents(meter.limitMicroCents);
-  if (limit === undefined || limit <= 0) return undefined;
-  const used = parseMicroCents(meter.usedMicroCents ?? 0);
-  if (used === undefined) return undefined;
+  const used = meter.percent;
+  if (typeof used !== "number" || !Number.isFinite(used)) return undefined;
 
-  const percentRemaining = Math.min(
-    100,
-    Math.max(0, 100 - (used / limit) * 100),
-  );
+  const percentRemaining = 100 - Math.min(100, Math.max(0, used));
   const resetsAt =
     typeof meter.resetsAt === "string" && meter.resetsAt
       ? new Date(meter.resetsAt)
@@ -54,6 +32,7 @@ function parseMeter(
   return {
     label,
     percentRemaining,
+    precision: 0,
     resetsAt:
       resetsAt instanceof Date && !Number.isNaN(resetsAt.getTime())
         ? resetsAt
@@ -61,48 +40,48 @@ function parseMeter(
   };
 }
 
-export function parseOpenCodeGoStatus(data: unknown): QuotaWindow[] {
+export function parseOpenCodeGoUsage(data: unknown): QuotaWindow[] {
   if (!isRecord(data)) return [];
-  const access = isRecord(data.access) ? data.access : undefined;
-  const meters = isRecord(access?.meters) ? access.meters : undefined;
-  if (!meters) return [];
+  const usage = isRecord(data.usage) ? data.usage : undefined;
+  if (!usage) return [];
 
   const windows: QuotaWindow[] = [];
   for (const window of [
-    parseMeter(meters.fiveHour, "5h"),
-    parseMeter(meters.week, "7d"),
-    parseMeter(meters.month, "30d"),
+    parseMeter(usage.rolling, "5h"),
+    parseMeter(usage.weekly, "7d"),
+    parseMeter(usage.monthly, "30d"),
   ]) {
     if (window) windows.push(window);
   }
   return windows;
 }
 
-export function createOpenCodeGoQuotaAdapter(
-  options: OpenCodeGoOptions,
-): QuotaAdapter {
+export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
   return {
     provider: "opencode-go",
     async getQuota(ctx: QuotaAdapterContext): Promise<QuotaStatus | undefined> {
-      const workspaceId = options.workspaceId?.trim();
-      const authToken = options.authToken?.trim();
-      if (!workspaceId || !authToken) {
-        const missing = [];
-        if (!workspaceId) missing.push("workspaceId");
-        if (!authToken) missing.push("pi-statusline.auth.json authToken");
+      // A models.json override can point the provider, and its key, at another host.
+      if (URL.parse(ctx.baseUrl ?? "")?.origin !== USAGE_ORIGIN) {
         return errorStatus(
           "opencode-go",
-          `opencode-go: set ${missing.join(" + ")}`,
+          "opencode-go: usage needs the opencode.ai endpoint",
+        );
+      }
+      // Pi resolves the stored login, a models.json key, and OPENCODE_API_KEY.
+      const key = (
+        await ctx.modelRegistry?.getApiKeyForProvider("opencode-go")
+      )?.trim();
+      if (!key) {
+        return errorStatus(
+          "opencode-go",
+          "opencode-go: no API key, connect OpenCode Go in Pi",
         );
       }
 
       try {
-        const response = await fetch(STATUS_URL, {
+        const response = await fetch(USAGE_URL, {
           headers: {
-            // The server checks Bearer before cookies, so cookies add nothing.
-            Authorization: `Bearer ${authToken}`,
-            "x-org-id": workspaceId,
-            "User-Agent": USER_AGENT,
+            Authorization: `Bearer ${key}`,
             Accept: "application/json",
           },
           signal: ctx.signal,
@@ -111,19 +90,23 @@ export function createOpenCodeGoQuotaAdapter(
         if (response.status === 401) {
           return errorStatus(
             "opencode-go",
-            "opencode-go: auth token rejected or expired",
+            "opencode-go: API key rejected or expired",
           );
         }
         if (!response.ok) {
-          const tag = await errorTag(response);
-          if (response.status === 400 && tag === "OrgRequired") {
+          const type = await errorType(response);
+          // A typed 403 is OpenCode's own refusal; a retry will not change it.
+          // An untyped one may come from a proxy and pass.
+          if (response.status === 403 && type) {
             return errorStatus(
               "opencode-go",
-              "opencode-go: workspace ID rejected (OrgRequired)",
+              type === "EntitlementError"
+                ? "opencode-go: OpenCode Go subscription required"
+                : `opencode-go: access denied (${type})`,
             );
           }
           throw new OpenCodeGoError(
-            `OpenCode Go status error ${response.status}${tag ? ` (${tag})` : ""}`,
+            `OpenCode Go usage error ${response.status}${type ? ` (${type})` : ""}`,
           );
         }
 
@@ -135,7 +118,13 @@ export function createOpenCodeGoQuotaAdapter(
           );
         }
 
-        const windows = parseOpenCodeGoStatus(await response.json());
+        // A parse error quotes the body, so replace it with a fixed message.
+        const data: unknown = await response.json().catch((error) => {
+          if (error instanceof SyntaxError)
+            throw new OpenCodeGoError("OpenCode Go returned invalid JSON");
+          throw error;
+        });
+        const windows = parseOpenCodeGoUsage(data);
         if (!windows.length) {
           return errorStatus(
             "opencode-go",
@@ -154,12 +143,16 @@ export function createOpenCodeGoQuotaAdapter(
   };
 }
 
-// Error bodies look like `{"_tag":"OrgRequired"}`. Show only the tag, never raw body text.
-async function errorTag(response: Response): Promise<string | undefined> {
+// Error bodies look like `{"type":"error","error":{"type":"EntitlementError"}}`.
+async function errorType(response: Response): Promise<string | undefined> {
   try {
     const body: unknown = JSON.parse(await response.text());
-    const tag = isRecord(body) ? body._tag : undefined;
-    return typeof tag === "string" && /^\w{1,64}$/.test(tag) ? tag : undefined;
+    if (!isRecord(body)) return undefined;
+    const error = isRecord(body.error) ? body.error : undefined;
+    const type = error?.type;
+    return typeof type === "string" && /^\w{1,64}$/.test(type)
+      ? type
+      : undefined;
   } catch {
     return undefined;
   }

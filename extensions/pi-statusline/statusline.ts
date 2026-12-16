@@ -183,6 +183,7 @@ async function resolveQuota(
   if (!adapter) return undefined;
   return adapter.getQuota({
     signal,
+    baseUrl: ctx.model?.baseUrl,
     modelRegistry: ctx.modelRegistry,
   });
 }
