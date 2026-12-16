@@ -93,24 +93,33 @@ test("Codex adapter sends the registry token and its account ID", async (t) => {
   assert.equal(status?.windows[0].percentRemaining, 75);
 });
 
-test("Codex adapter reports definitive failures instead of throwing", async (t) => {
+/** Replaces fetch for one test and restores it afterwards. */
+function stubFetch(
+  t: { after: (fn: () => void) => void },
+  reply: () => Promise<Response>,
+): void {
   const originalFetch = globalThis.fetch;
-  t.after(() => (globalThis.fetch = originalFetch));
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+  globalThis.fetch = reply;
+}
+
+test("Codex returns an error status for failures a retry cannot fix", async (t) => {
   const adapter = createCodexQuotaAdapter();
   const ctx = contextWithToken(TOKEN);
 
-  globalThis.fetch = async () =>
-    ({ ok: true, json: async () => ({ unexpected: true }) }) as Response;
+  stubFetch(
+    t,
+    async () =>
+      ({ ok: true, json: async () => ({ unexpected: true }) }) as Response,
+  );
   assert.equal(
     (await adapter.getQuota(ctx))?.error,
     "codex: no usage parsed, response shape may have changed",
   );
 
-  globalThis.fetch = async () => new Response('{"rate_limit": <html>');
-  await assert.rejects(adapter.getQuota(ctx), {
-    message: "Codex returned invalid JSON",
-  });
-
+  // A retired URL answers 404, so one 401 means the login was rejected.
   let calls = 0;
   globalThis.fetch = async () =>
     ({ ok: false, status: calls++ === 0 ? 404 : 401 }) as Response;
@@ -118,6 +127,16 @@ test("Codex adapter reports definitive failures instead of throwing", async (t) 
     (await adapter.getQuota(ctx))?.error,
     "codex: login rejected, re-run pi login",
   );
+});
+
+test("Codex throws for failures that may pass, so the cache retries", async (t) => {
+  const adapter = createCodexQuotaAdapter();
+  const ctx = contextWithToken(TOKEN);
+
+  stubFetch(t, async () => new Response('{"rate_limit": <html>'));
+  await assert.rejects(adapter.getQuota(ctx), {
+    message: "Codex returned invalid JSON",
+  });
 
   globalThis.fetch = async () => ({ ok: false, status: 404 }) as Response;
   await assert.rejects(adapter.getQuota(ctx), /request failed \(404\)/);
