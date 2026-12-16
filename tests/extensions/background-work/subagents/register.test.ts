@@ -928,24 +928,6 @@ test("a settled run keeps its result if cleanup outlasts the timeout", {
   }
 });
 
-test("timeouts are validated in every mode", async () => {
-  const { run, registry } = load();
-  const request = { agent: "scout", task: "work" };
-  for (const mode of ["tui", "print"]) {
-    for (const timeoutMs of [-1, 0.5, 2_147_483_648]) {
-      await assert.rejects(
-        run({ ...request, timeoutMs }, mode),
-        /must be an integer/,
-      );
-      await assert.rejects(
-        run({ tasks: [{ ...request, timeoutMs }] }, mode),
-        /must be an integer/,
-      );
-    }
-  }
-  assert.deepEqual(registry.list(), []);
-});
-
 test("a session start rebuilds the list from the saved results", () => {
   const { registry, handlers } = load();
   const saved = fakeRun("scout-00000001", "completed").result;

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { relative } from "node:path";
 import { Text } from "@earendil-works/pi-tui";
-import { Type } from "typebox";
+import { type Static, Type } from "typebox";
 import { MAX_TIMER_MS } from "../timeout.ts";
 import { isAvailable } from "./agents.ts";
 import type { SubagentConfig } from "./config.ts";
@@ -51,10 +51,7 @@ const SESSION_DESCRIPTION =
 const modelSchema = (description: string) =>
   Type.Optional(Type.String({ description }));
 
-const scopeSchema = (description: string) =>
-  Type.Optional(Type.Array(Type.String(), { description }));
-
-const skillsSchema = (description: string) =>
+const namesSchema = (description: string) =>
   Type.Optional(Type.Array(Type.String(), { description }));
 
 const timeoutSchema = (description: string) =>
@@ -78,12 +75,44 @@ const TaskSchema = Type.Object({
   ),
   session: Type.Optional(Type.String({ description: SESSION_DESCRIPTION })),
   model: modelSchema("Model for this task as provider/id"),
-  skills: skillsSchema("Skills this task's subagent applies, by name"),
-  scope: scopeSchema(
+  skills: namesSchema("Skills this task's subagent applies, by name"),
+  scope: namesSchema(
     "Implementer only: files and directories it may change, relative to its working directory",
   ),
   timeoutMs: timeoutSchema(
     "Override the runtime budget for this task. Use 0 to disable it.",
+  ),
+});
+
+const ParamsSchema = Type.Object({
+  agent: Type.Optional(
+    Type.String({ description: "Agent name in single mode" }),
+  ),
+  task: Type.Optional(
+    Type.String({ description: "Self-contained task in single mode" }),
+  ),
+  tasks: Type.Optional(
+    Type.Array(TaskSchema, {
+      description: "Independent tasks for parallel mode",
+    }),
+  ),
+  cwd: Type.Optional(
+    Type.String({
+      description: "Subagent working directory in single mode",
+    }),
+  ),
+  session: Type.Optional(
+    Type.String({ description: `${SESSION_DESCRIPTION}, in single mode` }),
+  ),
+  model: modelSchema(
+    "Model as provider/id for every task without its own model",
+  ),
+  skills: namesSchema("Skills, by name, for every task without its own skills"),
+  scope: namesSchema(
+    "Implementer only: files and directories it may change, in single mode",
+  ),
+  timeoutMs: timeoutSchema(
+    `Runtime budget in milliseconds for each subagent. Defaults to ${DEFAULT_BUDGET_MS} (15 minutes). In the background, a run past its budget keeps running, you get one notice, and it stops at twice the budget; when the tool waits, it stops at the budget. Use 0 to disable it.`,
   ),
 });
 
@@ -141,52 +170,10 @@ export function extensionTool(
       "Each background subagent run sends its own result, even when launched in parallel. Use subagent_status to check a run only when needed.",
       "Use subagent_stop to stop a background run you no longer need.",
     ],
-    parameters: Type.Object({
-      agent: Type.Optional(
-        Type.String({ description: "Agent name in single mode" }),
-      ),
-      task: Type.Optional(
-        Type.String({ description: "Self-contained task in single mode" }),
-      ),
-      tasks: Type.Optional(
-        Type.Array(TaskSchema, {
-          description: "Independent tasks for parallel mode",
-        }),
-      ),
-      cwd: Type.Optional(
-        Type.String({
-          description: "Subagent working directory in single mode",
-        }),
-      ),
-      session: Type.Optional(
-        Type.String({ description: `${SESSION_DESCRIPTION}, in single mode` }),
-      ),
-      model: modelSchema(
-        "Model as provider/id for every task without its own model",
-      ),
-      skills: skillsSchema(
-        "Skills, by name, for every task without its own skills",
-      ),
-      scope: scopeSchema(
-        "Implementer only: files and directories it may change, in single mode",
-      ),
-      timeoutMs: timeoutSchema(
-        `Runtime budget in milliseconds for each subagent. Defaults to ${DEFAULT_BUDGET_MS} (15 minutes). In the background, a run past its budget keeps running, you get one notice, and it stops at twice the budget; when the tool waits, it stops at the budget. Use 0 to disable it.`,
-      ),
-    }),
+    parameters: ParamsSchema,
     async execute(
       _toolCallId: string,
-      params: {
-        agent?: string;
-        task?: string;
-        tasks?: TaskRequest[];
-        cwd?: string;
-        session?: string;
-        model?: string;
-        skills?: string[];
-        scope?: string[];
-        timeoutMs?: number;
-      },
+      params: Static<typeof ParamsSchema>,
       signal: AbortSignal | undefined,
       onUpdate:
         | ((result: {
@@ -240,21 +227,6 @@ export function extensionTool(
           `At most ${config.maxParallelTasks} parallel subagent tasks are allowed`,
         );
       }
-      for (const timeoutMs of [
-        params.timeoutMs,
-        ...requests.map((request) => request.timeoutMs),
-      ]) {
-        if (timeoutMs === undefined) continue;
-        if (
-          !Number.isInteger(timeoutMs) ||
-          timeoutMs < 0 ||
-          timeoutMs > MAX_TIMER_MS
-        ) {
-          throw new Error(
-            `timeoutMs must be an integer from 0 to ${MAX_TIMER_MS}`,
-          );
-        }
-      }
       const availableModels = new Set(
         ctx.modelRegistry
           .getAvailable()
@@ -270,9 +242,14 @@ export function extensionTool(
         ...planRun(request, agents, ctx.cwd),
         skills: skills[index],
       }));
-      const running = registry
+      const claimed = registry
         .list()
-        .filter((run) => isActive(run) && run.result.scope).length;
+        .filter((run) => isActive(run) && run.result.scope)
+        .map((run) => ({
+          owner: `running implementer ${run.result.sessionId}`,
+          scope: run.result.scope as string[],
+        }));
+      const running = claimed.length;
       const starting = plans.filter((plan) => plan.scope).length;
       if (starting && running + starting > config.maxImplementers) {
         throw new Error(
@@ -281,13 +258,6 @@ export function extensionTool(
       }
       // Writers stay out of each other's files: a scope may not overlap the
       // scope of a running implementer or of another task in this call.
-      const claimed = registry
-        .list()
-        .filter((run) => isActive(run) && run.result.scope)
-        .map((run) => ({
-          owner: `running implementer ${run.result.sessionId}`,
-          scope: run.result.scope as string[],
-        }));
       plans.forEach((plan, index) => {
         if (!plan.scope) return;
         for (const other of claimed) {
