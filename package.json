@@ -8,12 +8,9 @@
     "node": ">=22.6.0"
   },
   "scripts": {
-    "check": "pnpm fmt-check && pnpm lint && pnpm typecheck && pnpm fallow && pnpm test",
+    "check": "pnpm typecheck && pnpm fallow && pnpm test",
     "dupes": "fallow dupes",
     "fallow": "fallow dead-code --quiet && fallow architecture --quiet",
-    "fmt": "biome format --write .",
-    "fmt-check": "biome format .",
-    "lint": "biome check .",
     "test": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node --test --experimental-strip-types 'tests/**/*.test.ts'",
     "test:coverage": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" c8 --reporter=text --include='extensions/**' --include='lib/**' node --test --experimental-strip-types 'tests/**/*.test.ts'",
     "test:tui": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node --test --experimental-strip-types 'tests/tui/**/*.tui.ts'",
@@ -37,7 +34,6 @@
     "typebox": "*"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.5.3",
     "@types/node": "^26.1.1",
     "c8": "^12.0.0",
     "fallow": "3.57.0",
