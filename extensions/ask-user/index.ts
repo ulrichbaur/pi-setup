@@ -1,7 +1,5 @@
-import type {
-  AgentToolResult,
-  ExtensionAPI,
-} from "@earendil-works/pi-coding-agent";
+import type { AgentToolResult, ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import { AskForm, type FormResult } from "./form/component.ts";
 import { renderCall, renderResult } from "./render.ts";
 import { CANCELLED_TEXT, type Details, submittedText } from "./result.ts";
@@ -12,8 +10,7 @@ export const TOOL_NAME = "ask_user";
 export const BLOCKED_TEXT =
   "No form shown. A form already opened since the user's last message. Ask in chat and end your turn.";
 
-export const NO_TUI_TEXT =
-  "No form shown. ask_user needs the interactive terminal. Ask in chat.";
+export const NO_TUI_TEXT = "No form shown. ask_user needs the interactive terminal. Ask in chat.";
 
 const PROMPT_SNIPPET = "Ask the user related questions in a form";
 
@@ -39,9 +36,7 @@ function errorResult(text: string): AgentToolResult<Details | undefined> {
   };
 }
 
-export function formResult(
-  result: FormResult | undefined,
-): AgentToolResult<Details | undefined> {
+export function formResult(result: FormResult | undefined): AgentToolResult<Details | undefined> {
   if (!result || result.kind === "cancel") {
     return {
       content: [{ type: "text", text: CANCELLED_TEXT }],
@@ -76,20 +71,17 @@ export default function askUser(pi: ExtensionAPI): void {
 
       formOpened = true;
       process.stdout.write(BELL);
-      const result = await ctx.ui.custom<FormResult>(
-        (tui, theme, _keybindings, done) => {
-          signal?.addEventListener("abort", () => done({ kind: "cancel" }), {
-            once: true,
-          });
-          return new AskForm(tui, theme, params.questions, ctx.cwd, done);
-        },
-      );
+      const result = await ctx.ui.custom<FormResult>((tui, theme, _keybindings, done) => {
+        signal?.addEventListener("abort", () => done({ kind: "cancel" }), {
+          once: true,
+        });
+        return new AskForm(tui, theme, params.questions, ctx.cwd, done);
+      });
       return formResult(result);
     },
 
     renderCall: (args, theme, context) => renderCall(args, theme, context),
-    renderResult: (result, _options, theme, context) =>
-      renderResult(result, theme, context),
+    renderResult: (result, _options, theme, context) => renderResult(result, theme, context),
   });
 
   // A message an extension sent does not reset the limit.
@@ -100,9 +92,7 @@ export default function askUser(pi: ExtensionAPI): void {
   pi.on("session_start", (_event, ctx) => {
     formOpened = false;
     if (ctx.mode !== "tui") {
-      pi.setActiveTools(
-        pi.getActiveTools().filter((name) => name !== TOOL_NAME),
-      );
+      pi.setActiveTools(pi.getActiveTools().filter((name) => name !== TOOL_NAME));
     }
   });
 }

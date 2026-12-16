@@ -13,8 +13,7 @@ export default function askParent(pi: ExtensionAPI): void {
     promptSnippet: "Ask the agent that gave you this task a question",
     parameters: Type.Object({
       question: Type.String({
-        description:
-          "One clear question, with the context the parent needs to answer it",
+        description: "One clear question, with the context the parent needs to answer it",
       }),
     }),
     async execute(_toolCallId, params) {

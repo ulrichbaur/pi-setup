@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
+
 import type { AskForm } from "../../../extensions/ask-user/form/component.ts";
-import askUser, {
-  BLOCKED_TEXT,
-  NO_TUI_TEXT,
-} from "../../../extensions/ask-user/index.ts";
+import askUser, { BLOCKED_TEXT, NO_TUI_TEXT } from "../../../extensions/ask-user/index.ts";
 import { CANCELLED_TEXT } from "../../../extensions/ask-user/result.ts";
 import { fakeTui, KEYS, plainTheme, QUESTIONS } from "./fakes.ts";
 
@@ -42,11 +40,8 @@ function load() {
         }),
     },
   });
-  const run = (
-    params: unknown = { questions: QUESTIONS },
-    mode = "tui",
-    signal?: AbortSignal,
-  ) => tool.execute("call", params, signal, undefined, ctx(mode));
+  const run = (params: unknown = { questions: QUESTIONS }, mode = "tui", signal?: AbortSignal) =>
+    tool.execute("call", params, signal, undefined, ctx(mode));
   const emit = (name: string, event: unknown, mode = "tui") =>
     handlers.get(name)?.(event, ctx(mode));
 
@@ -86,10 +81,7 @@ test("a submitted form returns the answers and rings the bell", async () => {
   const result = await run();
   assert.equal(result.isError, undefined);
   assert.equal(result.terminate, undefined);
-  assert.match(
-    result.content[0].text,
-    /^1\. Storage: .*\n {3}Selected: Memory/,
-  );
+  assert.match(result.content[0].text, /^1\. Storage: .*\n {3}Selected: Memory/);
   assert.equal(result.details.cancelled, false);
   assert.deepEqual(written, ["\x07"]);
 });
@@ -147,10 +139,7 @@ test("invalid params show no form and keep the limit free", async () => {
   };
   const result = await run(duplicate);
   assert.equal(result.isError, true);
-  assert.match(
-    result.content[0].text,
-    /^No form shown\. Two questions use the header "Storage"/,
-  );
+  assert.match(result.content[0].text, /^No form shown\. Two questions use the header "Storage"/);
   assert.equal(forms(), 0);
   assert.equal((await run()).isError, undefined);
 });

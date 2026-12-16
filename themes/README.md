@@ -5,21 +5,21 @@ Pi TUI themes adapted from well-known editor color schemes.
 ## Kanagawa
 
 Based on [Kanagawa.nvim](https://github.com/rebelot/kanagawa.nvim) by rebelot,
-inspired by Hokusai’s *The Great Wave off Kanagawa*.
+inspired by Hokusai’s _The Great Wave off Kanagawa_.
 
-| File | Variant | Feel |
-| --- | --- | --- |
-| `kanagawa-wave.json` | Wave | Dark, deep sumi inks with wave aquas and spring greens |
-| `kanagawa-lotus.json` | Lotus | Light, warm paper tones with soft lotus inks |
+| File                  | Variant | Feel                                                   |
+| --------------------- | ------- | ------------------------------------------------------ |
+| `kanagawa-wave.json`  | Wave    | Dark, deep sumi inks with wave aquas and spring greens |
+| `kanagawa-lotus.json` | Lotus   | Light, warm paper tones with soft lotus inks           |
 
 ## Rosé Pine
 
 Based on the [Rosé Pine](https://rosepinetheme.com/) palette.
 
-| File | Variant | Feel |
-| --- | --- | --- |
-| `rose-pine.json` | Main | Dark, muted purples with rose, foam, and gold accents |
-| `rose-pine-dawn.json` | Dawn | Light, warm paper base with the same accent family |
+| File                  | Variant | Feel                                                  |
+| --------------------- | ------- | ----------------------------------------------------- |
+| `rose-pine.json`      | Main    | Dark, muted purples with rose, foam, and gold accents |
+| `rose-pine-dawn.json` | Dawn    | Light, warm paper base with the same accent family    |
 
 ## Notes
 

@@ -1,12 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+
 import {
   DefaultPackageManager,
   getAgentDir,
   parseFrontmatter,
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
+
 import { CONFIG_PATH, type SubagentConfig } from "./config.ts";
 import { AGENT_NAME_PATTERN } from "./sessions.ts";
 import { EDITING_TOOLS } from "./tools/scope.ts";
@@ -16,15 +18,7 @@ const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_DIR = join(EXTENSION_DIR, "..", "..", "..");
 const AGENTS_DIR = join(EXTENSION_DIR, "agents");
 const AGENT_NAMES = ["scout", "researcher", "analyst", "implementer"];
-const BUILTIN_TOOLS = new Set([
-  "read",
-  "grep",
-  "find",
-  "ls",
-  "bash",
-  "edit",
-  "write",
-]);
+const BUILTIN_TOOLS = new Set(["read", "grep", "find", "ls", "bash", "edit", "write"]);
 const SCOPE_EXTENSION = join(EXTENSION_DIR, "tools", "scope.ts");
 const SMART_FETCH = "npm:pi-smart-fetch";
 const WEB_SEARCH = "npm:pi-web-search";
@@ -56,11 +50,7 @@ export function installedUserPackage(source: string): string | undefined {
 }
 
 function parseTools(value: unknown): string[] {
-  const values = Array.isArray(value)
-    ? value
-    : typeof value === "string"
-      ? value.split(",")
-      : [];
+  const values = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
   return values
     .filter((tool): tool is string => typeof tool === "string")
     .map((tool) => tool.trim())
@@ -93,9 +83,7 @@ export function resolveTools(
     if (EDITING_TOOLS.has(tool)) {
       if (!exists(SCOPE_EXTENSION)) {
         const shown = relative(PACKAGE_DIR, SCOPE_EXTENSION);
-        throw new Error(
-          `${fileName}: tool ${tool} needs ${shown}, which is missing`,
-        );
+        throw new Error(`${fileName}: tool ${tool} needs ${shown}, which is missing`);
       }
       extensions.add(SCOPE_EXTENSION);
       continue;
@@ -117,9 +105,7 @@ export function resolveTools(
     }
     if (!exists(source)) {
       const shown = relative(PACKAGE_DIR, source);
-      throw new Error(
-        `${fileName}: tool ${tool} needs ${shown}, which is missing`,
-      );
+      throw new Error(`${fileName}: tool ${tool} needs ${shown}, which is missing`);
     }
     extensions.add(source);
   }
@@ -175,18 +161,14 @@ export function loadAgents(
     const { frontmatter, body } = parseFrontmatter<Record<string, unknown>>(
       readFileSync(file, "utf8"),
     );
-    if (
-      typeof frontmatter.name !== "string" ||
-      typeof frontmatter.description !== "string"
-    ) {
+    if (typeof frontmatter.name !== "string" || typeof frontmatter.description !== "string") {
       throw new Error(`${label}: an agent needs a name and a description`);
     }
     const tools = parseTools(frontmatter.tools);
     const { extensions, missing } = resolveTools(label, tools, locate);
     for (const { source, path } of listed) {
       if (path) extensions.push(path);
-      else if (tools.includes("bash"))
-        missing.push({ source, tools: ["bash"] });
+      else if (tools.includes("bash")) missing.push({ source, tools: ["bash"] });
     }
     return {
       name: assertAgentName(label, frontmatter.name),
@@ -211,10 +193,7 @@ export function loadAgents(
 }
 
 /** Finds an agent that can run, or says why the named one cannot. */
-export function findAgent(
-  agents: AgentDefinition[],
-  name: string,
-): AgentDefinition {
+export function findAgent(agents: AgentDefinition[], name: string): AgentDefinition {
   const agent = agents.find((candidate) => candidate.name === name);
   if (!agent) {
     throw new Error(

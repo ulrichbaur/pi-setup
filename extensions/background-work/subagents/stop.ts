@@ -1,10 +1,6 @@
 import { Type } from "typebox";
-import {
-  isActive,
-  type RunLookup,
-  type RunRegistry,
-  type SubagentRun,
-} from "./runs.ts";
+
+import { isActive, type RunLookup, type RunRegistry, type SubagentRun } from "./runs.ts";
 import { runLookupFields } from "./status.ts";
 
 /** Covers the child's abort and the forced stop of a child that hangs. */

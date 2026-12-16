@@ -1,12 +1,7 @@
 /** Fetches OpenCode Go usage from the inference API and normalizes meter windows. */
 
 import { isRecord } from "../../../lib/is-record.ts";
-import type {
-  QuotaAdapter,
-  QuotaAdapterContext,
-  QuotaStatus,
-  QuotaWindow,
-} from "./types.ts";
+import type { QuotaAdapter, QuotaAdapterContext, QuotaStatus, QuotaWindow } from "./types.ts";
 
 const USAGE_URL = "https://opencode.ai/inference/go/v1/usage";
 const USAGE_ORIGIN = new URL(USAGE_URL).origin;
@@ -14,25 +9,20 @@ const USAGE_ORIGIN = new URL(USAGE_URL).origin;
 /** A failure whose message is already fit for the footer. */
 class OpenCodeGoError extends Error {}
 
-function parseMeter(
-  meter: unknown,
-  label: "5h" | "7d" | "30d",
-): QuotaWindow | undefined {
+function parseMeter(meter: unknown, label: "5h" | "7d" | "30d"): QuotaWindow | undefined {
   if (!isRecord(meter)) return undefined;
   const used = meter.percent;
   if (typeof used !== "number" || !Number.isFinite(used)) return undefined;
 
   const percentRemaining = 100 - Math.min(100, Math.max(0, used));
   // An empty or malformed timestamp gives an invalid date, shown as none.
-  const resetsAt =
-    typeof meter.resetsAt === "string" ? new Date(meter.resetsAt) : undefined;
+  const resetsAt = typeof meter.resetsAt === "string" ? new Date(meter.resetsAt) : undefined;
 
   return {
     label,
     percentRemaining,
     precision: 0,
-    resetsAt:
-      resetsAt && !Number.isNaN(resetsAt.getTime()) ? resetsAt : undefined,
+    resetsAt: resetsAt && !Number.isNaN(resetsAt.getTime()) ? resetsAt : undefined,
   };
 }
 
@@ -58,9 +48,7 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
         };
       }
       // Pi resolves the stored login, a models.json key, and OPENCODE_API_KEY.
-      const key = (
-        await ctx.modelRegistry?.getApiKeyForProvider("opencode-go")
-      )?.trim();
+      const key = (await ctx.modelRegistry?.getApiKeyForProvider("opencode-go"))?.trim();
       if (!key) {
         return {
           windows: [],
@@ -119,17 +107,14 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
         if (!windows.length) {
           return {
             windows: [],
-            error:
-              "opencode-go: no usage meters (no active plan, or the API changed)",
+            error: "opencode-go: no usage meters (no active plan, or the API changed)",
           };
         }
         return { windows };
       } catch (err) {
         if (err instanceof OpenCodeGoError) throw err;
         const message = err instanceof Error ? err.message : String(err);
-        throw new Error(
-          `OpenCode Go quota fetch failed: ${message.slice(0, 200)}`,
-        );
+        throw new Error(`OpenCode Go quota fetch failed: ${message.slice(0, 200)}`);
       }
     },
   };
@@ -142,9 +127,7 @@ async function errorType(response: Response): Promise<string | undefined> {
     if (!isRecord(body)) return undefined;
     const error = isRecord(body.error) ? body.error : undefined;
     const type = error?.type;
-    return typeof type === "string" && /^\w{1,64}$/.test(type)
-      ? type
-      : undefined;
+    return typeof type === "string" && /^\w{1,64}$/.test(type) ? type : undefined;
   } catch {
     return undefined;
   }

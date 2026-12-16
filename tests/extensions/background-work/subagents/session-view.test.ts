@@ -3,13 +3,15 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import { initTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
+
 import { savedRuns } from "../../../../extensions/background-work/subagents/restore.ts";
 import { RunRegistry } from "../../../../extensions/background-work/subagents/runs.ts";
 import { sessionRows } from "../../../../extensions/background-work/subagents/session-view.ts";
-import { emptyTranscript } from "../../../../extensions/background-work/subagents/transcript.ts";
 import { transcriptView } from "../../../../extensions/background-work/subagents/transcript-view.ts";
+import { emptyTranscript } from "../../../../extensions/background-work/subagents/transcript.ts";
 import { BackgroundView } from "../../../../extensions/background-work/view.ts";
 import { keys } from "../fake-keys.ts";
 import { fakeRun } from "./fake-run.ts";
@@ -67,9 +69,7 @@ function fixture() {
   const save = (messages: unknown[]) =>
     writeFileSync(
       path,
-      messages
-        .map((message) => JSON.stringify({ type: "message", message }))
-        .join("\n"),
+      messages.map((message) => JSON.stringify({ type: "message", message })).join("\n"),
     );
   save(earlier);
   const first = fakeRun("scout-12345678", "completed");
@@ -94,9 +94,7 @@ function continuous(text: string) {
   assert.match(text, /Newest response/);
   assert.ok(text.indexOf("Original task") < text.indexOf("Which color?"));
   assert.ok(text.indexOf("Which color?") < text.indexOf("Parent answer: blue"));
-  assert.ok(
-    text.indexOf("Parent answer: blue") < text.indexOf("Newest response"),
-  );
+  assert.ok(text.indexOf("Parent answer: blue") < text.indexOf("Newest response"));
 }
 
 test("a continued session stays one row, live while running and whole once finished", () => {
@@ -144,9 +142,7 @@ test("a continued session stays one row, live while running and whole once finis
     const restored = sessionRows(savedRuns(entries).reverse());
     assert.equal(restored.length, 1);
     assert.equal(restored[0].result.usage.cost, 0.05);
-    continuous(
-      transcriptView(restored[0].result, display)!.render(120).join("\n"),
-    );
+    continuous(transcriptView(restored[0].result, display)!.render(120).join("\n"));
     // An expanded result of either run shows the whole session too.
     continuous(transcriptView(f.first.result, display)!.render(120).join("\n"));
   } finally {
@@ -173,10 +169,7 @@ test("unreadable and oversized history shows a visible warning", () => {
     const overlay = view(registry, 40);
     overlay.handleInput("\r");
     writeFileSync(f.path, " ".repeat(10 * 1024 * 1024 + 1));
-    assert.match(
-      overlay.render(200).join("\n"),
-      /Transcript unavailable: .*exceeds 10 MiB/,
-    );
+    assert.match(overlay.render(200).join("\n"), /Transcript unavailable: .*exceeds 10 MiB/);
     rmSync(f.path);
     assert.match(
       overlay.render(200).join("\n"),

@@ -1,7 +1,9 @@
 import type { Dirent } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+
 import { extractSkillUsageEvents } from "./extract.ts";
 import { parseSessionFile } from "./session-file.ts";
 import type { SkillUsageCollection, SkillUsageEvent } from "./types.ts";
@@ -27,10 +29,7 @@ export async function collectSkillUsage(
     try {
       children = await readdir(directory, { withFileTypes: true });
     } catch (error) {
-      if (
-        directory === sessionsDirectory &&
-        (error as NodeJS.ErrnoException).code === "ENOENT"
-      )
+      if (directory === sessionsDirectory && (error as NodeJS.ErrnoException).code === "ENOENT")
         return;
       result.errors.push({ sessionFile: directory, message: message(error) });
       return;
@@ -48,9 +47,7 @@ export async function collectSkillUsage(
           });
           sessions.set(path, {
             path,
-            parent: parsed.parentSession
-              ? resolve(dirname(path), parsed.parentSession)
-              : undefined,
+            parent: parsed.parentSession ? resolve(dirname(path), parsed.parentSession) : undefined,
             events,
           });
           result.sessionsAnalyzed += 1;
@@ -81,8 +78,7 @@ export async function collectSkillUsage(
           ? JSON.stringify([session.path, index])
           : JSON.stringify([root, event.entryId, event.timestamp, event.skill]);
       const previous = unique.get(key);
-      if (!previous || depth < previous.depth)
-        unique.set(key, { event, depth });
+      if (!previous || depth < previous.depth) unique.set(key, { event, depth });
     }
   }
   result.events = [...unique.values()]

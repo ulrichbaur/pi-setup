@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import {
   DEFAULT_CONFIG,
   loadConfig,
@@ -49,12 +50,6 @@ test("loadConfig names the file when it is malformed or mistyped", () =>
     };
     await rejects("{ not json", /JSON/);
     await rejects("[]", /config must be an object/);
-    await rejects(
-      '{ "quotas": { "codex": "no" } }',
-      /quotas\.codex must be true or false/,
-    );
-    assert.deepEqual(
-      await loadConfig(join(dir, "missing.json")),
-      DEFAULT_CONFIG,
-    );
+    await rejects('{ "quotas": { "codex": "no" } }', /quotas\.codex must be true or false/);
+    assert.deepEqual(await loadConfig(join(dir, "missing.json")), DEFAULT_CONFIG);
   }));

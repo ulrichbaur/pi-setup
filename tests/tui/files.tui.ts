@@ -96,29 +96,33 @@ after(() => {
   if (root) rmSync(root, { recursive: true, force: true });
 });
 
-test("Alt+O opens a fresh multi-file picker, confirms into the draft, and cancels without edits", {
-  skip: hasTmux ? false : "tmux is not installed",
-}, async () => {
-  type("Draft remains");
-  press("M-o");
-  await waitFor(/Select files \(0 selected\)/);
-  press("Tab");
-  assert.match(await waitFor(/1 selected/), /\[x\] alpha.ts/);
-  type("beta");
-  await waitFor(/→ \[ \] beta.ts/);
-  press("Tab");
-  assert.match(await waitFor(/2 selected/), /\[x\] beta.ts/);
-  press("Enter");
-  const confirmed = await waitFor(/Draft remains @alpha.ts @beta.ts/);
-  assert.doesNotMatch(confirmed, /Select files/);
-  press("M-o");
-  const reopened = await waitFor(/Select files \(0 selected\)/);
-  assert.doesNotMatch(reopened, /\[x\]/);
-  press("Tab", "Escape");
-  const cancelled = await waitFor(/Draft remains @alpha.ts @beta.ts/);
-  assert.doesNotMatch(cancelled, /Select files/);
-  press("M-o");
-  await waitFor(/Select files \(0 selected\)/);
-  press("Down", "Enter");
-  await waitFor(/Draft remains @alpha.ts @beta.ts @beta.ts/);
-});
+test(
+  "Alt+O opens a fresh multi-file picker, confirms into the draft, and cancels without edits",
+  {
+    skip: hasTmux ? false : "tmux is not installed",
+  },
+  async () => {
+    type("Draft remains");
+    press("M-o");
+    await waitFor(/Select files \(0 selected\)/);
+    press("Tab");
+    assert.match(await waitFor(/1 selected/), /\[x\] alpha.ts/);
+    type("beta");
+    await waitFor(/→ \[ \] beta.ts/);
+    press("Tab");
+    assert.match(await waitFor(/2 selected/), /\[x\] beta.ts/);
+    press("Enter");
+    const confirmed = await waitFor(/Draft remains @alpha.ts @beta.ts/);
+    assert.doesNotMatch(confirmed, /Select files/);
+    press("M-o");
+    const reopened = await waitFor(/Select files \(0 selected\)/);
+    assert.doesNotMatch(reopened, /\[x\]/);
+    press("Tab", "Escape");
+    const cancelled = await waitFor(/Draft remains @alpha.ts @beta.ts/);
+    assert.doesNotMatch(cancelled, /Select files/);
+    press("M-o");
+    await waitFor(/Select files \(0 selected\)/);
+    press("Down", "Enter");
+    await waitFor(/Draft remains @alpha.ts @beta.ts @beta.ts/);
+  },
+);

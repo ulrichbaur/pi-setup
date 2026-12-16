@@ -53,8 +53,7 @@ function itemActive(item: Item): boolean {
 
 /** When the item started; a queued subagent counts as the newest. */
 function startTime(item: Item): number {
-  if (item.kind === "task")
-    return Date.parse(item.row.job.startedAt ?? item.row.job.createdAt);
+  if (item.kind === "task") return Date.parse(item.row.job.startedAt ?? item.row.job.createdAt);
   return item.run.startedAt ?? Number.POSITIVE_INFINITY;
 }
 
@@ -67,31 +66,20 @@ export function buildSections(
   snapshot: Snapshot | undefined,
   runs: SubagentRun[] | undefined,
 ): Sections {
-  const tasks = (snapshot?.rows ?? []).map((row) =>
-    taskItem(row, snapshot as Snapshot),
-  );
+  const tasks = (snapshot?.rows ?? []).map((row) => taskItem(row, snapshot as Snapshot));
   const agents = (runs ?? []).map(agentItem);
   return {
-    active: [...tasks, ...agents]
-      .filter(itemActive)
-      .sort((a, b) => startTime(b) - startTime(a)),
+    active: [...tasks, ...agents].filter(itemActive).sort((a, b) => startTime(b) - startTime(a)),
     shellHistory: tasks.filter((item) => !itemActive(item)),
     subagentHistory: agents.filter((item) => !itemActive(item)),
   };
 }
 
 export function sectionItems(sections: Sections): Item[] {
-  return [
-    ...sections.active,
-    ...sections.shellHistory,
-    ...sections.subagentHistory,
-  ];
+  return [...sections.active, ...sections.shellHistory, ...sections.subagentHistory];
 }
 
-const AGENT_STATUS: Record<
-  SubagentRun["result"]["progress"]["status"],
-  [string, Tone]
-> = {
+const AGENT_STATUS: Record<SubagentRun["result"]["progress"]["status"], [string, Tone]> = {
   pending: ["Queued", "dim"],
   running: ["Running", "warning"],
   completed: ["Completed", "success"],
@@ -119,10 +107,7 @@ function taskTone({ state, job }: TaskRow): Tone {
  * The status in words, with the elapsed time once the item has started, and
  * a subagent's cost once it has one.
  */
-export function itemStatus(
-  item: Item,
-  now = Date.now(),
-): { text: string; tone: Tone } {
+export function itemStatus(item: Item, now = Date.now()): { text: string; tone: Tone } {
   if (item.kind === "task") {
     const { row } = item;
     const started = row.job.startedAt !== undefined;
@@ -140,8 +125,7 @@ export function itemStatus(
         ? now - startedAt
         : result.progress.durationMs;
   // A session row sums the cost of the session's runs.
-  const cost =
-    result.usage.cost > 0 ? ` · ${formatCost(result.usage.cost)}` : "";
+  const cost = result.usage.cost > 0 ? ` · ${formatCost(result.usage.cost)}` : "";
   return {
     text: `${time === undefined ? word : `${word} · ${formatDuration(time)}`}${cost}`,
     tone,
@@ -150,21 +134,17 @@ export function itemStatus(
 
 /** The job's label or command, or the first line of the subagent's task. */
 export function itemTitle(item: Item): string {
-  if (item.kind === "task")
-    return terminalText(item.row.job.label || item.row.job.command);
+  if (item.kind === "task") return terminalText(item.row.job.label || item.row.job.command);
   const { result } = item.run;
   const task = (result.task.split("\n")[0] ?? "").replace(/\s+/g, " ").trim();
-  const asks =
-    result.question && !isActive(item.run) ? " · asks the parent" : "";
+  const asks = result.question && !isActive(item.run) ? " · asks the parent" : "";
   return `${terminalText(task)}${asks}`;
 }
 
 /** The items whose ID starts with the prefix, ignoring case. */
 function matchItems(sections: Sections, prefix: string): Item[] {
   const lower = prefix.toLowerCase();
-  return sectionItems(sections).filter((item) =>
-    item.id.toLowerCase().startsWith(lower),
-  );
+  return sectionItems(sections).filter((item) => item.id.toLowerCase().startsWith(lower));
 }
 
 /** A job ID, a session ID, or a prefix of either. */

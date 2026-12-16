@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+
 import { isRecord } from "../../../lib/is-record.ts";
 
 // Config is machine-local state, so it lives with Pi's other agent files.
@@ -30,11 +32,7 @@ export const DEFAULT_CONFIG: SubagentConfig = {
   agents: {},
 };
 
-type Limit =
-  | "maxConcurrency"
-  | "maxParallelTasks"
-  | "maxImplementers"
-  | "sessionRetentionDays";
+type Limit = "maxConcurrency" | "maxParallelTasks" | "maxImplementers" | "sessionRetentionDays";
 
 /** A positive integer limit, or its default when the config omits it. */
 function limit(config: Record<string, unknown>, field: Limit): number {
@@ -72,20 +70,14 @@ export function parseSubagentConfig(value: unknown): SubagentConfig {
       throw new Error(`${CONFIG_PATH}: agents.${name} must be an object`);
     }
     if (agentValue.model !== undefined) {
-      throw new Error(
-        `${CONFIG_PATH}: agents.${name}.model is unsupported; use models`,
-      );
+      throw new Error(`${CONFIG_PATH}: agents.${name}.model is unsupported; use models`);
     }
     const configuredModels = agentValue.models ?? [];
     if (
       !Array.isArray(configuredModels) ||
-      configuredModels.some(
-        (model) => typeof model !== "string" || !model.trim(),
-      )
+      configuredModels.some((model) => typeof model !== "string" || !model.trim())
     ) {
-      throw new Error(
-        `${CONFIG_PATH}: agents.${name}.models must contain model ids`,
-      );
+      throw new Error(`${CONFIG_PATH}: agents.${name}.models must contain model ids`);
     }
     agents[name] = {
       models: configuredModels.map((model) => (model as string).trim()),

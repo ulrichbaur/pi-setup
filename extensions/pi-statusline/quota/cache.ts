@@ -1,10 +1,6 @@
 /** Adds retry-aware in-memory caching and concurrent-request deduplication to quota fetchers. */
 
-import type {
-  QuotaAdapter,
-  QuotaAdapterContext,
-  QuotaStatus,
-} from "./types.ts";
+import type { QuotaAdapter, QuotaAdapterContext, QuotaStatus } from "./types.ts";
 
 // Retry failures sooner than successful responses, but avoid fetching on every UI event.
 const TTL_OK_MS = 60_000;
@@ -67,9 +63,7 @@ export function withQuotaCache(
 
       lastAttemptAt = now();
       const timeout = AbortSignal.timeout(timeoutMs);
-      const signal = ctx.signal
-        ? AbortSignal.any([ctx.signal, timeout])
-        : timeout;
+      const signal = ctx.signal ? AbortSignal.any([ctx.signal, timeout]) : timeout;
       inflight = adapter
         .getQuota({ ...ctx, signal })
         .then((status) => {

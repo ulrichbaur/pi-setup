@@ -18,8 +18,7 @@ export function addUsage(target: UsageStats, value: unknown): void {
   target.input += typeof value.input === "number" ? value.input : 0;
   target.output += typeof value.output === "number" ? value.output : 0;
   target.cacheRead += typeof value.cacheRead === "number" ? value.cacheRead : 0;
-  target.cacheWrite +=
-    typeof value.cacheWrite === "number" ? value.cacheWrite : 0;
+  target.cacheWrite += typeof value.cacheWrite === "number" ? value.cacheWrite : 0;
   if (isRecord(value.cost) && typeof value.cost.total === "number") {
     target.cost += value.cost.total;
   }
@@ -47,9 +46,7 @@ function isUsage(value: unknown): value is UsageStats {
  * The newest recorded usage of each run in a branch, by run ID.
  * Entries that do not match the usage entry shape are skipped.
  */
-export function branchUsage(
-  entries: readonly unknown[],
-): Map<string, UsageStats> {
+export function branchUsage(entries: readonly unknown[]): Map<string, UsageStats> {
   const usages = new Map<string, UsageStats>();
   for (const entry of entries) {
     if (

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import {
   createOpenCodeGoQuotaAdapter,
   parseOpenCodeGoUsage,
@@ -104,11 +105,7 @@ test("OpenCode Go adapter reports a missing key without fetching", async (t) => 
   globalThis.fetch = async () => assert.fail("fetch must not run");
 
   const adapter = createOpenCodeGoQuotaAdapter();
-  for (const ctx of [
-    { baseUrl: BASE_URL },
-    contextWithKey(undefined),
-    contextWithKey("  "),
-  ]) {
+  for (const ctx of [{ baseUrl: BASE_URL }, contextWithKey(undefined), contextWithKey("  ")]) {
     assert.equal(
       (await adapter.getQuota(ctx))?.error,
       "opencode-go: no API key, connect OpenCode Go in Pi",
@@ -122,11 +119,7 @@ test("OpenCode Go adapter keeps the key away from other hosts", async (t) => {
   globalThis.fetch = async () => assert.fail("fetch must not run");
 
   const adapter = createOpenCodeGoQuotaAdapter();
-  for (const baseUrl of [
-    undefined,
-    "not a url",
-    "https://gateway.example.com/opencode/v1",
-  ]) {
+  for (const baseUrl of [undefined, "not a url", "https://gateway.example.com/opencode/v1"]) {
     assert.equal(
       (await adapter.getQuota({ ...contextWithKey("secret"), baseUrl }))?.error,
       "opencode-go: usage needs the opencode.ai endpoint",
@@ -170,10 +163,7 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
   const ctx = contextWithKey("secret");
 
   globalThis.fetch = async () => json({ type: "error" }, 401);
-  assert.equal(
-    (await adapter.getQuota(ctx))?.error,
-    "opencode-go: API key rejected or expired",
-  );
+  assert.equal((await adapter.getQuota(ctx))?.error, "opencode-go: API key rejected or expired");
 
   globalThis.fetch = async () =>
     json(
@@ -191,12 +181,8 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
     "opencode-go: OpenCode Go subscription required",
   );
 
-  globalThis.fetch = async () =>
-    json({ type: "error", error: { type: "SomethingNew" } }, 403);
-  assert.equal(
-    (await adapter.getQuota(ctx))?.error,
-    "opencode-go: access denied (SomethingNew)",
-  );
+  globalThis.fetch = async () => json({ type: "error", error: { type: "SomethingNew" } }, 403);
+  assert.equal((await adapter.getQuota(ctx))?.error, "opencode-go: access denied (SomethingNew)");
 
   globalThis.fetch = async () =>
     new Response("<html>blocked</html>", {
@@ -217,8 +203,7 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
       headers: { "content-type": "text/html; charset=utf-8" },
     });
   await assert.rejects(adapter.getQuota(ctx), {
-    message:
-      "OpenCode Go returned an unexpected response (text/html; charset=utf-8)",
+    message: "OpenCode Go returned an unexpected response (text/html; charset=utf-8)",
   });
 
   globalThis.fetch = async () =>

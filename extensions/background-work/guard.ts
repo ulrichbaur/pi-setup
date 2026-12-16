@@ -1,7 +1,5 @@
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+
 import type { SubagentsHandle } from "./subagents/register.ts";
 import { isActive } from "./subagents/runs.ts";
 import type { TasksHandle } from "./tasks/register.ts";
@@ -16,16 +14,13 @@ export function runningWork(
   return {
     jobs: tasks?.registry.active().length ?? 0,
     subagents:
-      subagents?.registry
-        .list()
-        .filter((run) => run.result.runId && isActive(run)).length ?? 0,
+      subagents?.registry.list().filter((run) => run.result.runId && isActive(run)).length ?? 0,
   };
 }
 
 /** For example "2 shell jobs and 1 subagent"; empty when nothing runs. */
 export function workText(work: { jobs: number; subagents: number }): string {
-  const plural = (count: number, word: string) =>
-    `${count} ${word}${count === 1 ? "" : "s"}`;
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
   return [
     work.jobs ? plural(work.jobs, "shell job") : "",
     work.subagents ? plural(work.subagents, "subagent") : "",
@@ -61,8 +56,7 @@ export function registerGuards(
         `${one ? "Its result" : "Their results"} will arrive on the branch you move to, not on the branch that started ${one ? "it" : "them"}. Move anyway?`,
     ),
   );
-  const leaving = (one: boolean) =>
-    `Leaving this session stops ${one ? "it" : "them"}. Continue?`;
+  const leaving = (one: boolean) => `Leaving this session stops ${one ? "it" : "them"}. Continue?`;
   pi.on("session_before_switch", (_event, ctx) => confirm(ctx, leaving));
   pi.on("session_before_fork", (_event, ctx) => confirm(ctx, leaving));
 }

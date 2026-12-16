@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import skillset from "../../../extensions/skillset/index.ts";
 
 test("the combined extension registers the palette and usage features", () => {
@@ -58,9 +59,7 @@ test("registration failures are shown when the session starts", async () => {
   }
 
   assert.deepEqual(commands, ["usage"]);
-  assert.deepEqual(diagnostics, [
-    "Skillset palette registration failed: palette unavailable",
-  ]);
+  assert.deepEqual(diagnostics, ["Skillset palette registration failed: palette unavailable"]);
   assert.deepEqual(notifications, [
     {
       message: "Skillset palette registration failed: palette unavailable",

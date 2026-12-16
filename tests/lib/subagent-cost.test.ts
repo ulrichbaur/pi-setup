@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { formatCost, isSubagentCostEvent } from "../../lib/subagent-cost.ts";
 
 test("cost events carry one finite, non-negative cost", () => {

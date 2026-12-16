@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
-import {
-  chmod,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
+
 import { collectSkillUsage } from "../../../../extensions/skillset/usage/sessions.ts";
 
 const invocation = {
@@ -46,49 +40,26 @@ test("scans all files, reports malformed files and deduplicates native fork inhe
       "a-fork.jsonl",
       "fork",
       "/other",
-      [
-        invocation,
-        { ...invocation, id: "new", timestamp: "2026-01-03T00:00:00Z" },
-      ],
+      [invocation, { ...invocation, id: "new", timestamp: "2026-01-03T00:00:00Z" }],
       originalPath,
     );
-    const original = await save("z-original.jsonl", "origin", "/original", [
-      invocation,
-    ]);
+    const original = await save("z-original.jsonl", "origin", "/original", [invocation]);
     // Unrelated short IDs do not establish inheritance.
     await save("unrelated.jsonl", "unrelated", "/unrelated", [invocation]);
     await save("empty.jsonl", "empty", "/empty", []);
-    await save("legacy.jsonl", "legacy", "/legacy", [
-      { ...invocation, id: undefined },
-    ]);
+    await save("legacy.jsonl", "legacy", "/legacy", [{ ...invocation, id: undefined }]);
     await writeFile(join(directory, "bad-header.jsonl"), "not json\n");
-    await writeFile(
-      join(directory, "bad-tail.jsonl"),
-      `${JSON.stringify({ type: "session" })}\n{`,
-    );
+    await writeFile(join(directory, "bad-tail.jsonl"), `${JSON.stringify({ type: "session" })}\n{`);
     await writeFile(join(directory, "wrong-header.jsonl"), "{}\n");
     const result = await collectSkillUsage(directory);
     assert.equal(result.sessionsAnalyzed, 5);
     const failed = (scan: typeof result) =>
       scan.errors.map((error) => relative(directory, error.sessionFile)).sort();
-    assert.deepEqual(failed(result), [
-      "bad-header.jsonl",
-      "bad-tail.jsonl",
-      "wrong-header.jsonl",
-    ]);
+    assert.deepEqual(failed(result), ["bad-header.jsonl", "bad-tail.jsonl", "wrong-header.jsonl"]);
     assert.equal(result.events.length, 4);
-    assert.equal(
-      result.events.filter((event) => event.sessionId === "origin").length,
-      1,
-    );
-    assert.equal(
-      result.events.filter((event) => event.sessionId === "fork").length,
-      1,
-    );
-    assert.equal(
-      result.events.find((event) => event.sessionId === "legacy")?.entryId,
-      null,
-    );
+    assert.equal(result.events.filter((event) => event.sessionId === "origin").length, 1);
+    assert.equal(result.events.filter((event) => event.sessionId === "fork").length, 1);
+    assert.equal(result.events.find((event) => event.sessionId === "legacy")?.entryId, null);
     assert.equal(await readFile(original.path, "utf8"), original.raw);
     assert.deepEqual(await collectSkillUsage(directory), result);
     await writeFile(
@@ -151,65 +122,65 @@ test("forks count an inherited invocation once, even without their parent file",
     const child = join(directory, "child.jsonl");
     await saveSession(root, "root", [invocation]);
     await saveSession(child, "child", [invocation, own], root);
-    await saveSession(
-      join(directory, "grandchild.jsonl"),
-      "grandchild",
-      [invocation, own],
-      child,
-    );
+    await saveSession(join(directory, "grandchild.jsonl"), "grandchild", [invocation, own], child);
     const { events, errors } = await collectSkillUsage(directory);
     assert.deepEqual(errors, []);
-    assert.deepEqual(
-      events.map((event) => [event.sessionId, event.entryId]).sort(),
-      [
-        ["a", "stable"],
-        ["child", "own"],
-        ["root", "stable"],
-      ],
-    );
+    assert.deepEqual(events.map((event) => [event.sessionId, event.entryId]).sort(), [
+      ["a", "stable"],
+      ["child", "own"],
+      ["root", "stable"],
+    ]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test("a directory that cannot be read is reported with its path", {
-  // Root reads any directory, and Windows has no such mode.
-  skip: process.platform === "win32" || process.getuid?.() === 0,
-}, async () => {
-  const directory = await mkdtemp(join(tmpdir(), "skill-locked-"));
-  const locked = join(directory, "locked");
-  try {
-    await mkdir(locked);
-    await saveSession(join(directory, "open.jsonl"), "open", [invocation]);
-    await chmod(locked, 0o000);
-    const result = await collectSkillUsage(directory);
-    assert.equal(result.sessionsAnalyzed, 1);
-    assert.equal(result.errors.length, 1);
-    assert.equal(result.errors[0]?.sessionFile, locked);
-    assert.match(result.errors[0]?.message ?? "", /^EACCES/);
-  } finally {
-    await chmod(locked, 0o700).catch(() => {});
-    await rm(directory, { recursive: true, force: true });
-  }
-});
+test(
+  "a directory that cannot be read is reported with its path",
+  {
+    // Root reads any directory, and Windows has no such mode.
+    skip: process.platform === "win32" || process.getuid?.() === 0,
+  },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), "skill-locked-"));
+    const locked = join(directory, "locked");
+    try {
+      await mkdir(locked);
+      await saveSession(join(directory, "open.jsonl"), "open", [invocation]);
+      await chmod(locked, 0o000);
+      const result = await collectSkillUsage(directory);
+      assert.equal(result.sessionsAnalyzed, 1);
+      assert.equal(result.errors.length, 1);
+      assert.equal(result.errors[0]?.sessionFile, locked);
+      assert.match(result.errors[0]?.message ?? "", /^EACCES/);
+    } finally {
+      await chmod(locked, 0o700).catch(() => {});
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
 
-test("a parentSession cycle does not stop the scan", {
-  timeout: 5_000,
-}, async () => {
-  const directory = await mkdtemp(join(tmpdir(), "skill-cycle-"));
-  try {
-    const a = join(directory, "a.jsonl");
-    const b = join(directory, "b.jsonl");
-    await saveSession(a, "a", [invocation], b);
-    await saveSession(b, "b", [invocation], a);
-    const result = await collectSkillUsage(directory);
-    assert.equal(result.sessionsAnalyzed, 2);
-    assert.deepEqual(result.errors, []);
-    assert.ok(result.events.length > 0);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
+test(
+  "a parentSession cycle does not stop the scan",
+  {
+    timeout: 5_000,
+  },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), "skill-cycle-"));
+    try {
+      const a = join(directory, "a.jsonl");
+      const b = join(directory, "b.jsonl");
+      await saveSession(a, "a", [invocation], b);
+      await saveSession(b, "b", [invocation], a);
+      const result = await collectSkillUsage(directory);
+      assert.equal(result.sessionsAnalyzed, 2);
+      assert.deepEqual(result.errors, []);
+      assert.ok(result.events.length > 0);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);
 
 test("an invocation without a valid time fails its whole session file", async () => {
   const directory = await mkdtemp(join(tmpdir(), "skill-time-"));

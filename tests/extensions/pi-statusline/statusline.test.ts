@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
-import type {
-  QuotaAdapter,
-  QuotaStatus,
-} from "../../../extensions/pi-statusline/quota/types.ts";
+
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+
+import type { QuotaAdapter, QuotaStatus } from "../../../extensions/pi-statusline/quota/types.ts";
 import {
   createStatuslineRuntime,
   createStatusSnapshot,
@@ -19,12 +15,7 @@ const quota = (overrides: Partial<QuotaStatus> = {}): QuotaStatus => ({
 });
 
 test("snapshot derives context, token totals, cost, and latest cache-hit rate", () => {
-  const assistant = (
-    cost: number,
-    input: number,
-    cacheRead: number,
-    cacheWrite = 0,
-  ) => ({
+  const assistant = (cost: number, input: number, cacheRead: number, cacheWrite = 0) => ({
     type: "message",
     message: {
       role: "assistant",
@@ -48,10 +39,7 @@ test("snapshot derives context, token totals, cost, and latest cache-hit rate", 
   } as unknown as ExtensionContext;
 
   const snapshot = createStatusSnapshot(
-    { getThinkingLevel: () => "high" } as Pick<
-      ExtensionAPI,
-      "getThinkingLevel"
-    >,
+    { getThinkingLevel: () => "high" } as Pick<ExtensionAPI, "getThinkingLevel">,
     ctx,
   );
   assert.deepEqual(snapshot.context, { tokens: 10_000, maxTokens: 200_000 });
@@ -70,10 +58,7 @@ test("statusline installs one footer, rerenders, and restores it on shutdown", a
     },
   };
   const ctx = makeContext("tui", ui);
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, []);
 
   await runtime.update(ctx);
   await runtime.update(ctx);
@@ -99,10 +84,7 @@ test("statusline installs one footer, rerenders, and restores it on shutdown", a
     },
   );
   assert.match(component.render(100)[0], /pi-temp-extensions \(main\)/);
-  assert.equal(
-    component.render(100).at(-1)?.trim(),
-    "Tasks: 1 running │ Subagents: 1 running",
-  );
+  assert.equal(component.render(100).at(-1)?.trim(), "Tasks: 1 running │ Subagents: 1 running");
 
   await runtime.update(ctx);
   assert.equal(renders, 1);
@@ -120,10 +102,9 @@ test("statusline installs its footer before quota I/O completes", async () => {
     provider: "codex",
     getQuota: () => pendingQuota,
   };
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [adapter],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, [
+    adapter,
+  ]);
 
   const update = runtime.update(
     makeContext("tui", { setFooter: (value) => footerCalls.push(value) }),
@@ -144,10 +125,9 @@ test("statusline is inert outside TUI mode", async () => {
       return quota();
     },
   };
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [adapter],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, [
+    adapter,
+  ]);
   await runtime.update(makeContext("rpc", { setFooter: () => footerCalls++ }));
   assert.equal(footerCalls, 0);
   assert.equal(quotaCalls, 0);
@@ -174,19 +154,14 @@ test("statusline redraws while idle and refreshes once a window resets", async (
       });
     },
   };
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [adapter],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, [
+    adapter,
+  ]);
   const ctx = makeContext("tui", {
     setFooter: (value) => footerCalls.push(value),
   });
   await runtime.update(ctx);
-  const factory = footerCalls[0] as (
-    tui: unknown,
-    theme: unknown,
-    data: unknown,
-  ) => unknown;
+  const factory = footerCalls[0] as (tui: unknown, theme: unknown, data: unknown) => unknown;
   factory(
     { requestRender: () => renders++ },
     { fg: (_color: string, text: string) => text },
@@ -225,10 +200,9 @@ test("cancelling a turn does not cancel quota requests; shutdown does", async ()
       return quota();
     },
   };
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [adapter],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, [
+    adapter,
+  ]);
   const ctx = {
     ...makeContext("tui", { setFooter: () => {} }),
     signal: turn.signal,
@@ -250,10 +224,9 @@ test("quota adapters receive the active model's base URL", async () => {
       return quota();
     },
   };
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [adapter],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, [
+    adapter,
+  ]);
   const base = makeContext("tui", { setFooter: () => {} });
   const ctx = {
     ...base,
@@ -300,10 +273,9 @@ test("Pi's openai-codex provider gets the Codex quota; others get none", async (
       return quota();
     },
   };
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [adapter],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, [
+    adapter,
+  ]);
   const ctx = makeContext("tui", { setFooter: () => {} });
   await runtime.update(withProvider(ctx, "openai-codex"));
   await runtime.update(withProvider(ctx, "anthropic"));
@@ -325,10 +297,10 @@ test("a quota that arrives after a model switch does not replace the new one", a
     getQuota: async () => windowNamed("30d"),
   };
   const footerCalls: unknown[] = [];
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [codex, go],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, [
+    codex,
+    go,
+  ]);
   const ctx = makeContext("tui", {
     setFooter: (value) => footerCalls.push(value),
   });
@@ -343,19 +315,17 @@ test("a quota that arrives after a model switch does not replace the new one", a
 });
 
 test("switching back shows a provider's last quota until a new one arrives", async () => {
-  let codexReply: Promise<QuotaStatus | undefined> = Promise.resolve(
-    windowNamed("5h"),
-  );
+  let codexReply: Promise<QuotaStatus | undefined> = Promise.resolve(windowNamed("5h"));
   const codex: QuotaAdapter = { provider: "codex", getQuota: () => codexReply };
   const go: QuotaAdapter = {
     provider: "opencode-go",
     getQuota: async () => windowNamed("30d"),
   };
   const footerCalls: unknown[] = [];
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [codex, go],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, [
+    codex,
+    go,
+  ]);
   const ctx = makeContext("tui", {
     setFooter: (value) => footerCalls.push(value),
   });
@@ -397,10 +367,7 @@ test("a reported subagent cost survives later updates and redraws", async () => 
   const ctx = makeContext("tui", {
     setFooter: (value: unknown) => footerCalls.push(value),
   });
-  const runtime = createStatuslineRuntime(
-    { getThinkingLevel: () => "off" } as ExtensionAPI,
-    [],
-  );
+  const runtime = createStatuslineRuntime({ getThinkingLevel: () => "off" } as ExtensionAPI, []);
   await runtime.update(ctx);
   const factory = footerCalls[0] as (
     tui: unknown,

@@ -1,19 +1,12 @@
 import { join, resolve, sep } from "node:path";
-import {
-  type ExtensionAPI,
-  getAgentDir,
-} from "@earendil-works/pi-coding-agent";
+
+import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+
 import { watchTaskFooter } from "./footer.ts";
 import { sendTaskNotice } from "./notices.ts";
 import { handOver, type JobRegistry, takeOver } from "./registry.ts";
-import {
-  DEFAULT_TIMEOUT_MS,
-  type Job,
-  jobDir,
-  MAX_TIMER_MS,
-  sessionDir,
-} from "./runner.ts";
+import { DEFAULT_TIMEOUT_MS, type Job, jobDir, MAX_TIMER_MS, sessionDir } from "./runner.ts";
 import { outputTail, taskStatus } from "./status.ts";
 import { STOP_WAIT_MS, stopTask, stopText } from "./stop.ts";
 import {
@@ -55,8 +48,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
     label: "Background task",
     description:
       "Submit a non-interactive /bin/sh command to run in the background. Returns a job ID and output log path without waiting for the command to finish. A notice with the job's outcome and the end of its output arrives as a message when the job ends. The job stops when Pi exits or the session closes. Requires a saved session.",
-    promptSnippet:
-      "Start a shell command in the background and return its log path",
+    promptSnippet: "Start a shell command in the background and return its log path",
     promptGuidelines: [
       "After task_start, continue with work that does not depend on the job. When nothing else is left, end your turn with a short reply that says what you are waiting for, and call no tool: the job's notice starts a new turn.",
       "Do not poll task_status or run sleep to wait for a job. Never assume a job's result before its notice arrives.",
@@ -67,9 +59,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
           minLength: 1,
           description: "Shell command to run without terminal input.",
         }),
-        label: Type.Optional(
-          Type.String({ description: "Short name for the job." }),
-        ),
+        label: Type.Optional(Type.String({ description: "Short name for the job." })),
         cwd: Type.Optional(
           Type.String({
             description:
@@ -87,8 +77,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       { additionalProperties: false },
     ),
     async execute(_id, params, signal, _onUpdate, ctx) {
-      if (signal?.aborted)
-        throw new Error("Background task launch was cancelled");
+      if (signal?.aborted) throw new Error("Background task launch was cancelled");
       if (!announces(ctx.mode)) throw new Error(NO_NOTICE_TEXT);
       if (!ctx.sessionManager.getSessionFile()) {
         throw new Error(
@@ -171,11 +160,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       if (!ctx.sessionManager.getSessionFile()) {
         throw new Error("Background tasks require a saved Pi session.");
       }
-      const jobs = await taskStatus(
-        storageRoot(),
-        ctx.sessionManager.getSessionId(),
-        params.jobId,
-      );
+      const jobs = await taskStatus(storageRoot(), ctx.sessionManager.getSessionId(), params.jobId);
       return {
         content: [
           {
@@ -195,11 +180,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
 
   // Each notice names the job by its shortest unique ID prefix
   // and ends with the tail of its log.
-  async function announce(
-    rows: TaskRow[],
-    sessionId: string,
-    triggerTurn: boolean,
-  ): Promise<void> {
+  async function announce(rows: TaskRow[], sessionId: string, triggerTurn: boolean): Promise<void> {
     if (closed) return;
     const snapshot = await sessionTasks(storageRoot(), sessionId);
     const tails = await Promise.all(rows.map((row) => outputTail(row.dir)));
@@ -224,9 +205,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
     // as the user chose them. A later start in the terminal or in RPC mode
     // marks and announces the jobs this session's last run cut off.
     if (!announces(ctx.mode)) {
-      pi.setActiveTools(
-        pi.getActiveTools().filter((name) => !TASK_TOOLS.includes(name)),
-      );
+      pi.setActiveTools(pi.getActiveTools().filter((name) => !TASK_TOOLS.includes(name)));
       return;
     }
     const sessionId = ctx.sessionManager.getSessionId();
@@ -248,25 +227,17 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
         if (!dir.startsWith(own)) return;
         const row = { job, state: job.state, dir };
         // A stop was requested on purpose, so it does not wake the agent.
-        void announce([row], sessionId, job.state !== "stopped").catch(
-          (error: unknown) => {
-            if (closed) return;
-            ctx.ui.notify(
-              `Background task notice failed: ${terminalText(String(error))}`,
-              "error",
-            );
-          },
-        );
+        void announce([row], sessionId, job.state !== "stopped").catch((error: unknown) => {
+          if (closed) return;
+          ctx.ui.notify(`Background task notice failed: ${terminalText(String(error))}`, "error");
+        });
       }),
     );
     void interruptedTasks(root, sessionId, (id) => registry.owns(id))
       .then(async ({ rows, errors }) => {
         if (closed) return;
         for (const error of errors)
-          ctx.ui.notify(
-            `Background task record unavailable: ${terminalText(error)}`,
-            "warning",
-          );
+          ctx.ui.notify(`Background task record unavailable: ${terminalText(error)}`, "warning");
         if (!rows.length) return;
         await announce(rows, sessionId, false);
         for (const row of rows) markNoticeSent(row);

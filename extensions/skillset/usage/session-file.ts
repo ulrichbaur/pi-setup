@@ -42,10 +42,7 @@ export function parseSessionFile(raw: string): ParsedSession {
   return {
     cwd: typeof header.cwd === "string" ? header.cwd : undefined,
     id: typeof header.id === "string" ? header.id : undefined,
-    parentSession:
-      typeof header.parentSession === "string"
-        ? header.parentSession
-        : undefined,
+    parentSession: typeof header.parentSession === "string" ? header.parentSession : undefined,
     entries: body,
   };
 }

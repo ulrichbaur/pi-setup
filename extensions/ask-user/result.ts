@@ -47,9 +47,7 @@ export function isDetails(details: unknown): details is Details {
     Array.isArray(details.answers) &&
     details.answers.every(
       (answer) =>
-        isRecord(answer) &&
-        typeof answer.header === "string" &&
-        Array.isArray(answer.selected),
+        isRecord(answer) && typeof answer.header === "string" && Array.isArray(answer.selected),
     )
   );
 }

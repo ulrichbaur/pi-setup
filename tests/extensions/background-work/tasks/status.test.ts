@@ -3,11 +3,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import { JobRegistry } from "../../../../extensions/background-work/tasks/registry.ts";
-import {
-  jobDir,
-  readJob,
-} from "../../../../extensions/background-work/tasks/runner.ts";
+import { jobDir, readJob } from "../../../../extensions/background-work/tasks/runner.ts";
 import { taskStatus } from "../../../../extensions/background-work/tasks/status.ts";
 import { withTempDir } from "../../../helpers.ts";
 import { record, running, session, until } from "./fake-jobs.ts";
@@ -39,10 +37,7 @@ test("the list shows each job without output, unreadable records last", async ()
     mkdirSync(broken);
     writeFileSync(join(broken, "job.json"), "{ broken");
 
-    const [live, finished, unreadable, ...rest] = await taskStatus(
-      root,
-      session,
-    );
+    const [live, finished, unreadable, ...rest] = await taskStatus(root, session);
     assert.deepEqual(rest, []);
     assert.deepEqual(finished, {
       jobId: FINISHED,
@@ -93,10 +88,7 @@ test("unknown, ambiguous, and invalid job IDs fail", async () => {
       taskStatus(root, session, "dddd"),
       /No such background job in this session/,
     );
-    await assert.rejects(
-      taskStatus(root, session, "aaaa"),
-      /Multiple jobs match/,
-    );
+    await assert.rejects(taskStatus(root, session, "aaaa"), /Multiple jobs match/);
     await assert.rejects(
       taskStatus(root, session, "not a job"),
       /Invalid background job ID: not a job/,
@@ -104,29 +96,33 @@ test("unknown, ambiguous, and invalid job IDs fail", async () => {
   });
 });
 
-test("a running job reports a growing elapsed time, then its exit", {
-  skip: process.platform === "win32",
-  timeout: 20_000,
-}, async () => {
-  await withTempDir("pi-bg-status-", async (root) => {
-    const dir = await running(
-      new JobRegistry(),
-      root,
-      "printf 'started\\n'; while [ ! -e done ]; do sleep 0.05; done",
-    );
-    const { id } = readJob(dir);
-    const [first] = await taskStatus(root, session, id);
-    assert.equal(first.state, "running");
-    assert.equal(first.exitCode, undefined);
-    await delay(100);
-    const [second] = await taskStatus(root, session, id);
-    assert.ok((second.elapsedMs ?? 0) > (first.elapsedMs ?? 0));
+test(
+  "a running job reports a growing elapsed time, then its exit",
+  {
+    skip: process.platform === "win32",
+    timeout: 20_000,
+  },
+  async () => {
+    await withTempDir("pi-bg-status-", async (root) => {
+      const dir = await running(
+        new JobRegistry(),
+        root,
+        "printf 'started\\n'; while [ ! -e done ]; do sleep 0.05; done",
+      );
+      const { id } = readJob(dir);
+      const [first] = await taskStatus(root, session, id);
+      assert.equal(first.state, "running");
+      assert.equal(first.exitCode, undefined);
+      await delay(100);
+      const [second] = await taskStatus(root, session, id);
+      assert.ok((second.elapsedMs ?? 0) > (first.elapsedMs ?? 0));
 
-    writeFileSync(join(root, "done"), "");
-    await until(() => readJob(dir).finishedAt !== undefined);
-    const [ended] = await taskStatus(root, session, id);
-    assert.equal(ended.state, "exited");
-    assert.equal(ended.exitCode, 0);
-    assert.equal(ended.outputTail, "started");
-  });
-});
+      writeFileSync(join(root, "done"), "");
+      await until(() => readJob(dir).finishedAt !== undefined);
+      const [ended] = await taskStatus(root, session, id);
+      assert.equal(ended.state, "exited");
+      assert.equal(ended.exitCode, 0);
+      assert.equal(ended.outputTail, "started");
+    });
+  },
+);

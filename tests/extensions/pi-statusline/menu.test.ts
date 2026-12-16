@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  type ExtensionContext,
-  initTheme,
-} from "@earendil-works/pi-coding-agent";
+
+import { type ExtensionContext, initTheme } from "@earendil-works/pi-coding-agent";
+
 import { showStatuslineMenu } from "../../../extensions/pi-statusline/menu.ts";
 
 initTheme("dark");
@@ -27,12 +26,7 @@ function pressing(...dialogs: string[][]): ExtensionContext {
         new Promise((resolve) => {
           const keys = dialogs.shift();
           assert.ok(keys, "the menu opened an unexpected dialog");
-          const component = factory(
-            { requestRender() {} },
-            theme,
-            undefined,
-            resolve,
-          );
+          const component = factory({ requestRender() {} }, theme, undefined, resolve);
           for (const key of keys) component.handleInput(key);
         }),
     },
@@ -40,10 +34,7 @@ function pressing(...dialogs: string[][]): ExtensionContext {
 }
 
 test("toggling the Codex quota and saving returns the changed config", async () => {
-  const final = await showStatuslineMenu(
-    initial,
-    pressing([ENTER], [SPACE, ESC], [DOWN, ENTER]),
-  );
+  const final = await showStatuslineMenu(initial, pressing([ENTER], [SPACE, ESC], [DOWN, ENTER]));
   assert.deepEqual(final, { quotas: { codex: false, opencodeGo: false } });
 });
 

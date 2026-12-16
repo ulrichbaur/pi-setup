@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
+
 import { extractSkillUsageEvents } from "../../../../extensions/skillset/usage/extract.ts";
 
 const wrapper =
@@ -34,10 +35,7 @@ test("hashes only the historical trimmed UTF-8 body and preserves recorded ident
     sessionId: "session",
     entryId: "entry",
   });
-  assert.doesNotMatch(
-    JSON.stringify(event),
-    /Historical|private request|References/,
-  );
+  assert.doesNotMatch(JSON.stringify(event), /Historical|private request|References/);
 });
 
 test("rejects embedded XML, quoted examples, malformed wrappers and non-user messages", () => {
@@ -54,14 +52,10 @@ test("rejects embedded XML, quoted examples, malformed wrappers and non-user mes
 
 test("recognized legacy wrapper without identifiable body has a null hash", () => {
   assert.equal(
-    extract('<skill name="old" location="/missing">\nbody\n</skill>')[0]?.skill
-      .bodyHash,
+    extract('<skill name="old" location="/missing">\nbody\n</skill>')[0]?.skill.bodyHash,
     null,
   );
-  assert.deepEqual(
-    extract('<skill name="old" location="/missing">body</skill>'),
-    [],
-  );
+  assert.deepEqual(extract('<skill name="old" location="/missing">body</skill>'), []);
 });
 
 test("handles a native text block with images but not prose in another text block", () => {
@@ -77,10 +71,7 @@ test("handles a native text block with images but not prose in another text bloc
       project: "",
       sessionId: null,
     });
-  assert.equal(
-    run([{ type: "text", text: wrapper }, { type: "image" }]).length,
-    1,
-  );
+  assert.equal(run([{ type: "text", text: wrapper }, { type: "image" }]).length, 1);
   assert.equal(
     run([
       { type: "text", text: "example" },

@@ -80,22 +80,16 @@ export function createJob(
   sessionId: string,
   spec: JobSpec,
 ): { job: Job; dir: string } {
-  if (process.platform === "win32")
-    throw new Error("Background jobs require a Unix-like OS");
+  if (process.platform === "win32") throw new Error("Background jobs require a Unix-like OS");
   if (!sessionId || !spec.command.trim() || !isAbsolute(spec.cwd)) {
-    throw new Error(
-      "Background jobs require a session ID, a command, and an absolute cwd",
-    );
+    throw new Error("Background jobs require a session ID, a command, and an absolute cwd");
   }
-  const timeoutMs =
-    spec.timeoutMs === undefined ? DEFAULT_TIMEOUT_MS : spec.timeoutMs;
+  const timeoutMs = spec.timeoutMs === undefined ? DEFAULT_TIMEOUT_MS : spec.timeoutMs;
   if (
     timeoutMs !== null &&
     (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMER_MS)
   ) {
-    throw new Error(
-      `timeoutMs must be null or an integer between 1 and ${MAX_TIMER_MS}`,
-    );
+    throw new Error(`timeoutMs must be null or an integer between 1 and ${MAX_TIMER_MS}`);
   }
   const id = randomUUID();
   const dir = jobDir(root, sessionId, id);

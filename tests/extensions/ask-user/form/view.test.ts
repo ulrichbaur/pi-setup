@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { visibleWidth } from "@earendil-works/pi-tui";
+
 import {
   createState,
   moveCursor,
@@ -8,10 +10,7 @@ import {
   setComment,
   toggleOption,
 } from "../../../../extensions/ask-user/form/state.ts";
-import {
-  renderForm,
-  SIDE_BY_SIDE_WIDTH,
-} from "../../../../extensions/ask-user/form/view.ts";
+import { renderForm, SIDE_BY_SIDE_WIDTH } from "../../../../extensions/ask-user/form/view.ts";
 import { plainTheme, QUESTIONS } from "../fakes.ts";
 
 const editor = (width: number) => ["─".repeat(width)];
@@ -20,10 +19,7 @@ const withPreview = [
   {
     header: "Layout",
     question: "Which layout?",
-    options: [
-      { label: "Tabs", preview: "┌ tabs ┐\n│ body │" },
-      { label: "List" },
-    ],
+    options: [{ label: "Tabs", preview: "┌ tabs ┐\n│ body │" }, { label: "List" }],
   },
 ];
 
@@ -46,10 +42,7 @@ test("the review tab lists answers and the actions", () => {
   nextTab(state);
   nextTab(state);
   const text = renderForm(state, plainTheme, 80, editor).join("\n");
-  assert.match(
-    text,
-    /Storage: Where should the cache live\?\n {2}Selected: Disk/,
-  );
+  assert.match(text, /Storage: Where should the cache live\?\n {2}Selected: Disk/);
   assert.match(text, /Scope: .*\n {2}Comment: later/);
   assert.match(text, /› Submit\n {2}Cancel/);
 });
@@ -57,10 +50,7 @@ test("the review tab lists answers and the actions", () => {
 test("an unanswered question shows No answer on the review tab", () => {
   const state = createState(QUESTIONS);
   state.tab = QUESTIONS.length;
-  assert.match(
-    renderForm(state, plainTheme, 80, editor).join("\n"),
-    /No answer/,
-  );
+  assert.match(renderForm(state, plainTheme, 80, editor).join("\n"), /No answer/);
 });
 
 test("the preview sits beside the options on a wide terminal", () => {
@@ -69,9 +59,7 @@ test("the preview sits beside the options on a wide terminal", () => {
   const row = lines.find((line) => line.includes("1. Tabs"));
   assert.ok(row?.includes("│ Preview: Tabs"));
   moveCursor(state, 1);
-  const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join(
-    "\n",
-  );
+  const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join("\n");
   assert.match(text, /No preview/);
 });
 
@@ -79,9 +67,7 @@ test("on the comment row the preview stays on the last option", () => {
   const state = createState(withPreview);
   moveCursor(state, 1);
   moveCursor(state, 1);
-  const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join(
-    "\n",
-  );
+  const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join("\n");
   assert.match(text, /Preview: List/);
 });
 
@@ -125,9 +111,7 @@ test("a long preview is cut off with a count of the lines left", () => {
       options: [{ label: "Tall", preview }, { label: "Short" }],
     },
   ]);
-  const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join(
-    "\n",
-  );
+  const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join("\n");
   assert.match(text, /row 23/);
   assert.doesNotMatch(text, /row 24/);
   assert.match(text, /… 6 more lines/);

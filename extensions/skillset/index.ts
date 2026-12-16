@@ -1,4 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import skillPalette from "./palette/palette.ts";
 import skillUsage from "./usage/usage.ts";
 

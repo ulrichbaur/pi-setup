@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  RunRegistry,
-  stoppedBy,
-} from "../../../../extensions/background-work/subagents/runs.ts";
+
+import { RunRegistry, stoppedBy } from "../../../../extensions/background-work/subagents/runs.ts";
 import { fakeRun } from "./fake-run.ts";
 
 test("the registry lists runs newest first and finds active sessions", () => {
@@ -49,11 +47,7 @@ test("stop aborts one active run and ignores finished ones", () => {
 
 test("find selects a background run by run ID or by session", () => {
   const registry = new RunRegistry();
-  const background = (
-    sessionId: string,
-    runId: string,
-    status?: "completed",
-  ) => {
+  const background = (sessionId: string, runId: string, status?: "completed") => {
     const run = fakeRun(sessionId, status);
     run.result.runId = runId;
     registry.add(run);
@@ -79,10 +73,7 @@ test("find selects a background run by run ID or by session", () => {
     () => registry.find({ session: "scout-00000003" }),
     /Unknown background subagent run for session: scout-00000003/,
   );
-  assert.throws(
-    () => registry.find({ runId: "run-9" }),
-    /Unknown background subagent run: run-9/,
-  );
+  assert.throws(() => registry.find({ runId: "run-9" }), /Unknown background subagent run: run-9/);
   assert.throws(
     () => registry.find({ runId: "run-1", session: "scout-00000001" }),
     /Pass runId or session, not both\./,

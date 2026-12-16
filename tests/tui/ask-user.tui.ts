@@ -3,7 +3,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
+
 import { SessionManager } from "@earendil-works/pi-coding-agent";
+
 import { withTempDir } from "../helpers.ts";
 import { startFakeModel, text } from "./fake-model.ts";
 
@@ -114,157 +116,156 @@ function makeDirs(root: string): { project: string; agent: string } {
   return { project, agent };
 }
 
-test("a form collects answers, and a second form in the same turn is blocked", {
-  skip: hasTmux ? false : "tmux is not installed",
-  timeout: 40_000,
-}, async () => {
-  await withTempDir("pi-ask-user-tui-", async (root) => {
-    const { project } = makeDirs(root);
-    writeFileSync(join(project, "alpha.ts"), "alpha\n");
+test(
+  "a form collects answers, and a second form in the same turn is blocked",
+  {
+    skip: hasTmux ? false : "tmux is not installed",
+    timeout: 40_000,
+  },
+  async () => {
+    await withTempDir("pi-ask-user-tui-", async (root) => {
+      const { project } = makeDirs(root);
+      writeFileSync(join(project, "alpha.ts"), "alpha\n");
 
-    const toolResults: string[] = [];
-    let systemPrompt = "";
-    const { server, port } = await startFakeModel((messages) => {
-      systemPrompt = text(messages[0]?.content);
-      const last = messages.at(-1);
-      if (last?.role === "user") return { tool: "ask_user", args: FORM };
-      if (last?.role === "tool") {
-        toolResults.push(text(last.content));
-        if (toolResults.length === 1) return { tool: "ask_user", args: FORM };
-        return { text: "Continuing in chat" };
+      const toolResults: string[] = [];
+      let systemPrompt = "";
+      const { server, port } = await startFakeModel((messages) => {
+        systemPrompt = text(messages[0]?.content);
+        const last = messages.at(-1);
+        if (last?.role === "user") return { tool: "ask_user", args: FORM };
+        if (last?.role === "tool") {
+          toolResults.push(text(last.content));
+          if (toolResults.length === 1) return { tool: "ask_user", args: FORM };
+          return { text: "Continuing in chat" };
+        }
+        return { text: "Unexpected model call" };
+      });
+      const pi = startPi(root, port);
+
+      try {
+        await pi.screen(/fake-model/);
+        pi.type("Set up the cache");
+        pi.press("Enter");
+        const form = await pi.screen(/Where should the cache live\?/);
+        assert.match(form, /○ Storage {2}│ {2}○ Scope {2}│ {2}Review/);
+        assert.match(form, /1\. Memory \(recommended\)/);
+
+        pi.press("Space", "Enter");
+        await pi.screen(/● Storage[\s\S]*Which commands should use it\?/);
+        pi.press("Down", "Space", "Down");
+        await pi.screen(/› Comment/);
+        pi.type("only in CI, see @alp");
+        await pi.screen(/alpha\.ts/);
+        pi.press("Tab");
+        await pi.screen(/see @alpha\.ts/);
+        pi.press("Enter");
+        const review = await pi.screen(/› Submit/);
+        assert.match(review, /Storage: Where should the cache live\?\n\s+Selected: Memory/);
+        assert.match(review, /Selected: Test\n\s+Comment: only in CI, see @alpha\.ts/);
+        pi.press("Enter");
+
+        const done = await pi.screen(/Continuing in chat/);
+        assert.match(done, /Storage: Memory/);
+        assert.match(done, /No form shown\. A form already opened/);
+        assert.equal(toolResults.length, 2);
+        assert.equal(
+          toolResults[0],
+          [
+            "1. Storage: Where should the cache live?",
+            "   Selected: Memory",
+            "2. Scope: Which commands should use it?",
+            "   Selected: Test",
+            "   Comment: only in CI, see @alpha.ts",
+            "Respond to the user's comments in chat.",
+          ].join("\n"),
+        );
+        assert.match(toolResults[1], /^No form shown\./);
+        assert.match(systemPrompt, /Talk in chat by default\./);
+      } finally {
+        pi.stop();
+        server.close();
       }
-      return { text: "Unexpected model call" };
     });
-    const pi = startPi(root, port);
+  },
+);
 
-    try {
-      await pi.screen(/fake-model/);
-      pi.type("Set up the cache");
-      pi.press("Enter");
-      const form = await pi.screen(/Where should the cache live\?/);
-      assert.match(form, /○ Storage {2}│ {2}○ Scope {2}│ {2}Review/);
-      assert.match(form, /1\. Memory \(recommended\)/);
-
-      pi.press("Space", "Enter");
-      await pi.screen(/● Storage[\s\S]*Which commands should use it\?/);
-      pi.press("Down", "Space", "Down");
-      await pi.screen(/› Comment/);
-      pi.type("only in CI, see @alp");
-      await pi.screen(/alpha\.ts/);
-      pi.press("Tab");
-      await pi.screen(/see @alpha\.ts/);
-      pi.press("Enter");
-      const review = await pi.screen(/› Submit/);
-      assert.match(
-        review,
-        /Storage: Where should the cache live\?\n\s+Selected: Memory/,
+test(
+  "a resumed session shows an old pi-ask call and its stored answer",
+  {
+    skip: hasTmux ? false : "tmux is not installed",
+    timeout: 30_000,
+  },
+  async () => {
+    await withTempDir("pi-ask-user-old-tui-", async (root) => {
+      const { project } = makeDirs(root);
+      const sessions = join(root, "sessions");
+      mkdirSync(sessions);
+      const fixture = JSON.parse(
+        readFileSync(join(repo, "tests/extensions/ask-user/pi-ask-call.json"), "utf8"),
       );
-      assert.match(
-        review,
-        /Selected: Test\n\s+Comment: only in CI, see @alpha\.ts/,
-      );
-      pi.press("Enter");
 
-      const done = await pi.screen(/Continuing in chat/);
-      assert.match(done, /Storage: Memory/);
-      assert.match(done, /No form shown\. A form already opened/);
-      assert.equal(toolResults.length, 2);
-      assert.equal(
-        toolResults[0],
-        [
-          "1. Storage: Where should the cache live?",
-          "   Selected: Memory",
-          "2. Scope: Which commands should use it?",
-          "   Selected: Test",
-          "   Comment: only in CI, see @alpha.ts",
-          "Respond to the user's comments in chat.",
-        ].join("\n"),
-      );
-      assert.match(toolResults[1], /^No form shown\./);
-      assert.match(systemPrompt, /Talk in chat by default\./);
-    } finally {
-      pi.stop();
-      server.close();
-    }
-  });
-});
+      const usage = {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        totalTokens: 0,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+      };
+      const assistant = {
+        role: "assistant",
+        api: "openai-completions",
+        provider: "fake",
+        model: "fake-model",
+        usage,
+        timestamp: 0,
+      };
+      const session = SessionManager.create(project, sessions);
+      session.appendMessage({
+        role: "user",
+        content: [{ type: "text", text: "Set up the cache" }],
+        timestamp: 0,
+      });
+      session.appendMessage({
+        ...assistant,
+        content: [
+          {
+            type: "toolCall",
+            id: "old",
+            name: "ask_user",
+            arguments: fixture.arguments,
+          },
+        ],
+        stopReason: "toolUse",
+      } as never);
+      session.appendMessage({
+        role: "toolResult",
+        toolCallId: "old",
+        toolName: "ask_user",
+        content: fixture.result.content,
+        details: fixture.result.details,
+        isError: false,
+        timestamp: 0,
+      });
+      session.appendMessage({
+        ...assistant,
+        content: [{ type: "text", text: "Old answer received" }],
+        stopReason: "stop",
+      } as never);
+      const file = session.getSessionFile();
+      assert.ok(file);
 
-test("a resumed session shows an old pi-ask call and its stored answer", {
-  skip: hasTmux ? false : "tmux is not installed",
-  timeout: 30_000,
-}, async () => {
-  await withTempDir("pi-ask-user-old-tui-", async (root) => {
-    const { project } = makeDirs(root);
-    const sessions = join(root, "sessions");
-    mkdirSync(sessions);
-    const fixture = JSON.parse(
-      readFileSync(
-        join(repo, "tests/extensions/ask-user/pi-ask-call.json"),
-        "utf8",
-      ),
-    );
-
-    const usage = {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 0,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-    };
-    const assistant = {
-      role: "assistant",
-      api: "openai-completions",
-      provider: "fake",
-      model: "fake-model",
-      usage,
-      timestamp: 0,
-    };
-    const session = SessionManager.create(project, sessions);
-    session.appendMessage({
-      role: "user",
-      content: [{ type: "text", text: "Set up the cache" }],
-      timestamp: 0,
+      const pi = startPi(root, 1, ["--session-dir", sessions, "--session", file]);
+      try {
+        const screen = await pi.screen(/Old answer received/);
+        assert.match(
+          screen,
+          /ask_user\n\s+\(pi-ask format\)\n\s+Where should the cache live\?\n\s+Which commands should use it\?/,
+        );
+        assert.match(screen, /Storage: Memory\n\s+Scope: \(no answer\)/);
+      } finally {
+        pi.stop();
+      }
     });
-    session.appendMessage({
-      ...assistant,
-      content: [
-        {
-          type: "toolCall",
-          id: "old",
-          name: "ask_user",
-          arguments: fixture.arguments,
-        },
-      ],
-      stopReason: "toolUse",
-    } as never);
-    session.appendMessage({
-      role: "toolResult",
-      toolCallId: "old",
-      toolName: "ask_user",
-      content: fixture.result.content,
-      details: fixture.result.details,
-      isError: false,
-      timestamp: 0,
-    });
-    session.appendMessage({
-      ...assistant,
-      content: [{ type: "text", text: "Old answer received" }],
-      stopReason: "stop",
-    } as never);
-    const file = session.getSessionFile();
-    assert.ok(file);
-
-    const pi = startPi(root, 1, ["--session-dir", sessions, "--session", file]);
-    try {
-      const screen = await pi.screen(/Old answer received/);
-      assert.match(
-        screen,
-        /ask_user\n\s+\(pi-ask format\)\n\s+Where should the cache live\?\n\s+Which commands should use it\?/,
-      );
-      assert.match(screen, /Storage: Memory\n\s+Scope: \(no answer\)/);
-    } finally {
-      pi.stop();
-    }
-  });
-});
+  },
+);

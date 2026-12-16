@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import type {
   ExtensionAPI,
   ExtensionCommandContext,
   SessionEntry,
 } from "@earendil-works/pi-coding-agent";
+
 import saveMarkdown, {
   assistantMarkdown,
   latestAssistantMarkdown,
@@ -45,9 +47,7 @@ test("latestAssistantMarkdown skips newer entries without assistant text", () =>
     timestamp: "2026-01-01T00:00:01Z",
     message: { role: "user", content: "Prompt" },
   } as unknown as SessionEntry;
-  const toolCallOnly = assistant([
-    { type: "toolCall", id: "call-2", name: "read", arguments: {} },
-  ]);
+  const toolCallOnly = assistant([{ type: "toolCall", id: "call-2", name: "read", arguments: {} }]);
   assert.equal(
     latestAssistantMarkdown([
       assistant([{ type: "text", text: "Older" }]),
@@ -96,10 +96,7 @@ test("/save-md writes Markdown and refuses to overwrite", () =>
     } as unknown as ExtensionCommandContext;
 
     await command("notes/answer", context);
-    assert.equal(
-      await readFile(join(directory, "notes/answer.md"), "utf8"),
-      "# Answer\n",
-    );
+    assert.equal(await readFile(join(directory, "notes/answer.md"), "utf8"), "# Answer\n");
 
     await command("notes/answer", context);
     assert.match(
@@ -110,14 +107,9 @@ test("/save-md writes Markdown and refuses to overwrite", () =>
 
 /** Registers /save-md and returns its handler. */
 function saveMdCommand() {
-  let command:
-    | ((args: string, ctx: ExtensionCommandContext) => Promise<void>)
-    | undefined;
+  let command: ((args: string, ctx: ExtensionCommandContext) => Promise<void>) | undefined;
   saveMarkdown({
-    registerCommand: (
-      name: string,
-      definition: { handler: typeof command },
-    ) => {
+    registerCommand: (name: string, definition: { handler: typeof command }) => {
       assert.equal(name, "save-md");
       command = definition.handler;
     },
@@ -136,15 +128,11 @@ test("/save-md with no assistant Markdown reports it and writes nothing", () =>
         getBranch: () => [assistant([{ type: "thinking", thinking: "only" }])],
       },
       ui: {
-        notify: (message: string, level: string) =>
-          notices.push([message, level]),
+        notify: (message: string, level: string) => notices.push([message, level]),
       },
     } as unknown as ExtensionCommandContext);
     assert.deepEqual(notices, [
-      [
-        "Could not save Markdown: No assistant message with Markdown text was found",
-        "error",
-      ],
+      ["Could not save Markdown: No assistant message with Markdown text was found", "error"],
     ]);
     assert.deepEqual(await readdir(directory), []);
   }));
@@ -162,8 +150,5 @@ test("/save-md waits for the running turn before it reads the answer", () =>
       sessionManager: { getBranch: () => branch },
       ui: { notify() {} },
     } as unknown as ExtensionCommandContext);
-    assert.equal(
-      await readFile(join(directory, "answer.md"), "utf8"),
-      "# Current\n",
-    );
+    assert.equal(await readFile(join(directory, "answer.md"), "utf8"), "# Current\n");
   }));

@@ -1,19 +1,8 @@
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+
 import { registerGuards, runningWork } from "./guard.ts";
-import {
-  buildSections,
-  completions,
-  ITEM_ID_PREFIX,
-  resolveItem,
-  type Snapshot,
-} from "./rows.ts";
-import {
-  registerSubagents,
-  type SubagentsHandle,
-} from "./subagents/register.ts";
+import { buildSections, completions, ITEM_ID_PREFIX, resolveItem, type Snapshot } from "./rows.ts";
+import { registerSubagents, type SubagentsHandle } from "./subagents/register.ts";
 import { sessionRows } from "./subagents/session-view.ts";
 import { registerTasks, type TasksHandle } from "./tasks/register.ts";
 import { sessionTasks, terminalText } from "./tasks/task-store.ts";
@@ -44,17 +33,11 @@ async function registerFeature<T>(
 /** Background shell tasks and subagents, shown together by /tasks. */
 export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
   const unavailable: string[] = [];
-  const tasks = await registerFeature<TasksHandle>(
-    pi,
-    "Background tasks",
-    unavailable,
-    () => registerTasks(pi),
+  const tasks = await registerFeature<TasksHandle>(pi, "Background tasks", unavailable, () =>
+    registerTasks(pi),
   );
-  const subagents = await registerFeature<SubagentsHandle>(
-    pi,
-    "Subagents",
-    unavailable,
-    () => registerSubagents(pi),
+  const subagents = await registerFeature<SubagentsHandle>(pi, "Subagents", unavailable, () =>
+    registerSubagents(pi),
   );
 
   const sources = (sessionId: string): ViewSources => ({
@@ -80,10 +63,7 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
     }
     const prefix = args.trim();
     if (prefix && !ITEM_ID_PREFIX.test(prefix)) {
-      ctx.ui.notify(
-        "Usage: /tasks [job ID, subagent session ID, or a unique prefix]",
-        "error",
-      );
+      ctx.ui.notify("Usage: /tasks [job ID, subagent session ID, or a unique prefix]", "error");
       return;
     }
     const view = sources(ctx.sessionManager.getSessionId());
@@ -110,15 +90,7 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
       }
       await ctx.ui.custom<void>(
         (tui, theme, keys, done) => {
-          component = new BackgroundView(
-            tui,
-            theme,
-            keys,
-            done,
-            view,
-            snapshot,
-            openKey,
-          );
+          component = new BackgroundView(tui, theme, keys, done, view, snapshot, openKey);
           return component;
         },
         {
@@ -127,10 +99,7 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
         },
       );
     } catch (error) {
-      ctx.ui.notify(
-        `Could not open /tasks: ${terminalText(String(error))}`,
-        "error",
-      );
+      ctx.ui.notify(`Could not open /tasks: ${terminalText(String(error))}`, "error");
     } finally {
       component?.dispose();
     }
@@ -138,16 +107,14 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
 
   let completionSession: string | undefined;
   pi.on("session_start", (_event, ctx) => {
-    completionSession =
-      ctx.mode === "tui" ? ctx.sessionManager.getSessionId() : undefined;
+    completionSession = ctx.mode === "tui" ? ctx.sessionManager.getSessionId() : undefined;
   });
   pi.on("session_shutdown", () => {
     completionSession = undefined;
   });
 
   pi.registerCommand("tasks", {
-    description:
-      "View background jobs and subagents, or open one by ID or unique prefix",
+    description: "View background jobs and subagents, or open one by ID or unique prefix",
     async getArgumentCompletions(input) {
       const sessionId = completionSession;
       const prefix = input.trimStart();

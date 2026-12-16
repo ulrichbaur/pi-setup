@@ -1,19 +1,10 @@
 import assert from "node:assert/strict";
-import {
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import skillUsage, {
-  exportSkillUsage,
-} from "../../../../extensions/skillset/usage/usage.ts";
+
+import skillUsage, { exportSkillUsage } from "../../../../extensions/skillset/usage/usage.ts";
 
 test("exports immutable unique timestamped reports beneath the configured agent directory", async () => {
   const directory = await mkdtemp(join(tmpdir(), "skill-export-"));
@@ -48,14 +39,8 @@ test("exports immutable unique timestamped reports beneath the configured agent 
     assert.notEqual(first.path, second.path);
     assert.equal(first.report.schemaVersion, 1);
     assert.equal(first.report.generatedAt, now.toISOString());
-    assert.deepEqual(
-      JSON.parse(await readFile(first.path, "utf8")),
-      first.report,
-    );
-    assert.match(
-      first.path,
-      /skill-usage\/2026-01-02T03-04-05\.000Z-.*\.json$/,
-    );
+    assert.deepEqual(JSON.parse(await readFile(first.path, "utf8")), first.report);
+    assert.match(first.path, /skill-usage\/2026-01-02T03-04-05\.000Z-.*\.json$/);
     assert.equal((await readdir(join(directory, "skill-usage"))).length, 3);
     assert.ok(notifications[0]![0].includes(join(directory, "skill-usage")));
     const rejected: Array<[string, string]> = [];
@@ -67,9 +52,7 @@ test("exports immutable unique timestamped reports beneath the configured agent 
         },
       },
     });
-    assert.deepEqual(rejected, [
-      ["Skill usage: `/usage` has no arguments", "error"],
-    ]);
+    assert.deepEqual(rejected, [["Skill usage: `/usage` has no arguments", "error"]]);
     assert.equal((await readdir(join(directory, "skill-usage"))).length, 3);
   } finally {
     if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
@@ -90,19 +73,20 @@ test("write failure includes the full destination path", async () => {
   }
 });
 
-test("reports are readable only by the user", {
-  skip: process.platform === "win32",
-}, async () => {
-  // Reports name projects and sessions.
-  const directory = await mkdtemp(join(tmpdir(), "skill-export-mode-"));
-  try {
-    const { path } = await exportSkillUsage(directory);
-    assert.equal((await stat(path)).mode & 0o777, 0o600);
-    assert.equal(
-      (await stat(join(directory, "skill-usage"))).mode & 0o777,
-      0o700,
-    );
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
+test(
+  "reports are readable only by the user",
+  {
+    skip: process.platform === "win32",
+  },
+  async () => {
+    // Reports name projects and sessions.
+    const directory = await mkdtemp(join(tmpdir(), "skill-export-mode-"));
+    try {
+      const { path } = await exportSkillUsage(directory);
+      assert.equal((await stat(path)).mode & 0o777, 0o600);
+      assert.equal((await stat(join(directory, "skill-usage"))).mode & 0o777, 0o700);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+);

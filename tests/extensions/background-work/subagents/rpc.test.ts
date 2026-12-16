@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import {
   createLineSplitter,
   RpcChild,
@@ -59,10 +60,7 @@ test("a child that exits mid-command rejects it with its stderr", async () => {
     /Subagent process exited: boom/,
   );
   assert.equal(await child.exited, 3);
-  await assert.rejects(
-    child.send({ type: "get_state" }),
-    /Subagent process has exited/,
-  );
+  await assert.rejects(child.send({ type: "get_state" }), /Subagent process has exited/);
 });
 
 test("abort sends the abort command before closing stdin", async () => {

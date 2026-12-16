@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import { settingsThinkingLevel } from "../../../../extensions/background-work/subagents/thinking.ts";
 import { withTempDir } from "../../../helpers.ts";
 
@@ -51,10 +52,7 @@ test("model ids that contain a slash keep it", async () => {
   await withAgentDir(
     { modelThinkingLevels: { "router/vendor/model": "low" } },
     (_agentDir, project) => {
-      assert.equal(
-        settingsThinkingLevel("router/vendor/model", project),
-        "low",
-      );
+      assert.equal(settingsThinkingLevel("router/vendor/model", project), "low");
     },
   );
 });

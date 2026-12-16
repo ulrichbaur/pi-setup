@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import skillPalette from "../../../../extensions/skillset/palette/palette.ts";
 
 function skill(name: string, description = name) {
@@ -15,10 +16,7 @@ async function open(
   {
     finish = "\r",
     mode = "tui",
-    skills = [
-      skill("zeta", "database migration"),
-      skill("alpha", "frontend deployment"),
-    ],
+    skills = [skill("zeta", "database migration"), skill("alpha", "frontend deployment")],
   } = {},
 ) {
   let handler: any;
@@ -37,8 +35,7 @@ async function open(
     mode,
     getSystemPromptOptions: () => ({ skills }),
     ui: {
-      notify: (message: string, level: string) =>
-        notices.push([message, level]),
+      notify: (message: string, level: string) => notices.push([message, level]),
       setEditorText(text: string) {
         editor = text;
       },
@@ -90,7 +87,5 @@ test("outside the terminal UI, or without skills, the picker does not open", asy
   assert.deepEqual((await open("", { mode: "rpc" })).notices, [
     ["The skill palette requires TUI mode", "error"],
   ]);
-  assert.deepEqual((await open("", { skills: [] })).notices, [
-    ["No skills are loaded", "warning"],
-  ]);
+  assert.deepEqual((await open("", { skills: [] })).notices, [["No skills are loaded", "warning"]]);
 });

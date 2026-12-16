@@ -1,5 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, type TUI } from "@earendil-works/pi-tui";
+
 import { formatCost } from "../../../lib/subagent-cost.ts";
 import { formatDuration } from "../duration.ts";
 import type { DetailPane, PaneView } from "../pane.ts";
@@ -59,10 +60,7 @@ export class AgentDetail implements DetailPane {
     } else if (matchesKey(data, Key.pageUp)) {
       this.scrollFromEnd += this.viewportHeight;
     } else if (matchesKey(data, Key.pageDown)) {
-      this.scrollFromEnd = Math.max(
-        0,
-        this.scrollFromEnd - this.viewportHeight,
-      );
+      this.scrollFromEnd = Math.max(0, this.scrollFromEnd - this.viewportHeight);
     }
     return "handled";
   }
@@ -79,22 +77,16 @@ export class AgentDetail implements DetailPane {
       });
       lines = transcript
         ? [...transcript.render(width)]
-        : (run.result.output || "(no output yet)")
-            .split("\n")
-            .map((line) => ` ${line}`);
+        : (run.result.output || "(no output yet)").split("\n").map((line) => ` ${line}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       lines = [this.theme.fg("warning", ` Transcript unavailable: ${message}`)];
     }
     if (run.result.progress.error) {
-      lines.push(
-        this.theme.fg("error", ` Error: ${run.result.progress.error}`),
-      );
+      lines.push(this.theme.fg("error", ` Error: ${run.result.progress.error}`));
     }
     if (run.result.progress.warning) {
-      lines.push(
-        this.theme.fg("warning", ` Warning: ${run.result.progress.warning}`),
-      );
+      lines.push(this.theme.fg("warning", ` Warning: ${run.result.progress.warning}`));
     }
     const hint = this.theme.fg(
       "dim",

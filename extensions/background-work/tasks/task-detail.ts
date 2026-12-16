@@ -1,14 +1,8 @@
 import { basename, dirname, join } from "node:path";
-import type {
-  KeybindingsManager,
-  Theme,
-} from "@earendil-works/pi-coding-agent";
-import {
-  Input,
-  matchesKey,
-  type TUI,
-  wrapTextWithAnsi,
-} from "@earendil-works/pi-tui";
+
+import type { KeybindingsManager, Theme } from "@earendil-works/pi-coding-agent";
+import { Input, matchesKey, type TUI, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+
 import { formatDuration } from "../duration.ts";
 import type { DetailPane, PaneView } from "../pane.ts";
 import { findLogMatch } from "./log-search.ts";
@@ -27,9 +21,7 @@ export function taskStatusLabel({ state, job }: TaskRow): string {
   const result = exitResult(job);
   switch (state) {
     case "exited":
-      return job.exitCode === 0
-        ? "Completed (exit 0)"
-        : `Failed${result ? ` (${result})` : ""}`;
+      return job.exitCode === 0 ? "Completed (exit 0)" : `Failed${result ? ` (${result})` : ""}`;
     case "failed":
       return "Failed to start";
     case "stopped":
@@ -54,10 +46,7 @@ export function canStop(row: TaskRow): boolean {
 }
 
 /** Asks for a stop; returns the error to show, if any. */
-export function requestStop(
-  row: TaskRow,
-  stop: (id: string) => boolean,
-): string | undefined {
+export function requestStop(row: TaskRow, stop: (id: string) => boolean): string | undefined {
   return stop(row.job.id)
     ? undefined
     : "Stop not accepted. The job has ended or runs in another Pi process.";
@@ -78,9 +67,7 @@ export class TaskDetail implements DetailPane {
   private commandOffset?: number;
   private commandScroll = 0;
   private logRows = 12;
-  private readonly viewport = new LogViewport((text, query) =>
-    this.highlight(text, query),
-  );
+  private readonly viewport = new LogViewport((text, query) => this.highlight(text, query));
   private searchInput?: Input;
   private searchDirection: 1 | -1 = 1;
   private searchQuery = "";
@@ -119,8 +106,7 @@ export class TaskDetail implements DetailPane {
   /** Takes the job's latest record and follows new output. */
   async update(row: TaskRow): Promise<void> {
     this.row = row;
-    if (this.viewport.following && !this.logBusy && !this.searchInput)
-      await this.loadLog();
+    if (this.viewport.following && !this.logBusy && !this.searchInput) await this.loadLog();
   }
 
   private async loadLog(anchor?: LogAnchor, atBottom = true): Promise<void> {
@@ -165,11 +151,7 @@ export class TaskDetail implements DetailPane {
     }
   }
 
-  private async search(
-    query: string,
-    start: number,
-    direction: 1 | -1,
-  ): Promise<void> {
+  private async search(query: string, start: number, direction: 1 | -1): Promise<void> {
     if (!query) return;
     this.viewport.pause();
     this.logRequest++;
@@ -179,20 +161,13 @@ export class TaskDetail implements DetailPane {
     this.searchRequest = request;
     this.searchStatus = "Searching…";
     try {
-      const match = await findLogMatch(
-        this.row.dir,
-        query,
-        start,
-        direction,
-        request.signal,
-      );
+      const match = await findLogMatch(this.row.dir, query, start, direction, request.signal);
       if (request.signal.aborted) return;
       this.searchLine = match?.line;
       this.searchStatus = match ? `Match on line ${match.line}` : "No matches";
       if (match) await this.loadLog({ after: match.offset }, false);
     } catch (error) {
-      if (!request.signal.aborted)
-        this.searchStatus = terminalText(String(error));
+      if (!request.signal.aborted) this.searchStatus = terminalText(String(error));
     } finally {
       if (this.searchRequest === request) this.searchRequest = undefined;
       if (!this.closed) this.tui.requestRender();
@@ -200,9 +175,7 @@ export class TaskDetail implements DetailPane {
   }
 
   private logQuery(): string {
-    return this.searchInput
-      ? terminalText(this.searchInput.getValue())
-      : this.searchQuery;
+    return this.searchInput ? terminalText(this.searchInput.getValue()) : this.searchQuery;
   }
 
   private highlight(line: string, query: string): string {
@@ -216,8 +189,7 @@ export class TaskDetail implements DetailPane {
 
   handleInput(data: string): "back" | "handled" {
     if (this.searchInput) {
-      if (this.keys.matches(data, "tui.select.cancel"))
-        this.searchInput = undefined;
+      if (this.keys.matches(data, "tui.select.cancel")) this.searchInput = undefined;
       else if (this.keys.matches(data, "tui.select.confirm")) {
         this.searchQuery = terminalText(this.searchInput.getValue());
         this.searchInput = undefined;
@@ -235,10 +207,8 @@ export class TaskDetail implements DetailPane {
     const up = this.keys.matches(data, "tui.select.up");
     const down = this.keys.matches(data, "tui.select.down");
     // Pi can reserve PageUp and PageDown for transcript scrolling.
-    const pageUp =
-      this.keys.matches(data, "tui.select.pageUp") || matchesKey(data, "u");
-    const pageDown =
-      this.keys.matches(data, "tui.select.pageDown") || matchesKey(data, "d");
+    const pageUp = this.keys.matches(data, "tui.select.pageUp") || matchesKey(data, "u");
+    const pageDown = this.keys.matches(data, "tui.select.pageDown") || matchesKey(data, "d");
     if (this.keys.matches(data, "tui.select.cancel")) return "back";
     if (matchesKey(data, "c")) {
       this.commandOffset = this.commandOffset === undefined ? 0 : undefined;
@@ -254,36 +224,24 @@ export class TaskDetail implements DetailPane {
             : down
               ? 1
               : 0;
-      this.commandOffset = Math.max(
-        0,
-        Math.min(this.commandScroll, this.commandOffset + step),
-      );
+      this.commandOffset = Math.max(0, Math.min(this.commandScroll, this.commandOffset + step));
     } else if (matchesKey(data, "w")) this.viewport.toggleWrap();
-    else if (
-      matchesKey(data, "/") ||
-      matchesKey(data, "?") ||
-      matchesKey(data, "shift+/")
-    ) {
+    else if (matchesKey(data, "/") || matchesKey(data, "?") || matchesKey(data, "shift+/")) {
       this.searchDirection = matchesKey(data, "/") ? 1 : -1;
       this.searchRequest?.abort();
       this.logRequest++;
       this.logBusy = false;
       this.searchInput = new Input();
       this.searchInput.focused = true;
-    } else if (
-      this.searchQuery &&
-      (matchesKey(data, "n") || matchesKey(data, "shift+n"))
-    ) {
+    } else if (this.searchQuery && (matchesKey(data, "n") || matchesKey(data, "shift+n"))) {
       const direction = matchesKey(data, "shift+n") ? -1 : 1;
       const start =
         this.searchLine === undefined
           ? this.viewport.firstVisibleLine()
           : this.searchLine + direction;
       void this.search(this.searchQuery, start, direction);
-    } else if (up || pageUp)
-      this.scrollLog(pageUp ? -this.viewport.scrollHeight : -1);
-    else if (down || pageDown)
-      this.scrollLog(pageDown ? this.viewport.scrollHeight : 1);
+    } else if (up || pageUp) this.scrollLog(pageUp ? -this.viewport.scrollHeight : -1);
+    else if (down || pageDown) this.scrollLog(pageDown ? this.viewport.scrollHeight : 1);
     else if (matchesKey(data, "end")) {
       this.searchRequest?.abort();
       this.searchStatus = undefined;
@@ -319,24 +277,16 @@ export class TaskDetail implements DetailPane {
     const commandOffset = Math.min(this.commandOffset ?? 0, this.commandScroll);
     if (expanded) this.commandOffset = commandOffset;
     lines.push(...command.slice(commandOffset, commandOffset + commandHeight));
-    lines.push(
-      `Log: …/${terminalText(join(basename(dirname(row.dir)), job.id, "output.log"))}`,
-    );
+    lines.push(`Log: …/${terminalText(join(basename(dirname(row.dir)), job.id, "output.log"))}`);
     this.logRows = Math.max(0, height - 6 - command.length);
     this.viewport.layout(width - 4, this.logRows, this.logQuery());
     const page = this.viewport.page;
     const position = this.viewport.following ? "following" : "paused";
-    const searchStatus =
-      this.searchStatus && !this.searchInput ? ` · ${this.searchStatus}` : "";
+    const searchStatus = this.searchStatus && !this.searchInput ? ` · ${this.searchStatus}` : "";
     const stop = canStop(row) ? " · x stop" : "";
     if (expanded && this.logRows === 0) {
-      const scroll = this.commandScroll
-        ? " · ↑↓ scroll command · u/d page"
-        : "";
-      return view(
-        lines,
-        this.theme.fg("dim", `c collapse command${scroll}${stop} · Esc back`),
-      );
+      const scroll = this.commandScroll ? " · ↑↓ scroll command · u/d page" : "";
+      return view(lines, this.theme.fg("dim", `c collapse command${scroll}${stop} · Esc back`));
     }
     if (!page) lines.push("Loading log…");
     else if (!page.lines.length) lines.push("No output yet.");

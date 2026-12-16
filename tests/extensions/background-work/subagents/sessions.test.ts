@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import {
   newSessionId,
   pruneSessions,
@@ -22,36 +23,17 @@ test("session ids carry the agent name", () => {
 });
 
 test("session names show the agent and the start of the task", () => {
-  assert.equal(
-    sessionName("scout", "  Find\n the parser "),
-    "scout: Find the parser",
-  );
-  assert.equal(
-    sessionName("scout", "x".repeat(70)),
-    `scout: ${"x".repeat(60)}…`,
-  );
+  assert.equal(sessionName("scout", "  Find\n the parser "), "scout: Find the parser");
+  assert.equal(sessionName("scout", "x".repeat(70)), `scout: ${"x".repeat(60)}…`);
 });
 
 test("new sessions get an id and name; resumed sessions open their file", () => {
   assert.deepEqual(
-    sessionArguments(
-      { kind: "new", id: "scout-0a1b2c3d", name: "scout: x" },
-      "/s",
-    ),
-    [
-      "--session-dir",
-      "/s",
-      "--session-id",
-      "scout-0a1b2c3d",
-      "--name",
-      "scout: x",
-    ],
+    sessionArguments({ kind: "new", id: "scout-0a1b2c3d", name: "scout: x" }, "/s"),
+    ["--session-dir", "/s", "--session-id", "scout-0a1b2c3d", "--name", "scout: x"],
   );
   assert.deepEqual(
-    sessionArguments(
-      { kind: "resume", id: "scout-0a1b2c3d", path: "/s/a.jsonl" },
-      "/s",
-    ),
+    sessionArguments({ kind: "resume", id: "scout-0a1b2c3d", path: "/s/a.jsonl" }, "/s"),
     ["--session-dir", "/s", "--session", "/s/a.jsonl"],
   );
 });

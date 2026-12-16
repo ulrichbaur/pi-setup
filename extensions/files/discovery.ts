@@ -1,6 +1,8 @@
 import { lstat, readdir, stat } from "node:fs/promises";
 import path from "node:path";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import type { PickerFile } from "./picker.ts";
 import { formatDisplayPath, parseGitStatusOutput } from "./utils.ts";
 
@@ -70,10 +72,7 @@ export async function discoverFiles(
         `Git status failed in ${gitRoot}: ${status.stderr.trim() || `exit ${status.code}`}`,
       );
     for (const record of parseGitStatusOutput(status.stdout)) {
-      statuses.set(
-        path.resolve(gitRoot, record.path),
-        record.status.replace(/\s/g, ""),
-      );
+      statuses.set(path.resolve(gitRoot, record.path), record.status.replace(/\s/g, ""));
     }
     candidates = [
       ...new Set([

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import {
   NOTICE_TYPE,
   noticeText,
@@ -26,12 +28,8 @@ function row(fields: Partial<Job>): TaskRow {
 }
 
 test("each outcome reads as one sentence with the job's details", () => {
-  const first = (fields: Partial<Job>) =>
-    noticeText(row(fields), "00112", "").split("\n")[0];
-  assert.equal(
-    first({ label: "Build" }),
-    "Background task (Build) completed · exit 0.",
-  );
+  const first = (fields: Partial<Job>) => noticeText(row(fields), "00112", "").split("\n")[0];
+  assert.equal(first({ label: "Build" }), "Background task (Build) completed · exit 0.");
   assert.equal(first({ exitCode: 2 }), "Background task failed · exit 2.");
   assert.equal(
     first({ state: "failed", startedAt: undefined, exitCode: undefined }),
@@ -41,10 +39,7 @@ test("each outcome reads as one sentence with the job's details", () => {
     first({ state: "timed_out", exitCode: null, signal: "SIGKILL" }),
     "Background task timed out · SIGKILL.",
   );
-  assert.equal(
-    first({ state: "stopped", exitCode: undefined }),
-    "Background task stopped.",
-  );
+  assert.equal(first({ state: "stopped", exitCode: undefined }), "Background task stopped.");
   assert.equal(
     first({ state: "interrupted", exitCode: undefined }),
     "Background task interrupted when Pi closed.",
@@ -57,18 +52,16 @@ test("each outcome reads as one sentence with the job's details", () => {
 });
 
 test("a notice ends with the tail of the job's output", () => {
-  assert.deepEqual(
-    noticeText(row({}), "00112", "3 passed\n1 failed").split("\n").slice(3),
-    ["End of output:", "3 passed", "1 failed"],
-  );
+  assert.deepEqual(noticeText(row({}), "00112", "3 passed\n1 failed").split("\n").slice(3), [
+    "End of output:",
+    "3 passed",
+    "1 failed",
+  ]);
 });
 
 test("one notice carries several jobs and the turn choice", () => {
   const sent: Parameters<ExtensionAPI["sendMessage"]>[] = [];
-  const pi = { sendMessage: (...args) => sent.push(args) } as Pick<
-    ExtensionAPI,
-    "sendMessage"
-  >;
+  const pi = { sendMessage: (...args) => sent.push(args) } as Pick<ExtensionAPI, "sendMessage">;
   sendTaskNotice(pi, [], true);
   assert.equal(sent.length, 0);
   sendTaskNotice(
@@ -82,9 +75,6 @@ test("one notice carries several jobs and the turn choice", () => {
   const [[message, options]] = sent;
   assert.equal(message.customType, NOTICE_TYPE);
   assert.deepEqual(message.details, { jobIds: ["a", "b"] });
-  assert.match(
-    String(message.content),
-    /completed[\s\S]*first\n\n[\s\S]*stopped[\s\S]*second$/,
-  );
+  assert.match(String(message.content), /completed[\s\S]*first\n\n[\s\S]*stopped[\s\S]*second$/);
   assert.deepEqual(options, { deliverAs: "steer", triggerTurn: false });
 });

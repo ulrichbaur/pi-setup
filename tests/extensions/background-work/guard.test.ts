@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import {
   registerGuards,
   runningWork,
@@ -30,8 +32,7 @@ function setup(work: { jobs: number; subagents: number }, answer: boolean) {
       },
     },
   });
-  const fire = (event: string, hasUI = true) =>
-    handlers[event]({ type: event }, ctx(hasUI));
+  const fire = (event: string, hasUI = true) => handlers[event]({ type: event }, ctx(hasUI));
   return { fire, dialogs };
 }
 
@@ -46,10 +47,7 @@ test("running work counts jobs and background subagents only", () => {
   runs.add(finished);
   const jobs = { active: () => [{}, {}] } as unknown as JobRegistry;
   assert.deepEqual(
-    runningWork(
-      { registry: jobs, root: () => "/" },
-      { registry: runs, hideThinking: () => false },
-    ),
+    runningWork({ registry: jobs, root: () => "/" }, { registry: runs, hideThinking: () => false }),
     { jobs: 2, subagents: 1 },
   );
   assert.deepEqual(runningWork(undefined, undefined), {
@@ -59,10 +57,7 @@ test("running work counts jobs and background subagents only", () => {
 });
 
 test("the work reads as words", () => {
-  assert.equal(
-    workText({ jobs: 2, subagents: 1 }),
-    "2 shell jobs and 1 subagent",
-  );
+  assert.equal(workText({ jobs: 2, subagents: 1 }), "2 shell jobs and 1 subagent");
   assert.equal(workText({ jobs: 1, subagents: 0 }), "1 shell job");
   assert.equal(workText({ jobs: 0, subagents: 3 }), "3 subagents");
   assert.equal(workText({ jobs: 0, subagents: 0 }), "");

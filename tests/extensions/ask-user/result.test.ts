@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  COMMENT_HINT,
-  isDetails,
-  submittedText,
-} from "../../../extensions/ask-user/result.ts";
+
+import { COMMENT_HINT, isDetails, submittedText } from "../../../extensions/ask-user/result.ts";
 
 test("the result lists selections, comments, and unanswered questions", () => {
   const text = submittedText([
@@ -39,9 +36,7 @@ test("the result lists selections, comments, and unanswered questions", () => {
 });
 
 test("the chat hint appears only when a comment exists", () => {
-  const text = submittedText([
-    { header: "Storage", question: "Where?", selected: ["Disk"] },
-  ]);
+  const text = submittedText([{ header: "Storage", question: "Where?", selected: ["Disk"] }]);
   assert.equal(text, "1. Storage: Where?\n   Selected: Disk");
 });
 

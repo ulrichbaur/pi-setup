@@ -6,16 +6,11 @@ import { getAgentDir, SettingsManager } from "@earendil-works/pi-coding-agent";
  * Settings are read on each call, from the directory the subagent runs in,
  * so project settings and later changes apply as they do in Pi.
  */
-export function settingsThinkingLevel(
-  model: string,
-  cwd: string,
-): string | undefined {
+export function settingsThinkingLevel(model: string, cwd: string): string | undefined {
   const slash = model.indexOf("/");
   const settings = SettingsManager.create(cwd, getAgentDir());
   return (
-    settings.getModelThinkingLevel(
-      model.slice(0, slash),
-      model.slice(slash + 1),
-    ) ?? settings.getDefaultThinkingLevel()
+    settings.getModelThinkingLevel(model.slice(0, slash), model.slice(slash + 1)) ??
+    settings.getDefaultThinkingLevel()
   );
 }

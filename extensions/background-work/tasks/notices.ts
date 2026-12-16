@@ -1,5 +1,7 @@
 import { join } from "node:path";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import { exitResult } from "./status.ts";
 import { type TaskRow, terminalText } from "./task-store.ts";
 
@@ -21,11 +23,7 @@ function outcome({ job, state }: TaskRow): string {
 }
 
 /** The notice for one job, ending with the tail of its log. */
-export function noticeText(
-  row: TaskRow,
-  shortId: string,
-  tail: string,
-): string {
+export function noticeText(row: TaskRow, shortId: string, tail: string): string {
   const { job, dir } = row;
   const label = job.label && terminalText(job.label).trim().slice(0, 120);
   const exit = exitResult(job);
@@ -50,9 +48,7 @@ export function sendTaskNotice(
   pi.sendMessage(
     {
       customType: NOTICE_TYPE,
-      content: rows
-        .map(({ row, shortId, tail }) => noticeText(row, shortId, tail))
-        .join("\n\n"),
+      content: rows.map(({ row, shortId, tail }) => noticeText(row, shortId, tail)).join("\n\n"),
       display: true,
       details: { jobIds: rows.map(({ row }) => row.job.id) },
     },

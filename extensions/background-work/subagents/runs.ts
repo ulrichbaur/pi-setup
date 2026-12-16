@@ -18,9 +18,7 @@ type StopSource = "user" | "parent";
 export class RunStop extends Error {
   readonly by: StopSource;
   constructor(by: StopSource) {
-    super(
-      by === "parent" ? "Stopped by the parent agent" : "Stopped by the user",
-    );
+    super(by === "parent" ? "Stopped by the parent agent" : "Stopped by the user");
     this.by = by;
   }
 }
@@ -60,9 +58,7 @@ export class RunRegistry {
   }
 
   active(sessionId: string): SubagentRun | undefined {
-    return this.runs.find(
-      (run) => isActive(run) && run.result.sessionId === sessionId,
-    );
+    return this.runs.find((run) => isActive(run) && run.result.sessionId === sessionId);
   }
 
   /**
@@ -81,10 +77,7 @@ export class RunRegistry {
     if (session === undefined) throw new Error("Pass runId or session.");
     const runs = background.filter((run) => run.result.sessionId === session);
     const run = runs.find(isActive) ?? runs[0];
-    if (!run)
-      throw new Error(
-        `Unknown background subagent run for session: ${session}`,
-      );
+    if (!run) throw new Error(`Unknown background subagent run for session: ${session}`);
     return run;
   }
 

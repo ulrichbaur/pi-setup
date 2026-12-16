@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import type { Theme } from "@earendil-works/pi-coding-agent";
+
 import {
   combinedText,
   resultText,
@@ -17,10 +19,7 @@ test("a question to the parent tells it how to answer", () => {
     "The subagent asks: Which database?\nAnswer it by continuing the subagent: call subagent with session scout-00000001 and your answer as the task.\n\nSession: scout-00000001",
   );
   run.result.output = "Mapped the parser.";
-  assert.match(
-    resultText(run.result),
-    /^Mapped the parser\.\n\nThe subagent asks:/,
-  );
+  assert.match(resultText(run.result), /^Mapped the parser\.\n\nThe subagent asks:/);
 });
 
 test("each status has its own icon, and a timeout is a warning", () => {
@@ -28,18 +27,8 @@ test("each status has its own icon, and a timeout is a warning", () => {
     fg: (color: string, text: string) => `${color}:${text}`,
   } as unknown as Theme;
   const icons = (
-    [
-      "pending",
-      "running",
-      "completed",
-      "timed_out",
-      "failed",
-      "stopped",
-      "interrupted",
-    ] as const
-  ).map((status) =>
-    statusIcon(fakeRun("scout-00000001", status).result, theme),
-  );
+    ["pending", "running", "completed", "timed_out", "failed", "stopped", "interrupted"] as const
+  ).map((status) => statusIcon(fakeRun("scout-00000001", status).result, theme));
   assert.deepEqual(icons, [
     "dim:○",
     "warning:⟳",
@@ -52,13 +41,13 @@ test("each status has its own icon, and a timeout is a warning", () => {
 });
 
 test("parallel headings mark every run that did not complete", () => {
-  const results = (
-    ["completed", "failed", "timed_out", "stopped", "interrupted"] as const
-  ).map((status) => {
-    const { result } = fakeRun("scout-00000001", status);
-    result.output = "Output.";
-    return result;
-  });
+  const results = (["completed", "failed", "timed_out", "stopped", "interrupted"] as const).map(
+    (status) => {
+      const { result } = fakeRun("scout-00000001", status);
+      result.output = "Output.";
+      return result;
+    },
+  );
   const headings = combinedText({ mode: "parallel", results })
     .split("\n")
     .filter((line) => line.startsWith("## "));

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import {
   interruptedResults,
   resultKey,
@@ -41,20 +42,13 @@ test("saved tool results and delivered messages become finished runs", () => {
       customType: TYPE,
       details: {
         mode: "single",
-        results: [
-          { ...result("worker-00000002", "completed"), runId: "run-2" },
-          { agent: 1 },
-        ],
+        results: [{ ...result("worker-00000002", "completed"), runId: "run-2" }, { agent: 1 }],
       },
     },
     { type: "custom_message", customType: "other", details: {} },
   ]);
   assert.deepEqual(
-    runs.map(({ result }) => [
-      result.sessionId,
-      result.progress.status,
-      result.progress.error,
-    ]),
+    runs.map(({ result }) => [result.sessionId, result.progress.status, result.progress.error]),
     [
       ["scout-00000001", "completed", undefined],
       ["worker-00000003", "interrupted", "Interrupted when its session closed"],
@@ -107,16 +101,13 @@ test("interrupted launches report whether their session can be continued", () =>
       type: "custom_message",
       customType: TYPE,
       details: {
-        results: [
-          { ...result("scout-00000003", "completed"), runId: "delivered" },
-        ],
+        results: [{ ...result("scout-00000003", "completed"), runId: "delivered" }],
       },
     },
   ]);
   const results = interruptedResults(
     runs,
-    (sessionId) =>
-      sessionId === "scout-00000001" ? "/missing/session.jsonl" : undefined,
+    (sessionId) => (sessionId === "scout-00000001" ? "/missing/session.jsonl" : undefined),
     () => undefined,
   );
   assert.deepEqual(
@@ -132,10 +123,7 @@ test("interrupted launches report whether their session can be continued", () =>
   );
   assert.match(results[1].output, /No subagent session was saved/);
   assert.equal(results[1].progress.lastMessage, results[1].output);
-  assert.equal(
-    results[0].progress.error,
-    "Interrupted when its session closed",
-  );
+  assert.equal(results[0].progress.error, "Interrupted when its session closed");
 });
 
 test("an interrupted run's usage is its newest recorded one, else the saved one", () => {
@@ -156,10 +144,7 @@ test("an interrupted run's usage is its newest recorded one, else the saved one"
   const runs = savedRuns([
     toolResult("subagent", {
       background: true,
-      results: [
-        launch("scout-00000001", "recorded"),
-        launch("scout-00000002", "unrecorded"),
-      ],
+      results: [launch("scout-00000001", "recorded"), launch("scout-00000002", "unrecorded")],
     }),
   ]);
   const recorded = { ...saved, cost: 0.02, turns: 2 };

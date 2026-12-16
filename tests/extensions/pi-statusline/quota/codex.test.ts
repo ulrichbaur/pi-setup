@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import {
   createCodexQuotaAdapter,
   normalizeCodexUsage,
@@ -62,10 +63,7 @@ test("Codex adapter reports an unusable login without fetching", async (t) => {
     contextWithToken("  "),
     contextWithToken(jwt({ sub: "no account claim" })),
   ]) {
-    assert.equal(
-      (await adapter.getQuota(ctx))?.error,
-      "codex: no usable login, re-run pi login",
-    );
+    assert.equal((await adapter.getQuota(ctx))?.error, "codex: no usable login, re-run pi login");
   }
 });
 
@@ -94,10 +92,7 @@ test("Codex adapter sends the registry token and its account ID", async (t) => {
 });
 
 /** Replaces fetch for one test and restores it afterwards. */
-function stubFetch(
-  t: { after: (fn: () => void) => void },
-  reply: () => Promise<Response>,
-): void {
+function stubFetch(t: { after: (fn: () => void) => void }, reply: () => Promise<Response>): void {
   const originalFetch = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = originalFetch;
@@ -109,11 +104,7 @@ test("Codex returns an error status for failures a retry cannot fix", async (t) 
   const adapter = createCodexQuotaAdapter();
   const ctx = contextWithToken(TOKEN);
 
-  stubFetch(
-    t,
-    async () =>
-      ({ ok: true, json: async () => ({ unexpected: true }) }) as Response,
-  );
+  stubFetch(t, async () => ({ ok: true, json: async () => ({ unexpected: true }) }) as Response);
   assert.equal(
     (await adapter.getQuota(ctx))?.error,
     "codex: no usage parsed, response shape may have changed",
@@ -121,12 +112,8 @@ test("Codex returns an error status for failures a retry cannot fix", async (t) 
 
   // A retired URL answers 404, so one 401 means the login was rejected.
   let calls = 0;
-  globalThis.fetch = async () =>
-    ({ ok: false, status: calls++ === 0 ? 404 : 401 }) as Response;
-  assert.equal(
-    (await adapter.getQuota(ctx))?.error,
-    "codex: login rejected, re-run pi login",
-  );
+  globalThis.fetch = async () => ({ ok: false, status: calls++ === 0 ? 404 : 401 }) as Response;
+  assert.equal((await adapter.getQuota(ctx))?.error, "codex: login rejected, re-run pi login");
 });
 
 test("Codex throws for failures that may pass, so the cache retries", async (t) => {

@@ -1,13 +1,6 @@
-import type {
-  KeybindingsManager,
-  Theme,
-} from "@earendil-works/pi-coding-agent";
-import {
-  matchesKey,
-  type TUI,
-  truncateToWidth,
-  visibleWidth,
-} from "@earendil-works/pi-tui";
+import type { KeybindingsManager, Theme } from "@earendil-works/pi-coding-agent";
+import { matchesKey, type TUI, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+
 import type { DetailPane } from "./pane.ts";
 import {
   buildSections,
@@ -72,13 +65,9 @@ export class BackgroundView {
     this.selected = this.items()[0]?.key;
     if (openKey) this.open(openKey);
     if (sources.tasks)
-      this.unsubscribe.push(
-        sources.tasks.registry.subscribe(() => void this.reload()),
-      );
+      this.unsubscribe.push(sources.tasks.registry.subscribe(() => void this.reload()));
     if (sources.subagents)
-      this.unsubscribe.push(
-        sources.subagents.registry.subscribe(() => this.tui.requestRender()),
-      );
+      this.unsubscribe.push(sources.subagents.registry.subscribe(() => this.tui.requestRender()));
     // Elapsed times move, and an open log follows new output.
     this.timer = setInterval(() => this.tick(), TICK_MS);
     this.timer.unref();
@@ -152,22 +141,13 @@ export class BackgroundView {
       const pane = new TaskDetail(this.tui, this.theme, this.keys, item.row, {
         stop: (id) => tasks.registry.stop(id),
         refresh: () => this.reload(),
-        displayId: (id) =>
-          this.snapshot ? displayJobId(id, this.snapshot) : id,
+        displayId: (id) => (this.snapshot ? displayJobId(id, this.snapshot) : id),
       });
       this.detail = { item, pane };
     } else if (item.kind === "agent" && subagents) {
       const latest = () =>
-        sessionRows(subagents.registry.list()).find((run) =>
-          sameSession(run, item.run),
-        );
-      const pane = new AgentDetail(
-        this.tui,
-        this.theme,
-        subagents.registry,
-        latest,
-        subagents,
-      );
+        sessionRows(subagents.registry.list()).find((run) => sameSession(run, item.run));
+      const pane = new AgentDetail(this.tui, this.theme, subagents.registry, latest, subagents);
       this.detail = { item, pane };
     }
   }
@@ -201,10 +181,8 @@ export class BackgroundView {
     const up = this.keys.matches(data, "tui.select.up");
     const down = this.keys.matches(data, "tui.select.down");
     // Pi can reserve PageUp and PageDown for transcript scrolling.
-    const pageUp =
-      this.keys.matches(data, "tui.select.pageUp") || matchesKey(data, "u");
-    const pageDown =
-      this.keys.matches(data, "tui.select.pageDown") || matchesKey(data, "d");
+    const pageUp = this.keys.matches(data, "tui.select.pageUp") || matchesKey(data, "u");
+    const pageDown = this.keys.matches(data, "tui.select.pageDown") || matchesKey(data, "d");
     if (this.keys.matches(data, "tui.select.cancel")) {
       this.dispose();
       this.done();
@@ -217,22 +195,16 @@ export class BackgroundView {
       if (item) this.stop(item);
     } else if (up || down || pageUp || pageDown) {
       const step = pageUp ? -8 : pageDown ? 8 : up ? -1 : 1;
-      this.selected =
-        items[Math.max(0, Math.min(items.length - 1, index + step))]?.key;
+      this.selected = items[Math.max(0, Math.min(items.length - 1, index + step))]?.key;
     } else if (this.selected && this.keys.matches(data, "tui.select.confirm")) {
       this.open(this.selected);
     }
     this.tui.requestRender();
   }
 
-  private rowLine(
-    item: Item,
-    widths: { id: number; status: number },
-    selected: boolean,
-  ): string {
+  private rowLine(item: Item, widths: { id: number; status: number }, selected: boolean): string {
     const status = itemStatus(item);
-    const accent = (text: string) =>
-      selected ? this.theme.fg("accent", text) : text;
+    const accent = (text: string) => (selected ? this.theme.fg("accent", text) : text);
     const statusText = status.text.padEnd(widths.status);
     return [
       accent(`${selected ? ">" : " "} ${item.kind.padEnd(5)}`),
@@ -245,17 +217,10 @@ export class BackgroundView {
   private list(height: number): { lines: string[]; hint: string } {
     const sections = this.sections();
     const items = sectionItems(sections);
-    if (!items.some((item) => item.key === this.selected))
-      this.selected = items[0]?.key;
+    if (!items.some((item) => item.key === this.selected)) this.selected = items[0]?.key;
     const widths = {
-      id: Math.min(
-        24,
-        Math.max(0, ...items.map((item) => item.shortId.length)),
-      ),
-      status: Math.min(
-        32,
-        Math.max(0, ...items.map((item) => itemStatus(item).text.length)),
-      ),
+      id: Math.min(24, Math.max(0, ...items.map((item) => item.shortId.length))),
+      status: Math.min(32, Math.max(0, ...items.map((item) => itemStatus(item).text.length))),
     };
     const body: string[] = [];
     let selectedLine = 0;
@@ -274,23 +239,15 @@ export class BackgroundView {
 
     const head = [
       this.theme.fg("accent", "Background work"),
-      ...this.sources.unavailable.map((message) =>
-        this.theme.fg("error", terminalText(message)),
-      ),
+      ...this.sources.unavailable.map((message) => this.theme.fg("error", terminalText(message))),
     ];
     if (!items.length) head.push("No background work in this session.");
     // The title, the hints, and an error line take a row each.
     const room = Math.max(1, height - head.length - 2);
-    const start = Math.max(
-      0,
-      Math.min(selectedLine - Math.floor(room / 2), body.length - room),
-    );
+    const start = Math.max(0, Math.min(selectedLine - Math.floor(room / 2), body.length - room));
     return {
       lines: [...head, ...body.slice(start, start + room)],
-      hint: this.theme.fg(
-        "dim",
-        "↑↓ select · Enter details · x stop · Esc close",
-      ),
+      hint: this.theme.fg("dim", "↑↓ select · Enter details · x stop · Esc close"),
     };
   }
 
@@ -310,18 +267,10 @@ export class BackgroundView {
     if (this.error) notice = { text: this.error, error: true };
     else if (!notice && unreadable) notice = { text: unreadable, error: true };
     if (width < 5) {
-      return [...lines, hint]
-        .slice(0, height)
-        .map((line) => truncateToWidth(line, width));
+      return [...lines, hint].slice(0, height).map((line) => truncateToWidth(line, width));
     }
     const footer = notice
-      ? [
-          this.theme.fg(
-            notice.error ? "error" : "dim",
-            terminalText(notice.text),
-          ),
-          hint,
-        ]
+      ? [this.theme.fg(notice.error ? "error" : "dim", terminalText(notice.text)), hint]
       : [hint];
     const bodyHeight = height - 2 - footer.length;
     const content = lines.slice(0, bodyHeight);
@@ -333,9 +282,7 @@ export class BackgroundView {
       border(`╭${horizontal}╮`),
       ...[...content, ...footer].map((line) => {
         const text = truncateToWidth(line, innerWidth);
-        const padding = " ".repeat(
-          Math.max(0, innerWidth - visibleWidth(text)),
-        );
+        const padding = " ".repeat(Math.max(0, innerWidth - visibleWidth(text)));
         return `${border("│")} ${text}${padding} ${border("│")}`;
       }),
       border(`╰${horizontal}╯`),

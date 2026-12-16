@@ -1,21 +1,13 @@
-import type {
-  AgentToolResult,
-  Theme,
-  ToolDefinition,
-} from "@earendil-works/pi-coding-agent";
+import type { AgentToolResult, Theme, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { type Component, Text } from "@earendil-works/pi-tui";
+
 import { isDetails } from "./result.ts";
 import { isCurrentCall, isPiAskCall, piAskPrompts } from "./schema.ts";
 
-type ToolRenderContext = Parameters<
-  NonNullable<ToolDefinition["renderCall"]>
->[2];
+type ToolRenderContext = Parameters<NonNullable<ToolDefinition["renderCall"]>>[2];
 
 function textComponent(context: ToolRenderContext, value: string): Component {
-  const text =
-    context.lastComponent instanceof Text
-      ? context.lastComponent
-      : new Text("", 0, 0);
+  const text = context.lastComponent instanceof Text ? context.lastComponent : new Text("", 0, 0);
   text.setText(value);
   return text;
 }
@@ -36,11 +28,7 @@ export function callLines(args: unknown, theme: Theme): string[] {
   return [theme.fg("warning", "  unrecognized format")];
 }
 
-export function renderCall(
-  args: unknown,
-  theme: Theme,
-  context: ToolRenderContext,
-): Component {
+export function renderCall(args: unknown, theme: Theme, context: ToolRenderContext): Component {
   const title = theme.fg("toolTitle", theme.bold("ask_user"));
   // Calls loaded from a saved session also report incomplete arguments,
   // so only arguments that match neither format count as still streaming.
@@ -52,9 +40,7 @@ export function renderCall(
 }
 
 function contentText(result: AgentToolResult<unknown>): string {
-  return result.content
-    .map((part) => (part.type === "text" ? part.text : ""))
-    .join("\n");
+  return result.content.map((part) => (part.type === "text" ? part.text : "")).join("\n");
 }
 
 /** The lines that show a result. */
@@ -96,8 +82,5 @@ export function renderResult(
   if (context.isPartial) {
     return textComponent(context, theme.fg("muted", "Waiting for answers…"));
   }
-  return textComponent(
-    context,
-    resultLines(result, context.isError, theme).join("\n"),
-  );
+  return textComponent(context, resultLines(result, context.isError, theme).join("\n"));
 }

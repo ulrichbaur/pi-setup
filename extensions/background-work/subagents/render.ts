@@ -1,8 +1,6 @@
-import {
-  type ExtensionContext,
-  getMarkdownTheme,
-} from "@earendil-works/pi-coding-agent";
+import { type ExtensionContext, getMarkdownTheme } from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
+
 import { formatCost } from "../../../lib/subagent-cost.ts";
 import { type TranscriptDisplay, transcriptView } from "./transcript-view.ts";
 import type { AgentResult, SubagentDetails } from "./types.ts";
@@ -44,9 +42,7 @@ export function statusLabel(result: AgentResult): string {
   return result.progress.status.replaceAll("_", " ");
 }
 
-const STATUS_HEADINGS: Partial<
-  Record<AgentResult["progress"]["status"], string>
-> = {
+const STATUS_HEADINGS: Partial<Record<AgentResult["progress"]["status"], string>> = {
   failed: " (FAILED)",
   timed_out: " (TIMED OUT)",
   stopped: " (STOPPED)",
@@ -68,9 +64,7 @@ function renderAgent(
       0,
     ),
   );
-  const task = expanded
-    ? result.task
-    : result.task.replace(/\s+/g, " ").slice(0, 160);
+  const task = expanded ? result.task : result.task.replace(/\s+/g, " ").slice(0, 160);
 
   if (expanded) {
     let transcript: Container | undefined;
@@ -88,23 +82,15 @@ function renderAgent(
     }
     if (unavailable) {
       container.addChild(
-        new Text(
-          theme.fg("warning", `Transcript unavailable: ${unavailable}`),
-          0,
-          0,
-        ),
+        new Text(theme.fg("warning", `Transcript unavailable: ${unavailable}`), 0, 0),
       );
     }
   }
   container.addChild(new Text(theme.fg("dim", `Task: ${task}`), 0, 0));
 
-  const tools = expanded
-    ? result.progress.recentTools
-    : result.progress.recentTools.slice(-5);
+  const tools = expanded ? result.progress.recentTools : result.progress.recentTools.slice(-5);
   for (const tool of tools) {
-    container.addChild(
-      new Text(theme.fg("muted", `  ${tool.tool}: ${tool.args}`), 0, 0),
-    );
+    container.addChild(new Text(theme.fg("muted", `  ${tool.tool}: ${tool.args}`), 0, 0));
   }
   if (result.progress.currentTool) {
     container.addChild(
@@ -121,15 +107,11 @@ function renderAgent(
   if (expanded && result.output && result.progress.status !== "running") {
     container.addChild(new Spacer(1));
     if (result.progress.status === "timed_out") {
-      container.addChild(
-        new Text(theme.fg("warning", "Partial output:"), 0, 0),
-      );
+      container.addChild(new Text(theme.fg("warning", "Partial output:"), 0, 0));
     }
     container.addChild(new Markdown(result.output, 0, 0, getMarkdownTheme()));
   } else if (result.progress.lastMessage) {
-    container.addChild(
-      new Text(theme.fg("text", result.progress.lastMessage), 0, 0),
-    );
+    container.addChild(new Text(theme.fg("text", result.progress.lastMessage), 0, 0));
   }
   addFooter(container, result, theme, expanded);
   return container;
@@ -142,32 +124,18 @@ function addFooter(
   showSession = true,
 ): void {
   if (result.progress.error) {
-    container.addChild(
-      new Text(theme.fg("error", `Error: ${result.progress.error}`), 0, 0),
-    );
+    container.addChild(new Text(theme.fg("error", `Error: ${result.progress.error}`), 0, 0));
   }
   if (result.progress.warning) {
-    container.addChild(
-      new Text(
-        theme.fg("warning", `Warning: ${result.progress.warning}`),
-        0,
-        0,
-      ),
-    );
+    container.addChild(new Text(theme.fg("warning", `Warning: ${result.progress.warning}`), 0, 0));
   }
   if (result.question) {
     container.addChild(
-      new Text(
-        theme.fg("warning", `? Asks the parent: ${result.question}`),
-        0,
-        0,
-      ),
+      new Text(theme.fg("warning", `? Asks the parent: ${result.question}`), 0, 0),
     );
   }
   if (showSession && result.sessionFile) {
-    container.addChild(
-      new Text(theme.fg("dim", `Session: ${result.sessionFile}`), 0, 0),
-    );
+    container.addChild(new Text(theme.fg("dim", `Session: ${result.sessionFile}`), 0, 0));
   }
 }
 
@@ -205,8 +173,7 @@ export function combinedText(details: SubagentDetails): string {
 
 /** The text the parent model receives when a run passes its budget. */
 export function overrunText(result: AgentResult, budgetMs: number): string {
-  const { currentTool, currentToolArgs, recentTools, toolCount } =
-    result.progress;
+  const { currentTool, currentToolArgs, recentTools, toolCount } = result.progress;
   const last = recentTools.at(-1);
   const activity = currentTool
     ? `It has used ${toolCount} tools and is running ${currentTool}: ${currentToolArgs ?? ""}`
@@ -222,9 +189,7 @@ export function overrunText(result: AgentResult, budgetMs: number): string {
 }
 
 export function backgroundText(results: AgentResult[]): string {
-  const ids = results
-    .map((result) => `${result.sessionId} (run ID: ${result.runId})`)
-    .join(", ");
+  const ids = results.map((result) => `${result.sessionId} (run ID: ${result.runId})`).join(", ");
   return `Started in the background: ${ids}. Each run sends a message when it ends; if your next step needs a result, end your turn without a tool call. Use subagent_status for an on-demand check, not to poll for results. The user can follow it with /tasks.`;
 }
 
@@ -245,31 +210,17 @@ export function renderDetails(
         ),
       );
       container.addChild(
-        new Text(
-          theme.fg(
-            "dim",
-            `Task: ${result.task.replace(/\s+/g, " ").slice(0, 160)}`,
-          ),
-          0,
-          0,
-        ),
+        new Text(theme.fg("dim", `Task: ${result.task.replace(/\s+/g, " ").slice(0, 160)}`), 0, 0),
       );
     }
-    container.addChild(
-      new Text(theme.fg("dim", "Follow it with /tasks."), 0, 0),
-    );
+    container.addChild(new Text(theme.fg("dim", "Follow it with /tasks."), 0, 0));
     return container;
   }
   if (details.mode === "parallel") {
-    const done = details.results.filter(
-      (item) => item.progress.status === "completed",
-    ).length;
+    const done = details.results.filter((item) => item.progress.status === "completed").length;
     container.addChild(
       new Text(
-        theme.fg(
-          "toolTitle",
-          theme.bold(`parallel ${done}/${details.results.length}`),
-        ),
+        theme.fg("toolTitle", theme.bold(`parallel ${done}/${details.results.length}`)),
         0,
         0,
       ),

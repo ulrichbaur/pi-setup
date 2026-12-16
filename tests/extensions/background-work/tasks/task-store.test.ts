@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { appendFile, mkdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import {
   type Job,
   jobDir,
@@ -51,10 +52,7 @@ test("a session lists only its own jobs", async () => {
 
 test("large logs can be paged backward and forward, and terminal controls are stripped", async () => {
   await withTempDir("background-output-", async (dir) => {
-    const lines = Array.from(
-      { length: 2000 },
-      (_, i) => `${i}: ${"output".repeat(14)}`,
-    );
+    const lines = Array.from({ length: 2000 }, (_, i) => `${i}: ${"output".repeat(14)}`);
     await writeFile(join(dir, "output.log"), `${lines.join("\n")}\n`);
     const index = new LogLineIndex();
     const tail = await readLogPage(dir, undefined, index);
@@ -73,10 +71,7 @@ test("large logs can be paged backward and forward, and terminal controls are st
     const grown = await readLogPage(dir, undefined, index);
     assert.equal(grown.totalLines, 2002);
     assert.deepEqual(grown.lines.slice(-2), ["partial line", ""]);
-    assert.equal(
-      terminalText("\u001b[31mred\u001b[0m\ttext\r\u0007"),
-      "red    text",
-    );
+    assert.equal(terminalText("\u001b[31mred\u001b[0m\ttext\r\u0007"), "red    text");
   });
 });
 
@@ -108,10 +103,7 @@ test("jobs Pi never saw end become interrupted and are announced once", async ()
     const owns = (jobId: string) => jobId === ids.owned;
     const { rows, errors } = await interruptedTasks(root, session, owns);
     assert.deepEqual(errors, []);
-    assert.deepEqual(rows.map((row) => row.job.id).sort(), [
-      ids.lost,
-      ids.byWorker,
-    ]);
+    assert.deepEqual(rows.map((row) => row.job.id).sort(), [ids.lost, ids.byWorker]);
     // A lost job ends at its last output.
     const saved = readJob(lost);
     assert.equal(saved.state, "interrupted");
@@ -132,10 +124,8 @@ test("jobs Pi never saw end become interrupted and are announced once", async ()
 
 test("running jobs come first, then history from the newest end", async () => {
   await withTempDir("background-order-", async (root) => {
-    const at = (second: number) =>
-      `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z`;
-    const id = (n: number) =>
-      `${n}${n}${n}${n}${n}${n}${n}${n}-0000-4000-8000-000000000000`;
+    const at = (second: number) => `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z`;
+    const id = (n: number) => `${n}${n}${n}${n}${n}${n}${n}${n}-0000-4000-8000-000000000000`;
     record(root, id(1), {
       state: "exited",
       createdAt: at(0),

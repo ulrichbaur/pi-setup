@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import {
   DEFAULT_CONFIG,
   parseSubagentConfig,
@@ -13,10 +14,7 @@ test("accepts inherited and preferred subagent models", () => {
       agents: {
         scout: {},
         worker: {
-          models: [
-            "openai-codex/gpt-5.6-luna",
-            "opencode-go/deepseek-v4-flash",
-          ],
+          models: ["openai-codex/gpt-5.6-luna", "opencode-go/deepseek-v4-flash"],
         },
       },
     }),
@@ -29,10 +27,7 @@ test("accepts inherited and preferred subagent models", () => {
       agents: {
         scout: { models: [] },
         worker: {
-          models: [
-            "openai-codex/gpt-5.6-luna",
-            "opencode-go/deepseek-v4-flash",
-          ],
+          models: ["openai-codex/gpt-5.6-luna", "opencode-go/deepseek-v4-flash"],
         },
       },
     },
@@ -41,29 +36,22 @@ test("accepts inherited and preferred subagent models", () => {
 
 test("fills omitted subagent config fields with defaults", () => {
   assert.deepEqual(parseSubagentConfig({}), DEFAULT_CONFIG);
-  assert.deepEqual(
-    parseSubagentConfig({ agents: { worker: { models: ["a/b"] } } }),
-    {
-      maxConcurrency: DEFAULT_CONFIG.maxConcurrency,
-      maxParallelTasks: DEFAULT_CONFIG.maxParallelTasks,
-      maxImplementers: 2,
-      sessionRetentionDays: 365,
-      extensions: [],
-      agents: { worker: { models: ["a/b"] } },
-    },
-  );
+  assert.deepEqual(parseSubagentConfig({ agents: { worker: { models: ["a/b"] } } }), {
+    maxConcurrency: DEFAULT_CONFIG.maxConcurrency,
+    maxParallelTasks: DEFAULT_CONFIG.maxParallelTasks,
+    maxImplementers: 2,
+    sessionRetentionDays: 365,
+    extensions: [],
+    agents: { worker: { models: ["a/b"] } },
+  });
   assert.throws(() => parseSubagentConfig([]), /expected a JSON object/);
-  assert.throws(
-    () => parseSubagentConfig({ agents: [] }),
-    /agents must be an object/,
-  );
+  assert.throws(() => parseSubagentConfig({ agents: [] }), /agents must be an object/);
 });
 
 test("listed extensions must be Pi package sources", () => {
-  assert.deepEqual(
-    parseSubagentConfig({ extensions: [" npm:pi-warden "] }).extensions,
-    ["npm:pi-warden"],
-  );
+  assert.deepEqual(parseSubagentConfig({ extensions: [" npm:pi-warden "] }).extensions, [
+    "npm:pi-warden",
+  ]);
   for (const extensions of ["npm:pi-warden", [""], [1]]) {
     assert.throws(
       () => parseSubagentConfig({ extensions }),

@@ -9,9 +9,7 @@ type Message = {
   tool_calls?: unknown[];
 };
 
-export type Reply =
-  | { text: string }
-  | { tool: string; args: Record<string, unknown> };
+export type Reply = { text: string } | { tool: string; args: Record<string, unknown> };
 
 export type Script = (messages: Message[]) => Reply | Promise<Reply>;
 
@@ -19,11 +17,7 @@ export function text(content: unknown): string {
   if (typeof content === "string") return content;
   if (!Array.isArray(content)) return "";
   return content
-    .map((part) =>
-      part && typeof part === "object" && "text" in part
-        ? String(part.text)
-        : "",
-    )
+    .map((part) => (part && typeof part === "object" && "text" in part ? String(part.text) : ""))
     .join("\n");
 }
 
@@ -41,9 +35,7 @@ function chunk(delta: unknown, finish: string | null, usage?: unknown) {
 
 let calls = 0;
 
-export async function startFakeModel(
-  script: Script,
-): Promise<{ server: Server; port: number }> {
+export async function startFakeModel(script: Script): Promise<{ server: Server; port: number }> {
   const server = createServer((request, response) => {
     let body = "";
     request.on("data", (data) => {

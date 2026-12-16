@@ -13,20 +13,10 @@
  * Use `/statusline` to open an interactive editor for the underlying config.
  */
 
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
-import {
-  isSubagentCostEvent,
-  SUBAGENT_COST_CHANNEL,
-} from "../../lib/subagent-cost.ts";
-import {
-  CONFIG_PATH,
-  loadConfig,
-  type StatuslineConfig,
-  saveConfig,
-} from "./config.ts";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+
+import { isSubagentCostEvent, SUBAGENT_COST_CHANNEL } from "../../lib/subagent-cost.ts";
+import { CONFIG_PATH, loadConfig, type StatuslineConfig, saveConfig } from "./config.ts";
 import { showStatuslineMenu } from "./menu.ts";
 import { withQuotaCache } from "./quota/cache.ts";
 import { createCodexQuotaAdapter } from "./quota/codex.ts";
@@ -39,8 +29,7 @@ type Loaded<T> = { value?: T; error?: string };
 export default async function (pi: ExtensionAPI) {
   // A broken config must not take the footer down.
   const config = await settle(loadConfig());
-  const loadError =
-    config.error && `Statusline config failed, quotas are off: ${config.error}`;
+  const loadError = config.error && `Statusline config failed, quotas are off: ${config.error}`;
   const adapters = createQuotaAdapters(config.value);
 
   const statusline = createStatuslineRuntime(pi, adapters);
@@ -67,10 +56,7 @@ export default async function (pi: ExtensionAPI) {
       const liveConfig = await settle(loadConfig());
       // Saving from a broken file would overwrite what the user wrote; fix it by hand first.
       if (liveConfig.error || !liveConfig.value) {
-        ctx.ui.notify(
-          `Statusline menu unavailable: ${liveConfig.error}`,
-          "error",
-        );
+        ctx.ui.notify(`Statusline menu unavailable: ${liveConfig.error}`, "error");
         return;
       }
       const final = await showStatuslineMenu(liveConfig.value, ctx);
@@ -90,15 +76,11 @@ export default async function (pi: ExtensionAPI) {
 }
 
 /** Builds the enabled quota adapters; a missing config means no quotas. */
-export function createQuotaAdapters(
-  config: StatuslineConfig | undefined,
-): QuotaAdapter[] {
+export function createQuotaAdapters(config: StatuslineConfig | undefined): QuotaAdapter[] {
   const adapters: QuotaAdapter[] = [];
   if (!config) return adapters;
-  if (config.quotas.codex)
-    adapters.push(withQuotaCache(createCodexQuotaAdapter()));
-  if (config.quotas.opencodeGo)
-    adapters.push(withQuotaCache(createOpenCodeGoQuotaAdapter()));
+  if (config.quotas.codex) adapters.push(withQuotaCache(createCodexQuotaAdapter()));
+  if (config.quotas.opencodeGo) adapters.push(withQuotaCache(createOpenCodeGoQuotaAdapter()));
   return adapters;
 }
 

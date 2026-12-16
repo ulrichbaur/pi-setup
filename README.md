@@ -163,16 +163,16 @@ pi install npm:pi-smart-fetch
 Its two features load separately.
 If one fails to load, a notice says why, and the other keeps working.
 
-|                    | Shell job                             | Subagent                                     |
-| ------------------ | ------------------------------------- | -------------------------------------------- |
-| Start              | `task_start`                          | `subagent`                                   |
-| Check              | `task_status`                         | `subagent_status`                            |
-| Stop               | `task_stop`                           | `subagent_stop`                              |
-| Default time limit | 30 minutes                            | 15 minutes, stops at 30 in the background    |
-| Result arrives as  | a notice                              | a message, or the tool result in print mode  |
-| When Pi closes     | stops, shown as interrupted on resume | stops, reported on resume                    |
-| On `/reload`       | keeps running                         | stops, reported after the reload             |
-| Config             | none                                  | `subagents.json`                             |
+|                    | Shell job                             | Subagent                                    |
+| ------------------ | ------------------------------------- | ------------------------------------------- |
+| Start              | `task_start`                          | `subagent`                                  |
+| Check              | `task_status`                         | `subagent_status`                           |
+| Stop               | `task_stop`                           | `subagent_stop`                             |
+| Default time limit | 30 minutes                            | 15 minutes, stops at 30 in the background   |
+| Result arrives as  | a notice                              | a message, or the tool result in print mode |
+| When Pi closes     | stops, shown as interrupted on resume | stops, reported on resume                   |
+| On `/reload`       | keeps running                         | stops, reported after the reload            |
+| Config             | none                                  | `subagents.json`                            |
 
 A result arrives on the branch that is current when the work ends.
 So while background work runs, `/tree` asks before it moves to another branch.

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type {
   ExtensionAPI,
@@ -8,6 +9,7 @@ import type {
   Theme,
 } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
+
 import contextExtension, {
   type ContextBreakdown,
   computeContextBreakdown,
@@ -129,20 +131,12 @@ test("computeContextBreakdown categorizes active context and session stats", () 
   assert.equal(breakdown.cacheRead, 80);
   assert.equal(breakdown.cacheWrite, 40);
   assert.ok(Math.abs(breakdown.totalCost - 0.0066) < 1e-12);
-  assert.ok(
-    !breakdown.categories.some((category) => category.key === "tool:grep"),
-  );
+  assert.ok(!breakdown.categories.some((category) => category.key === "tool:grep"));
   assert.equal(
-    breakdown.categories.reduce(
-      (total, category) => total + category.tokens,
-      0,
-    ),
+    breakdown.categories.reduce((total, category) => total + category.tokens, 0),
     10_000,
   );
-  assert.equal(
-    breakdown.categories.find((category) => category.key === "free")?.tokens,
-    1_500,
-  );
+  assert.equal(breakdown.categories.find((category) => category.key === "free")?.tokens, 1_500);
   for (const key of [
     "system",
     "user",
@@ -200,10 +194,7 @@ test("computeContextBreakdown counts `!` shell output but not `!!` output", () =
 });
 
 /** A breakdown of `entries` while Pi reports the given token count. */
-function breakdownOf(
-  contextEntries: SessionEntry[],
-  tokens: number | null,
-): ContextBreakdown {
+function breakdownOf(contextEntries: SessionEntry[], tokens: number | null): ContextBreakdown {
   const breakdown = computeContextBreakdown({
     getContextUsage: () => ({
       tokens,
@@ -231,10 +222,7 @@ test("without a token count from Pi, the overlay uses the estimate and no percen
     null,
   );
   assert.equal(breakdown.totalTokens, 9_000);
-  assert.equal(
-    breakdown.categories.find((category) => category.key === "free")?.tokens,
-    1_000,
-  );
+  assert.equal(breakdown.categories.find((category) => category.key === "free")?.tokens, 1_000);
   const text = renderContextOverlay(breakdown, theme, 80).join("\n");
   assert.match(text, /│ Context Window Usage +│/);
   assert.doesNotMatch(text, /Consider \/compact/);
@@ -319,9 +307,7 @@ test("renderContextOverlay fills the width inside its border and suggests fixes"
 });
 
 test("/context reports that non-TUI modes cannot show the overlay", async () => {
-  let command:
-    | ((args: string, ctx: ExtensionCommandContext) => Promise<void>)
-    | undefined;
+  let command: ((args: string, ctx: ExtensionCommandContext) => Promise<void>) | undefined;
   contextExtension({
     registerCommand(
       name: string,
@@ -348,14 +334,9 @@ test("/context reports that non-TUI modes cannot show the overlay", async () => 
 });
 
 test("/context before any usage tells the user to send a message", async () => {
-  let command:
-    | ((args: string, ctx: ExtensionCommandContext) => Promise<void>)
-    | undefined;
+  let command: ((args: string, ctx: ExtensionCommandContext) => Promise<void>) | undefined;
   contextExtension({
-    registerCommand(
-      _name: string,
-      definition: { handler: NonNullable<typeof command> },
-    ) {
+    registerCommand(_name: string, definition: { handler: NonNullable<typeof command> }) {
       command = definition.handler;
     },
   } as unknown as ExtensionAPI);
@@ -365,8 +346,7 @@ test("/context before any usage tells the user to send a message", async () => {
     mode: "tui",
     getContextUsage: () => undefined,
     ui: {
-      notify: (message: string, level: string) =>
-        notices.push([message, level]),
+      notify: (message: string, level: string) => notices.push([message, level]),
       custom: () => assert.fail("no overlay without usage"),
     },
   } as unknown as ExtensionCommandContext);
@@ -384,26 +364,16 @@ test("usage above the context window fills it, with nothing free", () => {
     ],
     12_000,
   );
+  assert.equal(breakdown.categories.find((category) => category.key === "free")?.tokens, 0);
   assert.equal(
-    breakdown.categories.find((category) => category.key === "free")?.tokens,
-    0,
-  );
-  assert.equal(
-    breakdown.categories.reduce(
-      (total, category) => total + category.tokens,
-      0,
-    ),
+    breakdown.categories.reduce((total, category) => total + category.tokens, 0),
     10_000,
   );
 });
 
 test("usage that nothing explains shows as Other / overhead", () => {
   assert.deepEqual(
-    breakdownOf([], 500).categories.map(({ key, label, tokens }) => [
-      key,
-      label,
-      tokens,
-    ]),
+    breakdownOf([], 500).categories.map(({ key, label, tokens }) => [key, label, tokens]),
     [
       ["other", "Other / overhead", 500],
       ["free", "Free", 9_500],
@@ -422,10 +392,7 @@ test("above 95% usage, the overlay strongly recommends compaction", () => {
   );
   const text = renderContextOverlay(breakdown, theme, 100).join("\n");
   assert.match(text, /Consider \/compact/);
-  assert.match(
-    text,
-    /Context is near its limit\. Compaction is strongly recommended\./,
-  );
+  assert.match(text, /Context is near its limit\. Compaction is strongly recommended\./);
   assert.doesNotMatch(
     renderContextOverlay(breakdownOf([], 9_000), theme, 100).join("\n"),
     /near its limit/,

@@ -30,11 +30,8 @@ const LONG_LINES = 2_500;
 // chooses the mode, and the arguments must ask for RPC mode.
 function selectMode(args: string[]): string {
   if (args[0]?.startsWith("--")) {
-    const rpc = args.findIndex(
-      (arg, i) => arg === "--mode" && args[i + 1] === "rpc",
-    );
-    if (rpc === -1)
-      throw new Error(`fake-pi: not started in RPC mode: ${args.join(" ")}`);
+    const rpc = args.findIndex((arg, i) => arg === "--mode" && args[i + 1] === "rpc");
+    if (rpc === -1) throw new Error(`fake-pi: not started in RPC mode: ${args.join(" ")}`);
     return process.env.FAKE_PI_MODE ?? "complete";
   }
   return args[0] ?? "complete";
@@ -43,8 +40,7 @@ function selectMode(args: string[]): string {
 const mode = selectMode(process.argv.slice(2));
 if (!MODES.includes(mode)) throw new Error(`fake-pi: unknown mode ${mode}`);
 const seen: string[] = [];
-const send = (value: unknown) =>
-  process.stdout.write(`${JSON.stringify(value)}\n`);
+const send = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
 const splitter = createLineSplitter((line) => {
   const record = JSON.parse(line);
@@ -105,10 +101,7 @@ const splitter = createLineSplitter((line) => {
       });
     }
     send({ type: "message_start", message: { role: "assistant" } });
-    for (const update of [
-      { type: "text_start" },
-      { type: "text_delta", delta: STREAMED },
-    ]) {
+    for (const update of [{ type: "text_start" }, { type: "text_delta", delta: STREAMED }]) {
       send({
         type: "message_update",
         assistantMessageEvent: { ...update, contentIndex: 0 },

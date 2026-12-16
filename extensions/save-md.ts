@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+
 import type {
   ExtensionAPI,
   ExtensionCommandContext,
@@ -24,9 +25,7 @@ export function assistantMarkdown(entry: SessionEntry): string | null {
 }
 
 /** Find the latest assistant message with textual content on the active branch. */
-export function latestAssistantMarkdown(
-  entries: SessionEntry[],
-): string | null {
+export function latestAssistantMarkdown(entries: SessionEntry[]): string | null {
   for (let i = entries.length - 1; i >= 0; i -= 1) {
     const markdown = assistantMarkdown(entries[i]);
     if (markdown !== null) return markdown;
@@ -39,16 +38,11 @@ export function markdownTarget(cwd: string, name: string): string {
   const trimmedName = name.trim();
   if (!trimmedName) throw new Error("Usage: /save-md name");
 
-  const filename = trimmedName.toLowerCase().endsWith(".md")
-    ? trimmedName
-    : `${trimmedName}.md`;
+  const filename = trimmedName.toLowerCase().endsWith(".md") ? trimmedName : `${trimmedName}.md`;
   return path.resolve(cwd, filename);
 }
 
-async function saveMarkdown(
-  name: string,
-  ctx: ExtensionCommandContext,
-): Promise<void> {
+async function saveMarkdown(name: string, ctx: ExtensionCommandContext): Promise<void> {
   try {
     await ctx.waitForIdle();
     const target = markdownTarget(ctx.cwd, name);
@@ -58,15 +52,8 @@ async function saveMarkdown(
     }
 
     await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(
-      target,
-      markdown.endsWith("\n") ? markdown : `${markdown}\n`,
-      { flag: "wx" },
-    );
-    ctx.ui.notify(
-      `Saved Markdown to ${path.relative(ctx.cwd, target)}`,
-      "info",
-    );
+    await writeFile(target, markdown.endsWith("\n") ? markdown : `${markdown}\n`, { flag: "wx" });
+    ctx.ui.notify(`Saved Markdown to ${path.relative(ctx.cwd, target)}`, "info");
   } catch (error) {
     ctx.ui.notify(
       `Could not save Markdown: ${error instanceof Error ? error.message : String(error)}`,

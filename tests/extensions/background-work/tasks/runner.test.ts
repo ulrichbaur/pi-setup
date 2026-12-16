@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+
 import {
   createJob,
   DEFAULT_TIMEOUT_MS,
@@ -27,13 +28,9 @@ test("a new job is recorded below its session, not yet started", async () => {
     assert.equal(job.state, "starting");
     assert.equal(job.timeoutMs, DEFAULT_TIMEOUT_MS);
     assert.equal(existsSync(jobDir(root, otherSession, job.id)), false);
-    assert.throws(
-      () => jobDir(root, "../other-session", job.id),
-      /Invalid Pi session ID/,
-    );
+    assert.throws(() => jobDir(root, "../other-session", job.id), /Invalid Pi session ID/);
     assert.equal(
-      createJob(root, session, { cwd: root, command: "true", timeoutMs: null })
-        .job.timeoutMs,
+      createJob(root, session, { cwd: root, command: "true", timeoutMs: null }).job.timeoutMs,
       null,
     );
   });
@@ -45,14 +42,10 @@ test("an invalid job spec is rejected before anything is written", async () => {
       () => createJob(root, session, { cwd: "relative", command: "true" }),
       /absolute cwd/,
     );
-    assert.throws(
-      () => createJob(root, session, { cwd: root, command: "  " }),
-      /a command/,
-    );
+    assert.throws(() => createJob(root, session, { cwd: root, command: "  " }), /a command/);
     for (const timeoutMs of [0, 1.5, MAX_TIMER_MS + 1]) {
       assert.throws(
-        () =>
-          createJob(root, session, { cwd: root, command: "true", timeoutMs }),
+        () => createJob(root, session, { cwd: root, command: "true", timeoutMs }),
         /timeoutMs must be null or an integer/,
       );
     }

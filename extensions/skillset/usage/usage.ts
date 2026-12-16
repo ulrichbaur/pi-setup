@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import {
-  type ExtensionAPI,
-  getAgentDir,
-} from "@earendil-works/pi-coding-agent";
+
+import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
+
 import { collectSkillUsage } from "./sessions.ts";
 import type { SkillUsageReport } from "./types.ts";
 
@@ -14,10 +13,7 @@ export async function exportSkillUsage(
   now = new Date(),
 ): Promise<{ path: string; report: SkillUsageReport }> {
   const directory = resolve(agentDirectory, "skill-usage");
-  const path = join(
-    directory,
-    `${now.toISOString().replaceAll(":", "-")}-${randomUUID()}.json`,
-  );
+  const path = join(directory, `${now.toISOString().replaceAll(":", "-")}-${randomUUID()}.json`);
   try {
     const { events, sessionsAnalyzed, errors } = await collectSkillUsage(
       join(agentDirectory, "sessions"),
@@ -44,8 +40,7 @@ export async function exportSkillUsage(
 
 export default function skillUsage(pi: ExtensionAPI): void {
   pi.registerCommand("usage", {
-    description:
-      "Export explicit skill invocations from saved sessions to JSON",
+    description: "Export explicit skill invocations from saved sessions to JSON",
     handler: async (args, ctx) => {
       const show = (text: string, level: "info" | "warning" | "error") => {
         if (ctx.hasUI) ctx.ui.notify(text, level);
@@ -59,10 +54,7 @@ export default function skillUsage(pi: ExtensionAPI): void {
           report.scan.errors.length ? "warning" : "info",
         );
       } catch (error) {
-        show(
-          `Skill usage: ${error instanceof Error ? error.message : String(error)}`,
-          "error",
-        );
+        show(`Skill usage: ${error instanceof Error ? error.message : String(error)}`, "error");
       }
     },
   });

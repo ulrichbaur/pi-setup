@@ -10,9 +10,7 @@ export interface SubagentCostEvent {
   cost: number;
 }
 
-export function isSubagentCostEvent(
-  value: unknown,
-): value is SubagentCostEvent {
+export function isSubagentCostEvent(value: unknown): value is SubagentCostEvent {
   return (
     isRecord(value) &&
     typeof value.cost === "number" &&

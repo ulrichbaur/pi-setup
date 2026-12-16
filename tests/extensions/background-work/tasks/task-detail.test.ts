@@ -3,8 +3,10 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
+
 import { readJob } from "../../../../extensions/background-work/tasks/runner.ts";
 import { TaskDetail } from "../../../../extensions/background-work/tasks/task-detail.ts";
 import { withTempDir } from "../../../helpers.ts";

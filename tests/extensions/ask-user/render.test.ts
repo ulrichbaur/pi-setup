@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+
 import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
 import type { Text } from "@earendil-works/pi-tui";
+
 import {
   callLines,
   renderCall,
@@ -11,16 +13,13 @@ import {
 } from "../../../extensions/ask-user/render.ts";
 import { plainTheme, QUESTIONS } from "./fakes.ts";
 
-const fixture = JSON.parse(
-  readFileSync(new URL("./pi-ask-call.json", import.meta.url), "utf8"),
-);
+const fixture = JSON.parse(readFileSync(new URL("./pi-ask-call.json", import.meta.url), "utf8"));
 
 function result(text: string, details: unknown): AgentToolResult<unknown> {
   return { content: [{ type: "text", text }], details };
 }
 
-const draw = (component: unknown) =>
-  (component as Text).render(200).map((line) => line.trimEnd());
+const draw = (component: unknown) => (component as Text).render(200).map((line) => line.trimEnd());
 
 test("a current call lists its headers and questions", () => {
   assert.deepEqual(callLines({ questions: QUESTIONS }, plainTheme), [
@@ -38,9 +37,7 @@ test("a pi-ask call lists its prompts", () => {
 });
 
 test("a call in neither format says so", () => {
-  assert.deepEqual(callLines({ other: 1 }, plainTheme), [
-    "  unrecognized format",
-  ]);
+  assert.deepEqual(callLines({ other: 1 }, plainTheme), ["  unrecognized format"]);
 });
 
 test("a call still streaming shows only the title", () => {
@@ -81,18 +78,12 @@ test("a submitted result shows selections and comments", () => {
 });
 
 test("a cancelled result and an error result read as such", () => {
-  assert.deepEqual(
-    resultLines(
-      result("x", { cancelled: true, answers: [] }),
-      false,
-      plainTheme,
-    ),
-    ["Cancelled"],
-  );
-  assert.deepEqual(
-    resultLines(result("No form shown.", undefined), true, plainTheme),
-    ["No form shown."],
-  );
+  assert.deepEqual(resultLines(result("x", { cancelled: true, answers: [] }), false, plainTheme), [
+    "Cancelled",
+  ]);
+  assert.deepEqual(resultLines(result("No form shown.", undefined), true, plainTheme), [
+    "No form shown.",
+  ]);
 });
 
 test("a pi-ask result shows its stored text", () => {
@@ -109,11 +100,11 @@ test("the result component is reused and shows a wait message while partial", ()
     lastComponent: undefined,
   } as never);
   assert.deepEqual(draw(first), ["Waiting for answers…"]);
-  const second = renderResult(
-    result("", { cancelled: true, answers: [] }),
-    plainTheme,
-    { isPartial: false, isError: false, lastComponent: first } as never,
-  );
+  const second = renderResult(result("", { cancelled: true, answers: [] }), plainTheme, {
+    isPartial: false,
+    isError: false,
+    lastComponent: first,
+  } as never);
   assert.equal(second, first);
   assert.deepEqual(draw(second), ["Cancelled"]);
 });

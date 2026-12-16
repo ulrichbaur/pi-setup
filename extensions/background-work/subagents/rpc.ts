@@ -1,7 +1,9 @@
 import { type ChildProcessByStdio, spawn } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
+
 import type { RpcCommand } from "@earendil-works/pi-coding-agent";
+
 import { isRecord } from "../../../lib/is-record.ts";
 
 /** A stdout record other than a command response. */
@@ -21,8 +23,7 @@ export function createLineSplitter(onLine: (line: string) => void): {
 } {
   const decoder = new StringDecoder("utf8");
   let buffer = "";
-  const emit = (line: string) =>
-    onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
+  const emit = (line: string) => onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
   return {
     write(chunk) {
       buffer += decoder.write(chunk);
@@ -69,9 +70,7 @@ export class RpcChild {
     this.child.stdout.on("data", (chunk: Buffer) => splitter.write(chunk));
     this.child.stdout.on("end", () => splitter.end());
     this.child.stderr.on("data", (chunk: Buffer) => {
-      this.stderrText = (this.stderrText + chunk.toString()).slice(
-        -STDERR_LIMIT,
-      );
+      this.stderrText = (this.stderrText + chunk.toString()).slice(-STDERR_LIMIT);
     });
     // A write to a dead child fails here; the exit handler reports it.
     this.child.stdin.on("error", () => {});
@@ -81,9 +80,7 @@ export class RpcChild {
         if (this.hasExited) return;
         this.hasExited = true;
         const detail = this.stderr();
-        const error = new Error(
-          `Subagent process exited${detail ? `: ${detail}` : ""}`,
-        );
+        const error = new Error(`Subagent process exited${detail ? `: ${detail}` : ""}`);
         for (const request of this.pending.values()) request.reject(error);
         this.pending.clear();
         resolve(code);
@@ -168,17 +165,14 @@ export class RpcChild {
     if (!isRecord(record)) return;
 
     if (record.type === "response") {
-      const request =
-        typeof record.id === "string" ? this.pending.get(record.id) : undefined;
+      const request = typeof record.id === "string" ? this.pending.get(record.id) : undefined;
       if (!request) return;
       this.pending.delete(record.id as string);
       if (record.success === true) request.resolve(record.data);
       else {
         request.reject(
           new Error(
-            typeof record.error === "string"
-              ? record.error
-              : `${String(record.command)} failed`,
+            typeof record.error === "string" ? record.error : `${String(record.command)} failed`,
           ),
         );
       }

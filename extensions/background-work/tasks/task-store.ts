@@ -2,14 +2,8 @@ import { statSync } from "node:fs";
 import { type FileHandle, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import {
-  isJobId,
-  type Job,
-  type JobState,
-  readJob,
-  saveJob,
-  sessionDir,
-} from "./runner.ts";
+
+import { isJobId, type Job, type JobState, readJob, saveJob, sessionDir } from "./runner.ts";
 
 export interface TaskRow {
   job: Job;
@@ -22,27 +16,18 @@ function missing(error: unknown): boolean {
 }
 
 export function active(row: TaskRow): boolean {
-  return (
-    row.state === "running" ||
-    row.state === "starting" ||
-    row.state === "stopping"
-  );
+  return row.state === "running" || row.state === "starting" || row.state === "stopping";
 }
 
 /** A session's job records, and the records that could not be read. */
 export type Snapshot = { rows: TaskRow[]; errors: string[] };
 
-export async function sessionTasks(
-  root: string,
-  sessionId: string,
-): Promise<Snapshot> {
+export async function sessionTasks(root: string, sessionId: string): Promise<Snapshot> {
   const directory = sessionDir(root, sessionId);
-  const entries = await readdir(directory, { withFileTypes: true }).catch(
-    (error) => {
-      if (missing(error)) return [];
-      throw error;
-    },
-  );
+  const entries = await readdir(directory, { withFileTypes: true }).catch((error) => {
+    if (missing(error)) return [];
+    throw error;
+  });
   const rows: TaskRow[] = [];
   const errors: string[] = [];
   await Promise.all(
@@ -61,9 +46,7 @@ export async function sessionTasks(
   rows.sort(
     (a, b) =>
       Number(active(b)) - Number(active(a)) ||
-      (b.job.finishedAt ?? b.job.createdAt).localeCompare(
-        a.job.finishedAt ?? a.job.createdAt,
-      ) ||
+      (b.job.finishedAt ?? b.job.createdAt).localeCompare(a.job.finishedAt ?? a.job.createdAt) ||
       a.job.id.localeCompare(b.job.id),
   );
   return { rows, errors: errors.sort() };
@@ -75,17 +58,14 @@ const JOB_ID_PREFIX = /^[0-9a-f][0-9a-f-]{0,35}$/;
 /** Finds the one job whose ID starts with `jobId`, or throws why it cannot. */
 export function findTask({ rows, errors }: Snapshot, jobId: string): TaskRow {
   const prefix = jobId.trim().toLowerCase();
-  if (!JOB_ID_PREFIX.test(prefix))
-    throw new Error(`Invalid background job ID: ${jobId}`);
+  if (!JOB_ID_PREFIX.test(prefix)) throw new Error(`Invalid background job ID: ${jobId}`);
   const matches = rows.filter((row) => row.job.id.startsWith(prefix));
   const unreadable = errors.filter((message) => message.startsWith(prefix));
   if (matches.length + unreadable.length > 1)
     throw new Error("Multiple jobs match. Enter a longer job ID prefix.");
   if (matches[0]) return matches[0];
   throw new Error(
-    unreadable[0]
-      ? terminalText(unreadable[0])
-      : "No such background job in this session",
+    unreadable[0] ? terminalText(unreadable[0]) : "No such background job in this session",
   );
 }
 
@@ -154,9 +134,7 @@ export function displayJobId(id: string, { rows, errors }: Snapshot): string {
   let length = 5;
   while (
     length < id.length &&
-    otherIds.some(
-      (other) => other !== id && other.startsWith(id.slice(0, length)),
-    )
+    otherIds.some((other) => other !== id && other.startsWith(id.slice(0, length)))
   )
     length++;
   return id.slice(0, length);
@@ -202,12 +180,8 @@ export class LogLineIndex {
 
   async countTo(file: FileHandle, target: number): Promise<LineCheckpoint> {
     const checkpoints = this.checkpoints;
-    let point =
-      checkpoints[
-        Math.min(checkpoints.length - 1, Math.floor(target / LOG_PAGE_BYTES))
-      ];
-    if (this.tail.offset <= target && this.tail.offset > point.offset)
-      point = this.tail;
+    let point = checkpoints[Math.min(checkpoints.length - 1, Math.floor(target / LOG_PAGE_BYTES))];
+    if (this.tail.offset <= target && this.tail.offset > point.offset) point = this.tail;
     if (point.offset === target) return point;
     const bytes = Buffer.alloc(Math.min(LOG_PAGE_BYTES, target - point.offset));
     while (point.offset < target) {
@@ -224,8 +198,7 @@ export class LogLineIndex {
       };
       if (point.offset === block * LOG_PAGE_BYTES) checkpoints[block] = point;
     }
-    if (checkpoints === this.checkpoints && point.offset > this.tail.offset)
-      this.tail = point;
+    if (checkpoints === this.checkpoints && point.offset > this.tail.offset) this.tail = point;
     return point;
   }
 }
@@ -253,9 +226,7 @@ export async function readLogPage(
     const { size, dev, ino } = await file.stat();
     index.prepare(`${dev}:${ino}`, size);
     const forward = !!anchor && "after" in anchor;
-    const edge = anchor
-      ? Math.min(size, "after" in anchor ? anchor.after : anchor.before)
-      : size;
+    const edge = anchor ? Math.min(size, "after" in anchor ? anchor.after : anchor.before) : size;
     let start = forward ? edge : Math.max(0, edge - LOG_PAGE_BYTES);
     const limit = forward ? Math.min(size, edge + LOG_PAGE_BYTES) : edge;
     let bytes = Buffer.alloc(limit - start);
@@ -280,8 +251,7 @@ export async function readLogPage(
       : [];
     const firstLine = (await index.countTo(file, start)).newlines + 1;
     const tail = await index.countTo(file, size);
-    const totalLines =
-      tail.newlines + (tail.offset && tail.lastByte !== 10 ? 1 : 0);
+    const totalLines = tail.newlines + (tail.offset && tail.lastByte !== 10 ? 1 : 0);
     return { start, end, size, firstLine, totalLines, lines };
   } finally {
     await file.close();

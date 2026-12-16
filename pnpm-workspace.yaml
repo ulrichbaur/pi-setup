@@ -1,6 +1,6 @@
 # Both arrive transitively through pi-ai. Their build scripts are not needed.
 allowBuilds:
-  '@google/genai': false
+  "@google/genai": false
   protobufjs: false
 
 permissions:

@@ -3,12 +3,14 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
+
 import {
   DEFAULT_MAX_BYTES,
   DEFAULT_MAX_LINES,
   type ExtensionUIContext,
   truncateHead,
 } from "@earendil-works/pi-coding-agent";
+
 import { isRecord } from "../../../lib/is-record.ts";
 import { canEdit, findAgent } from "./agents.ts";
 import type { Limiter } from "./limiter.ts";
@@ -26,12 +28,8 @@ import {
 } from "./sessions.ts";
 import { settingsThinkingLevel } from "./thinking.ts";
 import { SCOPE_FLAG } from "./tools/scope.ts";
-import {
-  applyTranscriptEvent,
-  contentText,
-  emptyTranscript,
-} from "./transcript.ts";
 import { releaseTranscript } from "./transcript-view.ts";
+import { applyTranscriptEvent, contentText, emptyTranscript } from "./transcript.ts";
 import type { AgentDefinition, AgentResult, ToolEvent } from "./types.ts";
 import { addUsage, emptyUsage } from "./usage.ts";
 
@@ -128,9 +126,7 @@ export function applyEvent(result: AgentResult, event: RpcRecord): void {
   }
   if (event.type === "auto_retry_end" && event.success === false) {
     result.progress.error =
-      typeof event.finalError === "string"
-        ? event.finalError
-        : "Retries failed";
+      typeof event.finalError === "string" ? event.finalError : "Retries failed";
     return;
   }
   if (event.type !== "message_end" || !isRecord(event.message)) return;
@@ -144,15 +140,9 @@ export function applyEvent(result: AgentResult, event: RpcRecord): void {
     result.model = event.message.model;
   }
   const { errorMessage, stopReason } = event.message;
-  if (
-    typeof errorMessage === "string" ||
-    stopReason === "error" ||
-    stopReason === "aborted"
-  ) {
+  if (typeof errorMessage === "string" || stopReason === "error" || stopReason === "aborted") {
     result.progress.error =
-      typeof errorMessage === "string"
-        ? errorMessage
-        : `Agent stopped: ${String(stopReason)}`;
+      typeof errorMessage === "string" ? errorMessage : `Agent stopped: ${String(stopReason)}`;
   } else {
     // A successful turn after a failed one means Pi's retry worked.
     result.progress.error = undefined;
@@ -186,10 +176,7 @@ export function selectSubagentModel(
  * Finds the loaded skills a task names. A name Pi has not loaded fails,
  * so a subagent never works without the method it was meant to use.
  */
-export function namedSkills(
-  names: readonly string[],
-  loaded: readonly NamedSkill[],
-): NamedSkill[] {
+export function namedSkills(names: readonly string[], loaded: readonly NamedSkill[]): NamedSkill[] {
   return names.map((name) => {
     const skill = loaded.find((candidate) => candidate.name === name);
     if (!skill) {
@@ -212,9 +199,7 @@ export function assertAvailableModel(
 ): void {
   if (availableModels.has(model)) return;
   if (availableModels.size === 0) {
-    throw new Error(
-      `Model ${model} is not available: no model has credentials in Pi`,
-    );
+    throw new Error(`Model ${model} is not available: no model has credentials in Pi`);
   }
   const options = suggested.filter((name) => availableModels.has(name));
   const shown = options.length ? options : [...availableModels].sort();
@@ -238,11 +223,7 @@ interface SubagentArgumentOptions {
 export function subagentArguments(options: SubagentArgumentOptions): string[] {
   const args = ["--mode", "rpc", ...options.sessionArgs];
   args.push("--no-skills", "--no-extensions");
-  args.push(
-    ...(options.tools.length > 0
-      ? ["--tools", options.tools.join(",")]
-      : ["--no-tools"]),
-  );
+  args.push(...(options.tools.length > 0 ? ["--tools", options.tools.join(",")] : ["--no-tools"]));
   for (const extension of options.extensions) {
     args.push("--extension", extension);
   }
@@ -279,10 +260,7 @@ export interface NamedSkill {
  * The prompt a child receives. Named skills come with the instruction
  * for skills written for a conversation with the user.
  */
-export function taskMessage(
-  task: string,
-  skills: readonly NamedSkill[],
-): string {
+export function taskMessage(task: string, skills: readonly NamedSkill[]): string {
   if (!skills.length) return `Task: ${task}`;
   const names = skills.map((skill) => skill.name).join(", ");
   return [
@@ -314,16 +292,12 @@ function planScope(
 ): string[] | undefined {
   if (!canEdit(agent)) {
     if (scope?.length) {
-      throw new Error(
-        `${agent.name} takes no scope; only implementer changes files`,
-      );
+      throw new Error(`${agent.name} takes no scope; only implementer changes files`);
     }
     return undefined;
   }
   if (!scope?.length) {
-    throw new Error(
-      `${agent.name} needs a scope: the files and directories it may change`,
-    );
+    throw new Error(`${agent.name} needs a scope: the files and directories it may change`);
   }
   return scope.map((path) => resolve(cwd, path));
 }
@@ -356,9 +330,7 @@ export function planRun(
   const agentName = sessionAgent(session);
   if (!agentName) throw new Error(`Malformed subagent session id ${session}`);
   if (request.agent && request.agent !== agentName) {
-    throw new Error(
-      `Subagent session ${session} belongs to ${agentName}, not ${request.agent}`,
-    );
+    throw new Error(`Subagent session ${session} belongs to ${agentName}, not ${request.agent}`);
   }
   if (request.cwd) {
     throw new Error(
@@ -393,11 +365,7 @@ export interface RunContext {
 
 export type ParentUI = Pick<ExtensionUIContext, "notify">;
 
-function forwardNotification(
-  ui: ParentUI,
-  request: RpcRecord,
-  label: string,
-): void {
+function forwardNotification(ui: ParentUI, request: RpcRecord, label: string): void {
   const type =
     request.notifyType === "warning" || request.notifyType === "error"
       ? request.notifyType
@@ -428,20 +396,13 @@ class RunTimeout extends Error {
 
 /** A stop on request, as opposed to a timeout or a failure. */
 function wasStopped(run: SubagentRun, context: RunContext): boolean {
-  return (
-    Boolean(context.signal?.aborted) ||
-    run.stop.signal.reason instanceof RunStop
-  );
+  return Boolean(context.signal?.aborted) || run.stop.signal.reason instanceof RunStop;
 }
 
-function abortReason(
-  run: SubagentRun,
-  context: RunContext,
-): string | undefined {
+function abortReason(run: SubagentRun, context: RunContext): string | undefined {
   if (context.signal?.aborted) return "Subagent was aborted";
   const { reason } = run.stop.signal;
-  if (reason instanceof RunTimeout || reason instanceof RunStop)
-    return reason.message;
+  if (reason instanceof RunTimeout || reason instanceof RunStop) return reason.message;
   return undefined;
 }
 
@@ -468,9 +429,7 @@ async function runAgent(
     parentModel,
   );
   // Passed even on a resume, where Pi would otherwise keep the session's level.
-  const thinkingLevel = selectedModel
-    ? settingsThinkingLevel(selectedModel, cwd)
-    : undefined;
+  const thinkingLevel = selectedModel ? settingsThinkingLevel(selectedModel, cwd) : undefined;
   result.model = selectedModel;
   result.thinkingLevel = thinkingLevel;
   result.progress.status = "running";
@@ -532,11 +491,7 @@ async function runAgent(
         settled.resolve();
         return;
       }
-      if (
-        ui &&
-        record.type === "extension_ui_request" &&
-        record.method === "notify"
-      ) {
+      if (ui && record.type === "extension_ui_request" && record.method === "notify") {
         forwardNotification(ui, record, target.id);
       }
       applyEvent(result, record);
@@ -562,9 +517,7 @@ async function runAgent(
       });
       const disposition = isRecord(data) ? data.disposition : undefined;
       if (disposition !== "started") {
-        throw new Error(
-          `Subagent did not start a run (${String(disposition)})`,
-        );
+        throw new Error(`Subagent did not start a run (${String(disposition)})`);
       }
       const finished = await Promise.race([
         settled.promise.then(() => true),
@@ -576,30 +529,23 @@ async function runAgent(
         );
       }
     } catch (error) {
-      result.progress.error ??=
-        error instanceof Error ? error.message : String(error);
+      result.progress.error ??= error instanceof Error ? error.message : String(error);
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
       result.exitCode = await child.close();
     }
-    result.sessionFile =
-      target.kind === "resume" ? target.path : findSession(target.id);
+    result.sessionFile = target.kind === "resume" ? target.path : findSession(target.id);
     const forced = child.forcedStop;
     if (forced && settledRun) {
       const detail = child.stderr() ? `: ${child.stderr()}` : "";
       result.progress.warning = `Pi did not exit after the run and was stopped with ${forced}${detail}`;
-    } else if (
-      result.exitCode !== 0 &&
-      !result.progress.error &&
-      child.stderr()
-    ) {
+    } else if (result.exitCode !== 0 && !result.progress.error && child.stderr()) {
       result.progress.error = child.stderr();
     }
   } finally {
     clearTimeout(timer);
-    if (temporaryDirectory)
-      await rm(temporaryDirectory, { recursive: true, force: true });
+    if (temporaryDirectory) await rm(temporaryDirectory, { recursive: true, force: true });
   }
   finishRun(
     run,
@@ -611,9 +557,7 @@ async function runAgent(
       result.progress.warning !== undefined,
       result.progress.error,
     ),
-    [completed, unfinished && `Unfinished message:\n${unfinished}`]
-      .filter(Boolean)
-      .join("\n\n"),
+    [completed, unfinished && `Unfinished message:\n${unfinished}`].filter(Boolean).join("\n\n"),
   );
   onUpdate?.(result);
   return result;
@@ -633,8 +577,7 @@ function finishRun(
 ): void {
   const { result } = run;
   result.progress.error = abortReason(run, context) ?? error;
-  if (run.startedAt !== undefined)
-    result.progress.durationMs = Date.now() - run.startedAt;
+  if (run.startedAt !== undefined) result.progress.durationMs = Date.now() - run.startedAt;
   if (run.stop.signal.reason instanceof RunTimeout) {
     result.progress.status = "timed_out";
     if (timeoutOutput !== undefined) {
@@ -646,8 +589,7 @@ function finishRun(
     result.output ||= `${result.progress.error}.`;
   } else {
     result.progress.status = ended;
-    if (result.progress.error)
-      result.output ||= `Error: ${result.progress.error}`;
+    if (result.progress.error) result.output ||= `Error: ${result.progress.error}`;
   }
   const truncated = truncateHead(result.output, {
     maxLines: DEFAULT_MAX_LINES,
@@ -683,12 +625,7 @@ export async function runOne(
       signal,
     );
   } catch (error) {
-    finishRun(
-      run,
-      context,
-      error instanceof Error ? error.message : String(error),
-      "failed",
-    );
+    finishRun(run, context, error instanceof Error ? error.message : String(error), "failed");
   }
   update();
   return run.result;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { Limiter } from "../../../../extensions/background-work/subagents/limiter.ts";
 
 function gate() {

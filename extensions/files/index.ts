@@ -1,15 +1,10 @@
 /** `/files` and alt+o append selected Git or local files to the current draft. */
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+
 import { discoverFiles } from "./discovery.ts";
 import { showFilePicker } from "./picker.ts";
 
-const runFileBrowser = async (
-  pi: ExtensionAPI,
-  ctx: ExtensionContext,
-): Promise<void> => {
+const runFileBrowser = async (pi: ExtensionAPI, ctx: ExtensionContext): Promise<void> => {
   if (ctx.mode !== "tui") {
     ctx.ui.notify("Files requires interactive mode", "error");
     return;

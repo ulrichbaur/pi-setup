@@ -6,6 +6,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
 type Format = "pi-ask" | "current";
@@ -51,9 +52,7 @@ function callFormat(args: unknown): Format {
   const old = questions.some(
     (q) =>
       isRecord(q) &&
-      ("id" in q ||
-        "prompt" in q ||
-        asArray(q.options).some((o) => isRecord(o) && "value" in o)),
+      ("id" in q || "prompt" in q || asArray(q.options).some((o) => isRecord(o) && "value" in o)),
   );
   return old ? "pi-ask" : "current";
 }
@@ -64,9 +63,7 @@ function hasComment(format: Format, details: Record<string, unknown>): boolean {
       (a) => isRecord(a) && typeof a.comment === "string" && a.comment !== "",
     );
   }
-  const answers = isRecord(details.answers)
-    ? Object.values(details.answers)
-    : [];
+  const answers = isRecord(details.answers) ? Object.values(details.answers) : [];
   return answers.some(
     (a) =>
       isRecord(a) &&
@@ -95,10 +92,7 @@ async function sessionFiles(dir: string): Promise<string[]> {
   return files;
 }
 
-async function collect(
-  dir: string,
-  since: string | undefined,
-): Promise<Record<Format, Counts>> {
+async function collect(dir: string, since: string | undefined): Promise<Record<Format, Counts>> {
   const counts: Record<Format, Counts> = {
     "pi-ask": emptyCounts(),
     current: emptyCounts(),
@@ -125,16 +119,11 @@ async function collect(
           const format = callFormat(part.arguments);
           callFormats.set(String(part.id), format);
           const c = counts[format];
-          const questions = isRecord(part.arguments)
-            ? asArray(part.arguments.questions)
-            : [];
+          const questions = isRecord(part.arguments) ? asArray(part.arguments.questions) : [];
           c.forms++;
           increment(c.questionsPerForm, questions.length);
           for (const q of questions) {
-            increment(
-              c.optionsPerQuestion,
-              isRecord(q) ? asArray(q.options).length : 0,
-            );
+            increment(c.optionsPerQuestion, isRecord(q) ? asArray(q.options).length : 0);
           }
         }
       }
@@ -178,9 +167,7 @@ function report(format: Format, c: Counts): void {
   }
   const single = c.questionsPerForm.get(1) ?? 0;
   console.log(`  calls: ${c.forms}`);
-  console.log(
-    `  forms with one question: ${single} (${percent(single, c.forms)})`,
-  );
+  console.log(`  forms with one question: ${single} (${percent(single, c.forms)})`);
   console.log(`  questions per form: ${distribution(c.questionsPerForm)}`);
   console.log(`  options per question: ${distribution(c.optionsPerQuestion)}`);
   console.log(
@@ -199,8 +186,6 @@ if (values.since && !/^\d{4}-\d{2}-\d{2}$/.test(values.since)) {
 }
 const dir = positionals[0] ?? join(getAgentDir(), "sessions");
 const counts = await collect(dir, values.since);
-console.log(
-  `Sessions: ${dir}${values.since ? `, since ${values.since}` : ""}\n`,
-);
+console.log(`Sessions: ${dir}${values.since ? `, since ${values.since}` : ""}\n`);
 report("pi-ask", counts["pi-ask"]);
 report("current", counts.current);

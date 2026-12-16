@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+
 import { createJob, type Job, type JobSpec, saveJob } from "./runner.ts";
 import type { WorkerEvent } from "./worker.ts";
 
@@ -41,11 +42,7 @@ export class JobRegistry {
     this.stopGraceMs = options.stopGraceMs;
   }
 
-  async start(
-    root: string,
-    sessionId: string,
-    spec: JobSpec,
-  ): Promise<{ job: Job; dir: string }> {
+  async start(root: string, sessionId: string, spec: JobSpec): Promise<{ job: Job; dir: string }> {
     const { job, dir } = createJob(root, sessionId, spec);
     const worker = spawn(
       process.execPath,
@@ -135,11 +132,7 @@ export class JobRegistry {
   }
 
   /** Resolves with the job once it ends, or undefined after `waitMs`. */
-  waitForEnd(
-    id: string,
-    waitMs: number,
-    signal?: AbortSignal,
-  ): Promise<Job | undefined> {
+  waitForEnd(id: string, waitMs: number, signal?: AbortSignal): Promise<Job | undefined> {
     const entry = this.live.get(id);
     if (!entry) return Promise.resolve(undefined);
     return new Promise((resolve) => {
@@ -168,10 +161,7 @@ export class JobRegistry {
         });
         const { timeoutMs } = entry.job;
         if (!entry.stopReason && timeoutMs !== null) {
-          entry.timer = setTimeout(
-            () => this.stop(entry.job.id, "timed_out"),
-            timeoutMs,
-          ).unref();
+          entry.timer = setTimeout(() => this.stop(entry.job.id, "timed_out"), timeoutMs).unref();
         }
         break;
       }
@@ -180,8 +170,7 @@ export class JobRegistry {
         if (!entry.stopReason) this.finish(entry, "exited", entry.outcome);
         break;
       case "error":
-        if (!entry.stopReason)
-          this.finish(entry, "failed", { error: event.error });
+        if (!entry.stopReason) this.finish(entry, "failed", { error: event.error });
         break;
       case "stopped":
         this.finish(entry, entry.stopReason ?? "stopped", entry.outcome);
@@ -189,11 +178,7 @@ export class JobRegistry {
     }
   }
 
-  private finish(
-    entry: LiveJob,
-    state: Job["state"],
-    details: Partial<Job> = {},
-  ): void {
+  private finish(entry: LiveJob, state: Job["state"], details: Partial<Job> = {}): void {
     if (entry.finished) return;
     entry.finished = true;
     clearTimeout(entry.timer);
@@ -206,8 +191,7 @@ export class JobRegistry {
       finishedAt: new Date().toISOString(),
     });
     if (this.holding) this.heldEnds.push([entry.job, entry.dir]);
-    else
-      for (const listener of this.endListeners) listener(entry.job, entry.dir);
+    else for (const listener of this.endListeners) listener(entry.job, entry.dir);
   }
 
   private update(entry: LiveJob, changes: Partial<Job>): void {
@@ -242,8 +226,7 @@ export function handOver(registry: JobRegistry): void {
 export function takeOver(): JobRegistry {
   const slot = slots[HANDOVER];
   delete slots[HANDOVER];
-  if (slot?.registry && slot.version === REGISTRY_VERSION)
-    return slot.registry as JobRegistry;
+  if (slot?.registry && slot.version === REGISTRY_VERSION) return slot.registry as JobRegistry;
   slot?.registry?.stopAll?.();
   return new JobRegistry();
 }

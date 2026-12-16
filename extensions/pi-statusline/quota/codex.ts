@@ -63,8 +63,7 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
         }
         // A parse error quotes the body, so replace it with a fixed message.
         const data = await response.json().catch((error) => {
-          if (error instanceof SyntaxError)
-            throw new Error("Codex returned invalid JSON");
+          if (error instanceof SyntaxError) throw new Error("Codex returned invalid JSON");
           throw error;
         });
         const status = normalizeCodexUsage(data as CodexUsageResponse);
@@ -76,36 +75,25 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
         );
       }
       // A retired URL answers 404, so one 401 from either URL means the login was rejected.
-      if (rejected)
-        return { windows: [], error: "codex: login rejected, re-run pi login" };
+      if (rejected) return { windows: [], error: "codex: login rejected, re-run pi login" };
       throw new Error(`Codex usage request failed (${lastStatus})`);
     },
   };
 }
 
-function parseCodexCredentials(
-  raw: string | undefined,
-): CodexCredentials | undefined {
+function parseCodexCredentials(raw: string | undefined): CodexCredentials | undefined {
   const value = raw?.trim();
   if (!value) return undefined;
   const accountId = extractAccountIdFromJwt(value);
   return accountId ? { accessToken: value, accountId } : undefined;
 }
 
-export function normalizeCodexUsage(
-  data: CodexUsageResponse,
-): QuotaStatus | undefined {
+export function normalizeCodexUsage(data: CodexUsageResponse): QuotaStatus | undefined {
   const bucket = data.rate_limit;
   if (!isRecord(bucket)) return undefined;
   const windows = [
-    normalizeWindow(
-      windowLabel(bucket.primary_window, "5h"),
-      bucket.primary_window,
-    ),
-    normalizeWindow(
-      windowLabel(bucket.secondary_window, "7d"),
-      bucket.secondary_window,
-    ),
+    normalizeWindow(windowLabel(bucket.primary_window, "5h"), bucket.primary_window),
+    normalizeWindow(windowLabel(bucket.secondary_window, "7d"), bucket.secondary_window),
   ].filter((window): window is QuotaWindow => window !== undefined);
   return windows.length ? { windows } : undefined;
 }
@@ -116,8 +104,7 @@ function normalizeWindow(
   window: UsageWindow | null | undefined,
 ): QuotaWindow | undefined {
   const usedPercent = window?.used_percent;
-  if (typeof usedPercent !== "number" || Number.isNaN(usedPercent))
-    return undefined;
+  if (typeof usedPercent !== "number" || Number.isNaN(usedPercent)) return undefined;
   const percentRemaining = Math.min(100, Math.max(0, 100 - usedPercent));
   const precision = decimalPlacesOf(usedPercent);
   const resetSeconds = getResetSeconds(window);
@@ -125,22 +112,15 @@ function normalizeWindow(
     label,
     percentRemaining,
     precision,
-    resetsAt:
-      resetSeconds === undefined
-        ? undefined
-        : new Date(Date.now() + resetSeconds * 1000),
+    resetsAt: resetSeconds === undefined ? undefined : new Date(Date.now() + resetSeconds * 1000),
   };
 }
 
 // Newer Codex models may expose only a weekly bucket in primary_window. Do not
 // call it "5h" merely because of its position in the response.
-function windowLabel(
-  window: UsageWindow | null | undefined,
-  fallback: "5h" | "7d",
-): string {
+function windowLabel(window: UsageWindow | null | undefined, fallback: "5h" | "7d"): string {
   const seconds = window?.limit_window_seconds;
-  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0)
-    return fallback;
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return fallback;
   if (seconds % 86_400 === 0) return `${seconds / 86_400}d`;
   if (seconds % 3_600 === 0) return `${seconds / 3_600}h`;
   return `${Math.round(seconds / 60)}m`;
@@ -151,21 +131,13 @@ function decimalPlacesOf(value: number): number {
   return parts[1]?.length ?? 0;
 }
 
-function getResetSeconds(
-  window: UsageWindow | null | undefined,
-): number | undefined {
-  if (
-    typeof window?.reset_after_seconds === "number" &&
-    !Number.isNaN(window.reset_after_seconds)
-  )
+function getResetSeconds(window: UsageWindow | null | undefined): number | undefined {
+  if (typeof window?.reset_after_seconds === "number" && !Number.isNaN(window.reset_after_seconds))
     return Math.max(0, window.reset_after_seconds);
-  if (typeof window?.reset_at !== "number" || Number.isNaN(window.reset_at))
-    return undefined;
+  if (typeof window?.reset_at !== "number" || Number.isNaN(window.reset_at)) return undefined;
   // The endpoint has returned both epoch seconds and milliseconds.
   const resetAtSeconds =
-    window.reset_at > 100_000_000_000
-      ? window.reset_at / 1000
-      : window.reset_at;
+    window.reset_at > 100_000_000_000 ? window.reset_at / 1000 : window.reset_at;
   return Math.max(0, resetAtSeconds - Date.now() / 1000);
 }
 
@@ -174,16 +146,10 @@ function extractAccountIdFromJwt(token: string): string | undefined {
   try {
     const [, payload] = token.split(".");
     if (!payload) return undefined;
-    const parsed = JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8"),
-    ) as unknown;
-    const auth = isRecord(parsed)
-      ? parsed["https://api.openai.com/auth"]
-      : undefined;
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as unknown;
+    const auth = isRecord(parsed) ? parsed["https://api.openai.com/auth"] : undefined;
     const accountId = isRecord(auth) ? auth.chatgpt_account_id : undefined;
-    return typeof accountId === "string" && accountId.trim()
-      ? accountId.trim()
-      : undefined;
+    return typeof accountId === "string" && accountId.trim() ? accountId.trim() : undefined;
   } catch {
     return undefined;
   }

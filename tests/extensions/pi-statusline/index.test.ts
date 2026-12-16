@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
-import {
-  chmodSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 // The config path is resolved when the module loads, so the agent directory
@@ -17,9 +12,8 @@ const agentDir = mkdtempSync(join(tmpdir(), "pi-statusline-"));
 after(() => rmSync(agentDir, { recursive: true, force: true }));
 process.env.PI_CODING_AGENT_DIR = agentDir;
 const configPath = join(agentDir, "pi-statusline.json");
-const { default: statusline, createQuotaAdapters } = await import(
-  "../../../extensions/pi-statusline/index.ts"
-);
+const { default: statusline, createQuotaAdapters } =
+  await import("../../../extensions/pi-statusline/index.ts");
 
 const allQuotas = { quotas: { codex: true, opencodeGo: true } };
 
@@ -35,10 +29,7 @@ test("enabled quotas create adapters in order", () => {
 });
 
 test("disabled quotas create no adapters", () => {
-  assert.deepEqual(
-    createQuotaAdapters({ quotas: { codex: false, opencodeGo: false } }),
-    [],
-  );
+  assert.deepEqual(createQuotaAdapters({ quotas: { codex: false, opencodeGo: false } }), []);
 });
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
@@ -84,12 +75,7 @@ async function load(content: string, keys?: string[]) {
       custom: (factory: any) => {
         assert.ok(keys, "the menu must not open");
         return new Promise((resolve) => {
-          const menu = factory(
-            { requestRender() {} },
-            plainTheme,
-            undefined,
-            resolve,
-          );
+          const menu = factory({ requestRender() {} }, plainTheme, undefined, resolve);
           for (const key of keys) menu.handleInput(key);
         });
       },
@@ -110,10 +96,7 @@ test("/statusline refuses to open the menu over a malformed config", async () =>
   assert.equal(notices.length, 1);
   const [text, level] = notices[0]!;
   assert.equal(level, "error");
-  assert.ok(
-    text.startsWith(`Statusline menu unavailable: ${configPath}: `),
-    text,
-  );
+  assert.ok(text.startsWith(`Statusline menu unavailable: ${configPath}: `), text);
   assert.equal(readFileSync(configPath, "utf8"), malformed);
   assert.equal(reloads(), 0);
 });
@@ -124,12 +107,7 @@ test("a malformed config at startup reports its path and keeps the footer", asyn
   assert.equal(notices.length, 1);
   const [text, level] = notices[0]!;
   assert.equal(level, "error");
-  assert.ok(
-    text.startsWith(
-      `Statusline config failed, quotas are off: ${configPath}: `,
-    ),
-    text,
-  );
+  assert.ok(text.startsWith(`Statusline config failed, quotas are off: ${configPath}: `), text);
   assert.equal(footers.length, 1);
   await handlers.session_shutdown!({}, ctx);
 });
@@ -137,9 +115,7 @@ test("a malformed config at startup reports its path and keeps the footer", asyn
 test("saving from /statusline writes the config, then reloads", async () => {
   const { commands, notices, ctx, reloads } = await load(valid, [DOWN, ENTER]);
   await commands.statusline!("", ctx);
-  assert.deepEqual(notices, [
-    [`Saved statusline configuration to ${configPath}`, "info"],
-  ]);
+  assert.deepEqual(notices, [[`Saved statusline configuration to ${configPath}`, "info"]]);
   // The save rewrites the one-line file in its own format.
   assert.equal(
     readFileSync(configPath, "utf8"),
@@ -148,21 +124,25 @@ test("saving from /statusline writes the config, then reloads", async () => {
   assert.equal(reloads(), 1);
 });
 
-test("a failed save from /statusline is reported and nothing reloads", {
-  // A read-only directory does not stop root, and Windows has no such mode.
-  skip: process.platform === "win32" || process.getuid?.() === 0,
-}, async () => {
-  const { commands, notices, ctx, reloads } = await load(valid, [DOWN, ENTER]);
-  chmodSync(agentDir, 0o500);
-  try {
-    await commands.statusline!("", ctx);
-  } finally {
-    chmodSync(agentDir, 0o700);
-  }
-  assert.equal(notices.length, 1);
-  const [text, level] = notices[0]!;
-  assert.equal(level, "error");
-  assert.match(text, /^Statusline save error: EACCES/);
-  assert.equal(readFileSync(configPath, "utf8"), valid);
-  assert.equal(reloads(), 0);
-});
+test(
+  "a failed save from /statusline is reported and nothing reloads",
+  {
+    // A read-only directory does not stop root, and Windows has no such mode.
+    skip: process.platform === "win32" || process.getuid?.() === 0,
+  },
+  async () => {
+    const { commands, notices, ctx, reloads } = await load(valid, [DOWN, ENTER]);
+    chmodSync(agentDir, 0o500);
+    try {
+      await commands.statusline!("", ctx);
+    } finally {
+      chmodSync(agentDir, 0o700);
+    }
+    assert.equal(notices.length, 1);
+    const [text, level] = notices[0]!;
+    assert.equal(level, "error");
+    assert.match(text, /^Statusline save error: EACCES/);
+    assert.equal(readFileSync(configPath, "utf8"), valid);
+    assert.equal(reloads(), 0);
+  },
+);

@@ -1,10 +1,6 @@
 import { isRecord } from "../../../lib/is-record.ts";
 import { isActive, type SubagentRun } from "./runs.ts";
-import {
-  type AgentResult,
-  RESULT_MESSAGE_TYPE,
-  type UsageStats,
-} from "./types.ts";
+import { type AgentResult, RESULT_MESSAGE_TYPE, type UsageStats } from "./types.ts";
 
 const SUBAGENT_TOOL = "subagent";
 
@@ -81,8 +77,7 @@ export function savedRuns(entries: readonly unknown[]): SubagentRun[] {
       message.role === "toolResult" &&
       message.toolName === SUBAGENT_TOOL
     ) {
-      const background =
-        isRecord(message.details) && message.details.background === true;
+      const background = isRecord(message.details) && message.details.background === true;
       for (const result of validResults(message.details)) {
         const id = result.runId;
         const run = {
@@ -92,10 +87,7 @@ export function savedRuns(entries: readonly unknown[]): SubagentRun[] {
         runs.push(run);
         if (background && id) undelivered.set(id, run);
       }
-    } else if (
-      entry.type === "custom_message" &&
-      entry.customType === RESULT_MESSAGE_TYPE
-    ) {
+    } else if (entry.type === "custom_message" && entry.customType === RESULT_MESSAGE_TYPE) {
       for (const result of validResults(entry.details)) {
         const id = result.runId;
         if (id) {

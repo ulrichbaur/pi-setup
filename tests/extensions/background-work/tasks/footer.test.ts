@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { watchTaskFooter } from "../../../../extensions/background-work/tasks/footer.ts";
 import type {
   JobListener,

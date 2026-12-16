@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  RunRegistry,
-  stoppedBy,
-} from "../../../../extensions/background-work/subagents/runs.ts";
+
+import { RunRegistry, stoppedBy } from "../../../../extensions/background-work/subagents/runs.ts";
 import { stopTool } from "../../../../extensions/background-work/subagents/stop.ts";
 import { fakeRun } from "./fake-run.ts";
 
@@ -47,11 +45,7 @@ test("an aborted tool call stops waiting but keeps the stop", async () => {
   const run = backgroundRun("run-3");
   registry.add(run);
   const controller = new AbortController();
-  const pending = stopTool(registry).execute(
-    "stop",
-    { runId: "run-3" },
-    controller.signal,
-  );
+  const pending = stopTool(registry).execute("stop", { runId: "run-3" }, controller.signal);
   controller.abort();
   const result = await pending;
   assert.equal(run.stop.signal.aborted, true);
@@ -83,10 +77,7 @@ test("a stop needs exactly one of runId and session", async () => {
   const registry = new RunRegistry();
   const run = backgroundRun("run-5");
   registry.add(run);
-  await assert.rejects(
-    stopTool(registry).execute("stop", {}),
-    /Pass runId or session\./,
-  );
+  await assert.rejects(stopTool(registry).execute("stop", {}), /Pass runId or session\./);
   await assert.rejects(
     stopTool(registry).execute("stop", {
       runId: "run-5",

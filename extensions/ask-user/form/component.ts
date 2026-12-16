@@ -1,10 +1,7 @@
 import { accessSync, constants } from "node:fs";
 import { delimiter, join } from "node:path";
-import {
-  getAgentDir,
-  getSelectListTheme,
-  type Theme,
-} from "@earendil-works/pi-coding-agent";
+
+import { getAgentDir, getSelectListTheme, type Theme } from "@earendil-works/pi-coding-agent";
 import {
   CombinedAutocompleteProvider,
   type Component,
@@ -14,6 +11,7 @@ import {
   matchesKey,
   type TUI,
 } from "@earendil-works/pi-tui";
+
 import type { Answer } from "../result.ts";
 import type { Question } from "../schema.ts";
 import {
@@ -31,9 +29,7 @@ import {
 } from "./state.ts";
 import { renderForm } from "./view.ts";
 
-export type FormResult =
-  | { kind: "submit"; answers: Answer[] }
-  | { kind: "cancel" };
+export type FormResult = { kind: "submit"; answers: Answer[] } | { kind: "cancel" };
 
 function isExecutable(path: string): boolean {
   try {
@@ -66,12 +62,9 @@ function digit(data: string): number | undefined {
   return /^[1-9]$/.test(text) ? Number(text) : undefined;
 }
 
-const isCancel = (data: string) =>
-  matchesKey(data, "escape") || matchesKey(data, "ctrl+c");
-const isNext = (data: string) =>
-  matchesKey(data, "tab") || matchesKey(data, "right");
-const isPrevious = (data: string) =>
-  matchesKey(data, "shift+tab") || matchesKey(data, "left");
+const isCancel = (data: string) => matchesKey(data, "escape") || matchesKey(data, "ctrl+c");
+const isNext = (data: string) => matchesKey(data, "tab") || matchesKey(data, "right");
+const isPrevious = (data: string) => matchesKey(data, "shift+tab") || matchesKey(data, "left");
 
 export class AskForm implements Component, Focusable {
   readonly state: FormState;
@@ -120,11 +113,9 @@ export class AskForm implements Component, Focusable {
 
   private syncEditorFocus(): void {
     for (const [index, editor] of this.editors.entries()) {
-      const active =
-        this.isFocused && index === this.state.tab && onCommentRow(this.state);
+      const active = this.isFocused && index === this.state.tab && onCommentRow(this.state);
       editor.focused = active;
-      editor.borderColor = (text) =>
-        this.theme.fg(active ? "accent" : "dim", text);
+      editor.borderColor = (text) => this.theme.fg(active ? "accent" : "dim", text);
     }
   }
 
@@ -187,8 +178,7 @@ export class AskForm implements Component, Focusable {
     const number = digit(data);
     if (matchesKey(data, "up")) moveCursor(state, -1);
     else if (matchesKey(data, "down")) moveCursor(state, 1);
-    else if (matchesKey(data, "space"))
-      toggleOption(state, state.cursors[state.tab]);
+    else if (matchesKey(data, "space")) toggleOption(state, state.cursors[state.tab]);
     else if (number !== undefined) toggleOption(state, number - 1);
     else if (matchesKey(data, "enter") || isNext(data)) nextTab(state);
     else if (isPrevious(data)) previousTab(state);

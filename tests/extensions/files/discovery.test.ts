@@ -4,7 +4,9 @@ import { mkdir, symlink, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import { discoverFiles } from "../../../extensions/files/discovery.ts";
 import { withTempDir } from "../../helpers.ts";
 
@@ -42,15 +44,7 @@ test("Git lists tracked and nonignored untracked files, with dirty files first",
     await writeFile(join(cwd, "dirty.ts"), "before");
     await writeFile(join(cwd, "deleted.ts"), "gone");
     await git("add", ".");
-    await git(
-      "-c",
-      "user.name=Test",
-      "-c",
-      "user.email=test@example.com",
-      "commit",
-      "-qm",
-      "init",
-    );
+    await git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "init");
     await writeFile(join(cwd, "dirty.ts"), "after");
     await unlink(join(cwd, "deleted.ts"));
     await mkdir(join(cwd, "nested"));
@@ -90,15 +84,7 @@ test("a file removed with git rm still shows, as deleted", async () => {
     await writeFile(join(cwd, "kept.ts"), "kept");
     await writeFile(join(cwd, "removed.ts"), "removed");
     await git("add", ".");
-    await git(
-      "-c",
-      "user.name=Test",
-      "-c",
-      "user.email=test@example.com",
-      "commit",
-      "-qm",
-      "init",
-    );
+    await git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "init");
     // ls-files --cached no longer lists a staged deletion; only status does.
     await git("rm", "-q", "removed.ts");
     const files = await discoverFiles(pi, cwd);
@@ -128,14 +114,7 @@ test("non-Git directories recursively include hidden and ignored files, without 
     const files = await discoverFiles(pi, cwd);
     assert.deepEqual(
       files.map((file) => file.displayPath),
-      [
-        ".gitignore",
-        ".hidden/file.txt",
-        "alias.txt",
-        "dangling",
-        "hidden/file.txt",
-        "normal.txt",
-      ],
+      [".gitignore", ".hidden/file.txt", "alias.txt", "dangling", "hidden/file.txt", "normal.txt"],
     );
     assert.equal(
       files.find((file) => file.displayPath === "alias.txt")?.canonicalPath,
@@ -188,9 +167,6 @@ test("Git runtime errors never silently fall back to an incomplete local listing
         killed: false,
       }),
     } as Pick<ExtensionAPI, "exec">;
-    await assert.rejects(
-      discoverFiles(fake, "/project"),
-      /Git .*failed.*unavailable/,
-    );
+    await assert.rejects(discoverFiles(fake, "/project"), /Git .*failed.*unavailable/);
   }
 });

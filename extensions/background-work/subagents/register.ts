@@ -1,14 +1,9 @@
 import { resolve } from "node:path";
-import {
-  type ExtensionAPI,
-  getAgentDir,
-  SettingsManager,
-} from "@earendil-works/pi-coding-agent";
+
+import { type ExtensionAPI, getAgentDir, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { Container, Text } from "@earendil-works/pi-tui";
-import {
-  SUBAGENT_COST_CHANNEL,
-  type SubagentCostEvent,
-} from "../../../lib/subagent-cost.ts";
+
+import { SUBAGENT_COST_CHANNEL, type SubagentCostEvent } from "../../../lib/subagent-cost.ts";
 import {
   installedUserPackage,
   loadAgents,
@@ -111,9 +106,10 @@ export function registerSubagents(
   // Pi offers the loaded skills to tools only through the agent start.
   let loadedSkills: NamedSkill[] = [];
   pi.on("before_agent_start", (event) => {
-    loadedSkills = (event.systemPromptOptions.skills ?? []).map(
-      ({ name, filePath }) => ({ name, filePath }),
-    );
+    loadedSkills = (event.systemPromptOptions.skills ?? []).map(({ name, filePath }) => ({
+      name,
+      filePath,
+    }));
   });
   // Follows the user's setting, which the TUI also changes at runtime.
   const hideThinking = () => pi.getSettings().hideThinkingBlock === true;
@@ -124,50 +120,40 @@ export function registerSubagents(
     delivery,
     hideThinking,
     limiter: new Limiter(config.maxConcurrency),
-    enabledModels:
-      SettingsManager.create(process.cwd(), getAgentDir()).getEnabledModels() ??
-      [],
+    enabledModels: SettingsManager.create(process.cwd(), getAgentDir()).getEnabledModels() ?? [],
   };
   pi.registerTool(extensionTool(config, agents, services));
   pi.registerTool(statusTool(registry));
   pi.registerTool(stopTool(registry));
 
-  pi.registerMessageRenderer<SubagentDetails>(
-    RESULT_MESSAGE_TYPE,
-    (message, options, theme) => {
-      const container = new Container();
-      container.addChild(
-        new Text(
-          theme.fg(
-            "toolTitle",
-            theme.bold(
-              message.details?.interrupted
-                ? "Background subagent interrupted"
-                : "Background subagent finished",
-            ),
+  pi.registerMessageRenderer<SubagentDetails>(RESULT_MESSAGE_TYPE, (message, options, theme) => {
+    const container = new Container();
+    container.addChild(
+      new Text(
+        theme.fg(
+          "toolTitle",
+          theme.bold(
+            message.details?.interrupted
+              ? "Background subagent interrupted"
+              : "Background subagent finished",
           ),
-          0,
-          0,
         ),
+        0,
+        0,
+      ),
+    );
+    // Saved details may come from an older version of this extension.
+    const results = validResults(message.details);
+    if (message.details && results.length) {
+      container.addChild(
+        renderDetails({ ...message.details, results }, options.expanded, theme, {
+          invalidate: () => {},
+          hideThinking: hideThinking(),
+        }),
       );
-      // Saved details may come from an older version of this extension.
-      const results = validResults(message.details);
-      if (message.details && results.length) {
-        container.addChild(
-          renderDetails(
-            { ...message.details, results },
-            options.expanded,
-            theme,
-            {
-              invalidate: () => {},
-              hideThinking: hideThinking(),
-            },
-          ),
-        );
-      }
-      return container;
-    },
-  );
+    }
+    return container;
+  });
   // The parent stays out of the files a running implementer may change,
   // whichever extension provides its edit and write tools.
   pi.on("tool_call", (event, ctx) => {
@@ -232,8 +218,7 @@ export function registerSubagents(
     const runs = savedRuns(branch);
     for (const run of runs) registry.add(run);
     reportInterrupted(runs);
-    if (ctx.mode === "tui")
-      disposeStatus = watchSubagentStatus(registry, ctx.ui);
+    if (ctx.mode === "tui") disposeStatus = watchSubagentStatus(registry, ctx.ui);
     pruneSessions(config.sessionRetentionDays).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       ctx.ui.notify(`Subagent session cleanup failed: ${message}`, "warning");

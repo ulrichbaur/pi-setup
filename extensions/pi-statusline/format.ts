@@ -38,33 +38,19 @@ export type StatusSnapshot = {
   quota?: QuotaStatus;
 };
 
-export function formatStatusStats(
-  snapshot: StatusSnapshot,
-  styles: StatuslineStyles,
-): string {
+export function formatStatusStats(snapshot: StatusSnapshot, styles: StatuslineStyles): string {
   const parts: string[] = [];
 
   if (snapshot.context?.tokens) {
-    parts.push(
-      formatContext(
-        snapshot.context.tokens,
-        snapshot.context.maxTokens,
-        styles,
-      ),
-    );
+    parts.push(formatContext(snapshot.context.tokens, snapshot.context.maxTokens, styles));
   }
 
   const tokenParts: string[] = [];
-  if (snapshot.inputTokens)
-    tokenParts.push(`↑${formatNumber(snapshot.inputTokens)}`);
-  if (snapshot.outputTokens)
-    tokenParts.push(`↓${formatNumber(snapshot.outputTokens)}`);
+  if (snapshot.inputTokens) tokenParts.push(`↑${formatNumber(snapshot.inputTokens)}`);
+  if (snapshot.outputTokens) tokenParts.push(`↓${formatNumber(snapshot.outputTokens)}`);
   if (tokenParts.length) parts.push(tokenParts.join(" "));
 
-  if (
-    typeof snapshot.cacheHitRate === "number" &&
-    !Number.isNaN(snapshot.cacheHitRate)
-  ) {
+  if (typeof snapshot.cacheHitRate === "number" && !Number.isNaN(snapshot.cacheHitRate)) {
     parts.push(`CH${snapshot.cacheHitRate.toFixed(1)}%`);
   }
 
@@ -78,10 +64,7 @@ export function formatStatusStats(
   return parts.join(` ${styles.dim("·")} `);
 }
 
-export function formatModelStatus(
-  snapshot: StatusSnapshot,
-  styles: StatuslineStyles,
-): string {
+export function formatModelStatus(snapshot: StatusSnapshot, styles: StatuslineStyles): string {
   const parts: string[] = [];
   if (snapshot.provider) parts.push(styles.dim(`(${snapshot.provider})`));
 
@@ -97,10 +80,7 @@ export function formatModelStatus(
   return `${parts.join(" ")} ${styles.dim(`• ${thinking}`)}`;
 }
 
-export function formatQuotaLine(
-  snapshot: StatusSnapshot,
-  styles: StatuslineStyles,
-): string {
+export function formatQuotaLine(snapshot: StatusSnapshot, styles: StatuslineStyles): string {
   const quota = snapshot.quota;
   if (quota?.error) return styles.error(quota.error);
   if (!quota?.windows.length) return "";
@@ -122,10 +102,7 @@ function formatContext(
   return formatNumber(tokens);
 }
 
-function formatQuotaWindow(
-  window: QuotaWindow,
-  styles: StatuslineStyles,
-): string {
+function formatQuotaWindow(window: QuotaWindow, styles: StatuslineStyles): string {
   const percentUsed = 100 - window.percentRemaining;
   const reset = window.resetsAt
     ? ` ${styles.dim(`↺ ${formatResetCountdown(window.resetsAt)}`)}`
@@ -136,10 +113,7 @@ function formatQuotaWindow(
 
 // Round to seconds so countdowns do not imply sub-second precision.
 function formatResetCountdown(resetsAt: Date): string {
-  const totalSeconds = Math.max(
-    0,
-    Math.round((resetsAt.getTime() - Date.now()) / 1000),
-  );
+  const totalSeconds = Math.max(0, Math.round((resetsAt.getTime() - Date.now()) / 1000));
   const days = Math.floor(totalSeconds / 86_400);
   const hours = Math.floor((totalSeconds % 86_400) / 3_600);
   const minutes = Math.floor((totalSeconds % 3_600) / 60);

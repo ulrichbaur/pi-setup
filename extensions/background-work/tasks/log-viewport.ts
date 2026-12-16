@@ -1,4 +1,5 @@
 import { wrapTextWithAnsi } from "@earendil-works/pi-tui";
+
 import type { LogAnchor, LogPage } from "./task-store.ts";
 
 type LogRow = { line: number; text: string; continuation: boolean };
@@ -27,13 +28,11 @@ export class LogViewport {
   }
 
   layout(width: number, height: number, query: string): void {
-    const reflow =
-      this.wrapping && (width !== this.width || query !== this.query);
+    const reflow = this.wrapping && (width !== this.width || query !== this.query);
     if (!this.following && (reflow || height !== this.height)) {
       this.offset = this.visibleOffset(this.rows().length);
     }
-    const line =
-      reflow && !this.following ? this.firstVisibleLine() : undefined;
+    const line = reflow && !this.following ? this.firstVisibleLine() : undefined;
     this.width = width;
     this.height = height;
     this.query = query;
@@ -85,9 +84,7 @@ export class LogViewport {
 
   firstVisibleLine(): number {
     const rows = this.rows();
-    return (
-      rows[this.visibleOffset(rows.length)]?.line ?? this.page?.firstLine ?? 1
-    );
+    return rows[this.visibleOffset(rows.length)]?.line ?? this.page?.firstLine ?? 1;
   }
 
   visibleRows(): LogRow[] {

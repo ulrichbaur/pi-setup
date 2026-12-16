@@ -23,11 +23,13 @@ because pi-ask's guidance asked for a form whenever several options existed.
 
 ```ts
 {
-  questions: Array<{            // 1 to 4
-    header: string;             // short tab label, unique in the form
-    question: string;           // full question text
-    options: Array<{            // 2 to 4
-      label: string;            // unique in the question
+  questions: Array<{
+    // 1 to 4
+    header: string; // short tab label, unique in the form
+    question: string; // full question text
+    options: Array<{
+      // 2 to 4
+      label: string; // unique in the question
       description?: string;
       preview?: string;
       recommended?: boolean;

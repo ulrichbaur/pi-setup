@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+
 import { Value } from "typebox/value";
+
 import {
   checkParams,
   isCurrentCall,
@@ -11,9 +13,7 @@ import {
   piAskPrompts,
 } from "../../../extensions/ask-user/schema.ts";
 
-const fixture = JSON.parse(
-  readFileSync(new URL("./pi-ask-call.json", import.meta.url), "utf8"),
-);
+const fixture = JSON.parse(readFileSync(new URL("./pi-ask-call.json", import.meta.url), "utf8"));
 
 function question(header: string, labels = ["A", "B"]) {
   return {
@@ -27,32 +27,18 @@ test("the schema allows 1 to 4 questions with 2 to 4 options each", () => {
   const params = (questions: unknown[]) => ({ questions });
   assert.ok(Value.Check(ParamsSchema, params([question("One")])));
   assert.ok(
-    Value.Check(
-      ParamsSchema,
-      params(["A", "B", "C", "D"].map((header) => question(header))),
-    ),
+    Value.Check(ParamsSchema, params(["A", "B", "C", "D"].map((header) => question(header)))),
   );
   assert.ok(!Value.Check(ParamsSchema, params([])));
   assert.ok(
-    !Value.Check(
-      ParamsSchema,
-      params(["A", "B", "C", "D", "E"].map((header) => question(header))),
-    ),
+    !Value.Check(ParamsSchema, params(["A", "B", "C", "D", "E"].map((header) => question(header)))),
   );
   assert.ok(!Value.Check(ParamsSchema, params([question("One", ["A"])])));
-  assert.ok(
-    !Value.Check(
-      ParamsSchema,
-      params([question("One", ["A", "B", "C", "D", "E"])]),
-    ),
-  );
+  assert.ok(!Value.Check(ParamsSchema, params([question("One", ["A", "B", "C", "D", "E"])])));
 });
 
 test("valid params pass the extra checks", () => {
-  assert.equal(
-    checkParams({ questions: [question("One"), question("Two")] }),
-    undefined,
-  );
+  assert.equal(checkParams({ questions: [question("One"), question("Two")] }), undefined);
 });
 
 test("duplicate headers and labels are named in the error", () => {

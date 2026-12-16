@@ -2,7 +2,9 @@
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+
 import { isRecord } from "../../lib/is-record.ts";
 import { writeFileAtomically } from "./write.ts";
 
@@ -24,16 +26,13 @@ export const DEFAULT_CONFIG: StatuslineConfig = {
 const AGENT_DIR = getAgentDir();
 export const CONFIG_PATH = join(AGENT_DIR, "pi-statusline.json");
 
-export async function loadConfig(
-  path = CONFIG_PATH,
-): Promise<StatuslineConfig> {
+export async function loadConfig(path = CONFIG_PATH): Promise<StatuslineConfig> {
   let raw: unknown;
   try {
     raw = JSON.parse(await readFile(path, "utf8"));
   } catch (error) {
     // A missing config is an intentional, zero-setup state; other failures matter.
-    if ((error as NodeJS.ErrnoException).code === "ENOENT")
-      return DEFAULT_CONFIG;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return DEFAULT_CONFIG;
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`${path}: ${message}`);
   }
@@ -52,9 +51,6 @@ function parseConfig(raw: unknown, source: string): StatuslineConfig {
   return { quotas: { ...DEFAULT_CONFIG.quotas, ...quotas } };
 }
 
-export async function saveConfig(
-  config: StatuslineConfig,
-  path = CONFIG_PATH,
-): Promise<void> {
+export async function saveConfig(config: StatuslineConfig, path = CONFIG_PATH): Promise<void> {
   await writeFileAtomically(path, `${JSON.stringify(config, null, 2)}\n`);
 }

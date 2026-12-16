@@ -1,12 +1,11 @@
 import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+
 import type { RunLookup, RunRegistry, SubagentRun } from "./runs.ts";
 
 /** The parameters that name one background run, shared by the run tools. */
 export const runLookupFields = {
-  runId: Type.Optional(
-    Type.String({ description: "Run ID from the background launch" }),
-  ),
+  runId: Type.Optional(Type.String({ description: "Run ID from the background launch" })),
   session: Type.Optional(
     Type.String({
       description:
@@ -19,22 +18,17 @@ function describe({ result, startedAt }: SubagentRun, now: number) {
   const { status, durationMs, error, lastMessage } = result.progress;
   const finished = status !== "pending" && status !== "running";
   const preview =
-    (result.output || lastMessage).replace(/\s+/g, " ").trim().slice(0, 240) ||
-    undefined;
+    (result.output || lastMessage).replace(/\s+/g, " ").trim().slice(0, 240) || undefined;
   return {
     runId: result.runId,
     sessionId: result.sessionId,
     agent: result.agent,
     status,
     elapsedMs:
-      status === "running" && startedAt !== undefined
-        ? Math.max(0, now - startedAt)
-        : durationMs,
+      status === "running" && startedAt !== undefined ? Math.max(0, now - startedAt) : durationMs,
     ...(finished && {
       error: error?.slice(0, 240),
-      ...(status === "timed_out"
-        ? { partialOutput: preview }
-        : { result: preview }),
+      ...(status === "timed_out" ? { partialOutput: preview } : { result: preview }),
     }),
   };
 }

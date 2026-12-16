@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import files from "../../../extensions/files/index.ts";
 import { withTempDir } from "../../helpers.ts";
 
@@ -57,8 +59,7 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
       mode: "tui",
       cwd: directory,
       sessionManager: {
-        getBranch: () =>
-          assert.fail("file discovery must not read session history"),
+        getBranch: () => assert.fail("file discovery must not read session history"),
       },
       ui: {
         notify(text: string, level: string) {
@@ -137,8 +138,7 @@ test("a failed file discovery is shown as an error", async () => {
     mode: "tui",
     cwd: "/repo",
     ui: {
-      notify: (message: string, level: string) =>
-        notices.push([message, level]),
+      notify: (message: string, level: string) => notices.push([message, level]),
       custom: () => assert.fail("no picker without files"),
     },
   });
@@ -151,11 +151,7 @@ test("a failed file discovery is shown as an error", async () => {
  * Registers /files over a Git repository listing `listed`, and runs it with
  * the given mode and draft. The picker, if it opens, confirms its first file.
  */
-async function runFiles(
-  directory: string,
-  listed: string[],
-  { mode = "tui", draft = "" } = {},
-) {
+async function runFiles(directory: string, listed: string[], { mode = "tui", draft = "" } = {}) {
   let command: any;
   files({
     registerCommand(_name: string, options: any) {
@@ -178,8 +174,7 @@ async function runFiles(
     mode,
     cwd: directory,
     ui: {
-      notify: (message: string, level: string) =>
-        notices.push([message, level]),
+      notify: (message: string, level: string) => notices.push([message, level]),
       getEditorText: () => editor,
       setEditorText: (text: string) => {
         editor = text;
@@ -210,17 +205,18 @@ test("an empty draft gets the mention without a leading space", async () => {
   });
 });
 
-test("without files, or outside the terminal UI, no picker opens", {
-  // An empty picker would wait for input forever.
-  timeout: 5_000,
-}, async () => {
-  await withTempDir("files-none-", async (directory) => {
-    assert.deepEqual((await runFiles(directory, [])).notices, [
-      ["No files found", "info"],
-    ]);
-    assert.deepEqual(
-      (await runFiles(directory, ["alpha.ts"], { mode: "print" })).notices,
-      [["Files requires interactive mode", "error"]],
-    );
-  });
-});
+test(
+  "without files, or outside the terminal UI, no picker opens",
+  {
+    // An empty picker would wait for input forever.
+    timeout: 5_000,
+  },
+  async () => {
+    await withTempDir("files-none-", async (directory) => {
+      assert.deepEqual((await runFiles(directory, [])).notices, [["No files found", "info"]]);
+      assert.deepEqual((await runFiles(directory, ["alpha.ts"], { mode: "print" })).notices, [
+        ["Files requires interactive mode", "error"],
+      ]);
+    });
+  },
+);

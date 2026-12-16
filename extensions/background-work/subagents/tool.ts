@@ -1,17 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { relative } from "node:path";
+
 import { Text } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
+
 import { MAX_TIMER_MS } from "../timeout.ts";
 import { isAvailable } from "./agents.ts";
 import type { SubagentConfig } from "./config.ts";
 import type { Limiter } from "./limiter.ts";
-import {
-  backgroundText,
-  combinedText,
-  renderDetails,
-  type Theme,
-} from "./render.ts";
+import { backgroundText, combinedText, renderDetails, type Theme } from "./render.ts";
 import { validResults } from "./restore.ts";
 import {
   assertAvailableModel,
@@ -24,20 +21,10 @@ import {
   runOne,
   type TaskRequest,
 } from "./run.ts";
-import {
-  isActive,
-  type RunRegistry,
-  type SubagentRun,
-  stoppedBy,
-} from "./runs.ts";
+import { isActive, type RunRegistry, type SubagentRun, stoppedBy } from "./runs.ts";
 import { sessionAgent } from "./sessions.ts";
 import { scopeOverlap } from "./tools/scope.ts";
-import type {
-  AgentDefinition,
-  AgentResult,
-  Delivery,
-  SubagentDetails,
-} from "./types.ts";
+import type { AgentDefinition, AgentResult, Delivery, SubagentDetails } from "./types.ts";
 
 /**
  * A background run gets a notice at its budget and stops at twice the
@@ -48,8 +35,7 @@ const DEFAULT_BUDGET_MS = 15 * 60_000;
 const SESSION_DESCRIPTION =
   "Session id of an earlier subagent run to continue; task is then the follow-up message";
 
-const modelSchema = (description: string) =>
-  Type.Optional(Type.String({ description }));
+const modelSchema = (description: string) => Type.Optional(Type.String({ description }));
 
 const namesSchema = (description: string) =>
   Type.Optional(Type.Array(Type.String(), { description }));
@@ -64,9 +50,7 @@ const timeoutSchema = (description: string) =>
   );
 
 const TaskSchema = Type.Object({
-  agent: Type.Optional(
-    Type.String({ description: "Agent name; optional with session" }),
-  ),
+  agent: Type.Optional(Type.String({ description: "Agent name; optional with session" })),
   task: Type.String({ description: "Self-contained task description" }),
   cwd: Type.Optional(
     Type.String({
@@ -79,18 +63,12 @@ const TaskSchema = Type.Object({
   scope: namesSchema(
     "Implementer only: files and directories it may change, relative to its working directory",
   ),
-  timeoutMs: timeoutSchema(
-    "Override the runtime budget for this task. Use 0 to disable it.",
-  ),
+  timeoutMs: timeoutSchema("Override the runtime budget for this task. Use 0 to disable it."),
 });
 
 const ParamsSchema = Type.Object({
-  agent: Type.Optional(
-    Type.String({ description: "Agent name in single mode" }),
-  ),
-  task: Type.Optional(
-    Type.String({ description: "Self-contained task in single mode" }),
-  ),
+  agent: Type.Optional(Type.String({ description: "Agent name in single mode" })),
+  task: Type.Optional(Type.String({ description: "Self-contained task in single mode" })),
   tasks: Type.Optional(
     Type.Array(TaskSchema, {
       description: "Independent tasks for parallel mode",
@@ -101,16 +79,10 @@ const ParamsSchema = Type.Object({
       description: "Subagent working directory in single mode",
     }),
   ),
-  session: Type.Optional(
-    Type.String({ description: `${SESSION_DESCRIPTION}, in single mode` }),
-  ),
-  model: modelSchema(
-    "Model as provider/id for every task without its own model",
-  ),
+  session: Type.Optional(Type.String({ description: `${SESSION_DESCRIPTION}, in single mode` })),
+  model: modelSchema("Model as provider/id for every task without its own model"),
   skills: namesSchema("Skills, by name, for every task without its own skills"),
-  scope: namesSchema(
-    "Implementer only: files and directories it may change, in single mode",
-  ),
+  scope: namesSchema("Implementer only: files and directories it may change, in single mode"),
   timeoutMs: timeoutSchema(
     `Runtime budget in milliseconds for each subagent. Defaults to ${DEFAULT_BUDGET_MS} (15 minutes). In the background, a run past its budget keeps running, you get one notice, and it stops at twice the budget; when the tool waits, it stops at the budget. Use 0 to disable it.`,
   ),
@@ -135,15 +107,8 @@ export function extensionTool(
   agents: AgentDefinition[],
   services: ToolServices,
 ) {
-  const {
-    registry,
-    delivery,
-    hideThinking,
-    limiter,
-    enabledModels,
-    recordUsage,
-    loadedSkills,
-  } = services;
+  const { registry, delivery, hideThinking, limiter, enabledModels, recordUsage, loadedSkills } =
+    services;
   const modelExamples = enabledModels.length
     ? ` The user's enabled models: ${enabledModels.join(", ")}.`
     : "";
@@ -154,8 +119,7 @@ export function extensionTool(
       .filter(isAvailable)
       .map((agent) => `${agent.name} (${agent.description})`)
       .join(", ")}.${modelExamples}`,
-    promptSnippet:
-      "Delegate reasoning or autonomous work to an isolated subagent",
+    promptSnippet: "Delegate reasoning or autonomous work to an isolated subagent",
     promptGuidelines: [
       "Use subagent for delegated reasoning or autonomous work, not to parallelize simple file or web tool calls.",
       "Subagents have no parent conversation context, so every subagent task must include all required context.",
@@ -196,13 +160,9 @@ export function extensionTool(
       // JSON mode exit after the answer, which would stop a background run.
       const background = ctx.mode === "tui" || ctx.mode === "rpc";
       const hasParallel = Boolean(params.tasks?.length);
-      const hasSingle = Boolean(
-        params.task && (params.agent || params.session),
-      );
+      const hasSingle = Boolean(params.task && (params.agent || params.session));
       if (Number(hasParallel) + Number(hasSingle) !== 1) {
-        throw new Error(
-          "Provide exactly one mode: agent or session + task, or tasks",
-        );
+        throw new Error("Provide exactly one mode: agent or session + task, or tasks");
       }
       const mode = hasParallel ? "parallel" : "single";
       const requests: TaskRequest[] = (
@@ -223,21 +183,15 @@ export function extensionTool(
         skills: request.skills ?? params.skills,
       }));
       if (requests.length > config.maxParallelTasks) {
-        throw new Error(
-          `At most ${config.maxParallelTasks} parallel subagent tasks are allowed`,
-        );
+        throw new Error(`At most ${config.maxParallelTasks} parallel subagent tasks are allowed`);
       }
       const availableModels = new Set(
-        ctx.modelRegistry
-          .getAvailable()
-          .map((model) => `${model.provider}/${model.id}`),
+        ctx.modelRegistry.getAvailable().map((model) => `${model.provider}/${model.id}`),
       );
       for (const { model } of requests) {
         if (model) assertAvailableModel(model, availableModels, enabledModels);
       }
-      const skills = requests.map((request) =>
-        namedSkills(request.skills ?? [], loadedSkills()),
-      );
+      const skills = requests.map((request) => namedSkills(request.skills ?? [], loadedSkills()));
       const plans = requests.map((request, index) => ({
         ...planRun(request, agents, ctx.cwd),
         skills: skills[index],
@@ -277,9 +231,7 @@ export function extensionTool(
         }
       });
 
-      const parentModel = ctx.model
-        ? `${ctx.model.provider}/${ctx.model.id}`
-        : undefined;
+      const parentModel = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
       const runs: SubagentRun[] = plans.map((plan) => ({
         result: {
           ...pendingResult(
@@ -298,10 +250,7 @@ export function extensionTool(
           content: [
             {
               type: "text",
-              text:
-                mode === "parallel"
-                  ? `Running ${plans.length} subagents`
-                  : "Running subagent",
+              text: mode === "parallel" ? `Running ${plans.length} subagents` : "Running subagent",
             },
           ],
           details: { mode, results: runs.map((run) => run.result) },
@@ -392,11 +341,8 @@ export function extensionTool(
           0,
         );
       }
-      const agent =
-        args.agent ?? (args.session ? sessionAgent(args.session) : undefined);
-      const resume = args.session
-        ? ` ${theme.fg("dim", `(continues ${args.session})`)}`
-        : "";
+      const agent = args.agent ?? (args.session ? sessionAgent(args.session) : undefined);
+      const resume = args.session ? ` ${theme.fg("dim", `(continues ${args.session})`)}` : "";
       return new Text(
         `${theme.fg("toolTitle", theme.bold("subagent"))} ${theme.fg("accent", agent ?? "")}${resume}`,
         0,

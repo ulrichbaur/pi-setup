@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import {
   applyTranscriptEvent,
   emptyTranscript,
@@ -11,8 +12,7 @@ import { withTempDir } from "../../../helpers.ts";
 
 test("deltas build the streaming message until message_end replaces it", () => {
   const transcript = emptyTranscript();
-  const apply = (event: Record<string, unknown>) =>
-    applyTranscriptEvent(transcript, event);
+  const apply = (event: Record<string, unknown>) => applyTranscriptEvent(transcript, event);
   const update = (assistantMessageEvent: Record<string, unknown>) =>
     apply({ type: "message_update", assistantMessageEvent });
 
@@ -106,10 +106,7 @@ test("a transcript loads every shown message of the session file", async () => {
     );
 
     // A later run of the same session joins the transcript.
-    appendFileSync(
-      path,
-      message("user", "second") + message("assistant", "two"),
-    );
+    appendFileSync(path, message("user", "second") + message("assistant", "two"));
     assert.deepEqual(
       loadTranscript(path).map((entry) => entry.content),
       ["first", "one", "second", "two"],

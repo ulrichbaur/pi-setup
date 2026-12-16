@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+
 import { readJob, saveJob } from "./runner.ts";
 
 export type WorkerEvent =
@@ -33,8 +34,7 @@ function signalGroup(group: number, signal: NodeJS.Signals): void {
 }
 
 function run(dir: string, graceMs: number): void {
-  if (!process.send)
-    throw new Error("The job worker requires an IPC channel to Pi");
+  if (!process.send) throw new Error("The job worker requires an IPC channel to Pi");
   // Pi may be gone. A send then fails, which the callback absorbs, and the
   // disconnect handler takes over.
   const send = (event: WorkerEvent, then?: () => void) => {
@@ -47,9 +47,7 @@ function run(dir: string, graceMs: number): void {
   let released = false;
   // Set by SIGTERM: the worker then records the end itself.
   let terminated = false;
-  let exit:
-    | Pick<Extract<WorkerEvent, { type: "exited" }>, "exitCode" | "signal">
-    | undefined;
+  let exit: Pick<Extract<WorkerEvent, { type: "exited" }>, "exitCode" | "signal"> | undefined;
 
   // Pi records the end of a job it owns. Once Pi is gone, the worker does.
   function recordEnd() {
@@ -122,9 +120,7 @@ function run(dir: string, graceMs: number): void {
         stdio: ["ignore", output, output],
       });
       group = shell.pid;
-      shell.once("spawn", () =>
-        send({ type: "started" } satisfies WorkerEvent),
-      );
+      shell.once("spawn", () => send({ type: "started" } satisfies WorkerEvent));
       shell.once("error", (error) =>
         send({ type: "error", error: error.message } satisfies WorkerEvent),
       );

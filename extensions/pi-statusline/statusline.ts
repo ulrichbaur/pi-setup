@@ -1,12 +1,11 @@
 /** Maintains the TUI footer and derives its session data from Pi's runtime context. */
 
 import { isAbsolute, relative, resolve, sep } from "node:path";
+
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type {
-  ExtensionAPI,
-  ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+
 import {
   formatModelStatus,
   formatQuotaLine,
@@ -65,9 +64,7 @@ export function createStatuslineRuntime(
     tick.unref?.();
     ctx.ui.setFooter((tui, theme, footerData) => {
       requestRender = () => tui.requestRender();
-      const unsubscribe = footerData.onBranchChange?.(() =>
-        tui.requestRender(),
-      );
+      const unsubscribe = footerData.onBranchChange?.(() => tui.requestRender());
       return {
         invalidate() {},
         render(width: number): string[] {
@@ -103,8 +100,7 @@ export function createStatuslineRuntime(
             .filter(Boolean)
             // Statuses use "·" inside, so a different mark separates them.
             .join(theme.fg("muted", " │ "));
-          if (statuses)
-            lines.push(pad + truncateToWidth(statuses, avail, "..."));
+          if (statuses) lines.push(pad + truncateToWidth(statuses, avail, "..."));
           return lines;
         },
         dispose() {
@@ -132,9 +128,7 @@ export function createStatuslineRuntime(
     installFooter(ctx);
     requestRender?.();
 
-    const quota = await resolveQuota(ctx, adapters, shutdown.signal).catch(
-      () => undefined,
-    );
+    const quota = await resolveQuota(ctx, adapters, shutdown.signal).catch(() => undefined);
     // A model/session event may have started a newer update while quota I/O was pending.
     if (version !== updateVersion) return;
     // Keep the last usable reading visible while a refresh is temporarily unavailable.
@@ -172,9 +166,7 @@ async function resolveQuota(
   signal: AbortSignal,
 ): Promise<QuotaStatus | undefined> {
   const provider = ctx.model?.provider;
-  const adapter = adapters.find((candidate) =>
-    provider?.includes(candidate.provider),
-  );
+  const adapter = adapters.find((candidate) => provider?.includes(candidate.provider));
   if (!adapter) return undefined;
   return adapter.getQuota({
     signal,
@@ -187,9 +179,7 @@ function alignStatusLine(left: string, right: string, width: number): string {
   if (!right) return truncateToWidth(left, width, "...");
   if (!left) {
     const fittedRight = truncateToWidth(right, width, "");
-    return (
-      " ".repeat(Math.max(0, width - visibleWidth(fittedRight))) + fittedRight
-    );
+    return " ".repeat(Math.max(0, width - visibleWidth(fittedRight))) + fittedRight;
   }
 
   const minPadding = 2;
@@ -215,10 +205,7 @@ function formatLocationLine(
   branch: string | null,
   muted: (text: string) => string,
 ): string {
-  const cwd = formatCwdForFooter(
-    ctx.cwd,
-    process.env.HOME || process.env.USERPROFILE,
-  );
+  const cwd = formatCwdForFooter(ctx.cwd, process.env.HOME || process.env.USERPROFILE);
   let line = muted(cwd);
   if (branch) line += ` (${branch})`;
 
@@ -286,19 +273,15 @@ function readBranchUsage(ctx: ExtensionContext): {
   let cost = 0;
   let latest: AssistantMessage["usage"] | undefined;
   for (const entry of ctx.sessionManager.getBranch()) {
-    if (entry.type !== "message" || entry.message.role !== "assistant")
-      continue;
+    if (entry.type !== "message" || entry.message.role !== "assistant") continue;
     const usage = (entry.message as AssistantMessage).usage;
     input += usage?.input ?? 0;
     output += usage?.output ?? 0;
     cost += usage?.cost?.total ?? 0;
     if (usage) latest = usage;
   }
-  const promptTokens =
-    (latest?.input ?? 0) + (latest?.cacheRead ?? 0) + (latest?.cacheWrite ?? 0);
+  const promptTokens = (latest?.input ?? 0) + (latest?.cacheRead ?? 0) + (latest?.cacheWrite ?? 0);
   const cacheHitRate =
-    promptTokens > 0
-      ? ((latest?.cacheRead ?? 0) / promptTokens) * 100
-      : undefined;
+    promptTokens > 0 ? ((latest?.cacheRead ?? 0) / promptTokens) * 100 : undefined;
   return { input, output, cost, cacheHitRate };
 }

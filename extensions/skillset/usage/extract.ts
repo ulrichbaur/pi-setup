@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+
 import { isRecord } from "../../../lib/is-record.ts";
 import type { SkillUsageEvent } from "./types.ts";
 
@@ -21,9 +22,7 @@ export function extractSkillUsageEvents(options: {
         : Array.isArray(content) &&
             isRecord(content[0]) &&
             content[0].type === "text" &&
-            content
-              .slice(1)
-              .every((part) => isRecord(part) && part.type === "image")
+            content.slice(1).every((part) => isRecord(part) && part.type === "image")
           ? content[0].text
           : undefined;
     if (typeof text !== "string") continue;
@@ -33,13 +32,9 @@ export function extractSkillUsageEvents(options: {
     if (!match) continue;
     const [, name, path, expanded] = match;
     // Without the generated header, the historical body is not identifiable.
-    const body = expanded.match(
-      /^References are relative to [^\n]+\.\n\n([\s\S]*)$/,
-    )?.[1];
-    const time =
-      typeof entry.timestamp === "string" ? Date.parse(entry.timestamp) : NaN;
-    if (!Number.isFinite(time))
-      throw new Error("invalid explicit invocation timestamp");
+    const body = expanded.match(/^References are relative to [^\n]+\.\n\n([\s\S]*)$/)?.[1];
+    const time = typeof entry.timestamp === "string" ? Date.parse(entry.timestamp) : NaN;
+    if (!Number.isFinite(time)) throw new Error("invalid explicit invocation timestamp");
     events.push({
       timestamp: new Date(time).toISOString(),
       kind: "explicit",

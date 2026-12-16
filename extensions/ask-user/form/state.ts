@@ -39,9 +39,7 @@ export function onCommentRow(state: FormState): boolean {
 }
 
 export function isAnswered(state: FormState, index: number): boolean {
-  return (
-    state.selected[index].some(Boolean) || state.comments[index].trim() !== ""
-  );
+  return state.selected[index].some(Boolean) || state.comments[index].trim() !== "";
 }
 
 export function isDirty(state: FormState): boolean {
@@ -63,10 +61,7 @@ export function moveCursor(state: FormState, delta: number): void {
     return;
   }
   const last = state.questions[state.tab].options.length;
-  state.cursors[state.tab] = Math.min(
-    Math.max(state.cursors[state.tab] + delta, 0),
-    last,
-  );
+  state.cursors[state.tab] = Math.min(Math.max(state.cursors[state.tab] + delta, 0), last);
 }
 
 /** Toggles option `index` on the current question tab, if it exists. */
@@ -77,11 +72,7 @@ export function toggleOption(state: FormState, index: number): void {
   selected[index] = !selected[index];
 }
 
-export function setComment(
-  state: FormState,
-  index: number,
-  comment: string,
-): void {
+export function setComment(state: FormState, index: number, comment: string): void {
   state.comments[index] = comment;
 }
 

@@ -19,12 +19,10 @@ import {
   SettingsList,
   Text,
 } from "@earendil-works/pi-tui";
+
 import type { StatuslineConfig } from "./config.ts";
 
-type TopAction =
-  | { kind: "edit-quotas" }
-  | { kind: "save" }
-  | { kind: "discard" };
+type TopAction = { kind: "edit-quotas" } | { kind: "save" } | { kind: "discard" };
 
 // Resolves with the edited config on "save", or null on "discard".
 export async function showStatuslineMenu(
@@ -46,10 +44,7 @@ export async function showStatuslineMenu(
 
 // -- Top menu -----------------------------------------------------------
 
-async function showTopMenu(
-  config: StatuslineConfig,
-  ctx: ExtensionContext,
-): Promise<TopAction> {
+async function showTopMenu(config: StatuslineConfig, ctx: ExtensionContext): Promise<TopAction> {
   return ctx.ui.custom((tui, theme, _kb, done) => {
     const items: SelectItem[] = [
       {
@@ -71,15 +66,9 @@ async function showTopMenu(
 
     const container = new Container();
     container.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
+    container.addChild(new Text(theme.fg("accent", theme.bold("Statusline settings")), 1, 0));
     container.addChild(
-      new Text(theme.fg("accent", theme.bold("Statusline settings")), 1, 0),
-    );
-    container.addChild(
-      new Text(
-        theme.fg("dim", "↑↓ navigate • enter select • esc discards"),
-        1,
-        0,
-      ),
+      new Text(theme.fg("dim", "↑↓ navigate • enter select • esc discards"), 1, 0),
     );
 
     const list = new SelectList(items, Math.min(items.length, 10), {
@@ -150,9 +139,7 @@ async function showQuotasMenu(
 
     const container = new Container();
     container.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
-    container.addChild(
-      new Text(theme.fg("accent", theme.bold("Quotas")), 1, 0),
-    );
+    container.addChild(new Text(theme.fg("accent", theme.bold("Quotas")), 1, 0));
 
     const list = new SettingsList(
       items,
@@ -176,9 +163,7 @@ async function showQuotasMenu(
       { enableSearch: false },
     );
     container.addChild(list);
-    container.addChild(
-      new Text(theme.fg("dim", "←/→/space toggle • esc done"), 1, 0),
-    );
+    container.addChild(new Text(theme.fg("dim", "←/→/space toggle • esc done"), 1, 0));
     container.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
 
     return {

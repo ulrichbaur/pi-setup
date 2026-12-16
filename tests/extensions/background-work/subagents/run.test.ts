@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import {
   applyEvent,
   assertAvailableModel,
@@ -18,44 +19,25 @@ import { withTempDir } from "../../../helpers.ts";
 test("a run uses the requested model, then the first available preference, then the parent's", () => {
   const preferences = ["codex/luna", "go/deepseek"];
   const all = new Set(["codex/luna", "go/deepseek", "codex/sol"]);
-  assert.equal(
-    selectSubagentModel("codex/sol", preferences, all, "go/deepseek"),
-    "codex/sol",
-  );
+  assert.equal(selectSubagentModel("codex/sol", preferences, all, "go/deepseek"), "codex/sol");
   // A listed parent model does not win over an earlier preference.
+  assert.equal(selectSubagentModel(undefined, preferences, all, "go/deepseek"), "codex/luna");
   assert.equal(
-    selectSubagentModel(undefined, preferences, all, "go/deepseek"),
-    "codex/luna",
-  );
-  assert.equal(
-    selectSubagentModel(
-      undefined,
-      preferences,
-      new Set(["go/deepseek"]),
-      "codex/sol",
-    ),
+    selectSubagentModel(undefined, preferences, new Set(["go/deepseek"]), "codex/sol"),
     "go/deepseek",
   );
-  assert.equal(
-    selectSubagentModel(undefined, preferences, new Set(), "codex/sol"),
-    "codex/sol",
-  );
+  assert.equal(selectSubagentModel(undefined, preferences, new Set(), "codex/sol"), "codex/sol");
   assert.equal(selectSubagentModel(undefined, [], all, undefined), undefined);
 });
 
 test("a requested model must have credentials", () => {
   const available = new Set(["go/deepseek", "codex/luna"]);
   assert.doesNotThrow(() => assertAvailableModel("go/deepseek", available, []));
-  assert.throws(
-    () => assertAvailableModel("deepseek", available, ["codex/luna", "x/y"]),
-    {
-      message:
-        "Model deepseek is not available. Use provider/id, for example: codex/luna",
-    },
-  );
+  assert.throws(() => assertAvailableModel("deepseek", available, ["codex/luna", "x/y"]), {
+    message: "Model deepseek is not available. Use provider/id, for example: codex/luna",
+  });
   assert.throws(() => assertAvailableModel("go/glm", available, []), {
-    message:
-      "Model go/glm is not available. Use provider/id, for example: codex/luna, go/deepseek",
+    message: "Model go/glm is not available. Use provider/id, for example: codex/luna, go/deepseek",
   });
   assert.throws(() => assertAvailableModel("go/glm", new Set(), []), {
     message: "Model go/glm is not available: no model has credentials in Pi",
@@ -65,20 +47,12 @@ test("a requested model must have credentials", () => {
 test("child Pi processes run in RPC mode with the agent's settings", () => {
   const args = subagentArguments({
     tools: ["read", "web_search", "web_fetch"],
-    extensions: [
-      "/agent/npm/node_modules/pi-web-search",
-      "/agent/npm/node_modules/pi-smart-fetch",
-    ],
+    extensions: ["/agent/npm/node_modules/pi-web-search", "/agent/npm/node_modules/pi-smart-fetch"],
     skills: [{ name: "review", filePath: "/skills/review/SKILL.md" }],
     systemPromptPath: "/tmp/scout.md",
     model: "openai/gpt-5",
     thinkingLevel: "high",
-    sessionArgs: [
-      "--session-dir",
-      "/sessions",
-      "--session-id",
-      "scout-1a2b3c4d",
-    ],
+    sessionArgs: ["--session-dir", "/sessions", "--session-id", "scout-1a2b3c4d"],
   });
   assert.deepEqual(args.slice(0, 8), [
     "--mode",
@@ -196,26 +170,15 @@ test("an agent that edits needs a scope, and no other agent takes one", () => {
     "/sessions",
   );
   assert.deepEqual(plan.scope, ["/repo/src", "/elsewhere/notes.md"]);
+  assert.throws(() => planRun({ agent: "worker", task: "fix" }, AGENTS, "/repo", "/sessions"), {
+    message: "worker needs a scope: the files and directories it may change",
+  });
   assert.throws(
-    () =>
-      planRun({ agent: "worker", task: "fix" }, AGENTS, "/repo", "/sessions"),
-    {
-      message: "worker needs a scope: the files and directories it may change",
-    },
-  );
-  assert.throws(
-    () =>
-      planRun(
-        { agent: "scout", task: "look", scope: ["src"] },
-        AGENTS,
-        "/repo",
-        "/sessions",
-      ),
+    () => planRun({ agent: "scout", task: "look", scope: ["src"] }, AGENTS, "/repo", "/sessions"),
     { message: "scout takes no scope; only implementer changes files" },
   );
   assert.equal(
-    planRun({ agent: "scout", task: "look" }, AGENTS, "/repo", "/sessions")
-      .scope,
+    planRun({ agent: "scout", task: "look" }, AGENTS, "/repo", "/sessions").scope,
     undefined,
   );
 });
@@ -231,10 +194,7 @@ test("a new run gets a fresh session named after its task", () => {
   assert.equal(plan.cwd, "/repo");
   assert.equal(plan.target.kind, "new");
   assert.match(plan.target.id, /^scout-[0-9a-f]{8}$/);
-  assert.equal(
-    plan.target.kind === "new" && plan.target.name,
-    "scout: Map the auth module",
-  );
+  assert.equal(plan.target.kind === "new" && plan.target.name, "scout: Map the auth module");
   assert.throws(
     () => planRun({ task: "x" }, AGENTS, "/repo", "/sessions"),
     /Provide an agent or a session/,
@@ -243,10 +203,7 @@ test("a new run gets a fresh session named after its task", () => {
 
 test("a resumed run keeps its agent and working directory", async () => {
   await withTempDir("subagent-sessions-", (directory) => {
-    const path = join(
-      directory,
-      "2026-10-25T10-00-00-000Z_worker-0a1b2c3d.jsonl",
-    );
+    const path = join(directory, "2026-10-25T10-00-00-000Z_worker-0a1b2c3d.jsonl");
     writeFileSync(
       path,
       `${JSON.stringify({ type: "session", id: "worker-0a1b2c3d", cwd: "/elsewhere" })}\n`,
@@ -268,12 +225,7 @@ test("a resumed run keeps its agent and working directory", async () => {
     });
 
     const resume = (request: object) =>
-      planRun(
-        { task: "x", scope: ["tests"], ...request },
-        AGENTS,
-        "/repo",
-        directory,
-      );
+      planRun({ task: "x", scope: ["tests"], ...request }, AGENTS, "/repo", directory);
     assert.throws(
       () => resume({ session: "worker-0a1b2c3d", agent: "scout" }),
       /belongs to worker, not scout/,
@@ -286,10 +238,7 @@ test("a resumed run keeps its agent and working directory", async () => {
       () => resume({ session: "worker-ffffffff" }),
       /Unknown subagent session worker-ffffffff/,
     );
-    assert.throws(
-      () => resume({ session: "../worker" }),
-      /Malformed subagent session id/,
-    );
+    assert.throws(() => resume({ session: "../worker" }), /Malformed subagent session id/);
 
     writeFileSync(path, "not json\n");
     assert.throws(() => resume({ session: "worker-0a1b2c3d" }), {
@@ -307,8 +256,7 @@ test("progress tracks tools that run at the same time", () => {
       toolName,
       args: { path },
     });
-  const end = (id: string) =>
-    applyEvent(result, { type: "tool_execution_end", toolCallId: id });
+  const end = (id: string) => applyEvent(result, { type: "tool_execution_end", toolCallId: id });
 
   start("a", "ls", "lib");
   start("b", "read", "lib/x.ts");

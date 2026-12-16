@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
+
 import { AgentDetail } from "../../../../extensions/background-work/subagents/agent-detail.ts";
 import { RunRegistry } from "../../../../extensions/background-work/subagents/runs.ts";
 import { fakeRun } from "./fake-run.ts";
@@ -21,9 +23,7 @@ const KEYS = {
 function setup() {
   const registry = new RunRegistry();
   const run = fakeRun("scout-00000001");
-  run.result.output = Array.from({ length: 80 }, (_, i) => `line ${i}`).join(
-    "\n",
-  );
+  run.result.output = Array.from({ length: 80 }, (_, i) => `line ${i}`).join("\n");
   registry.add(run);
   const pane = new AgentDetail(tui, theme, registry, () => run, {
     hideThinking: () => false,

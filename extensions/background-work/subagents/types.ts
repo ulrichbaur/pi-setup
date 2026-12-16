@@ -107,9 +107,5 @@ export interface Delivery {
     options?: { triggerTurn?: boolean },
   ): void;
   /** Tells the parent that a run passed its budget and keeps running. */
-  overrun(
-    token: { cancelled: boolean },
-    result: AgentResult,
-    budgetMs: number,
-  ): void;
+  overrun(token: { cancelled: boolean }, result: AgentResult, budgetMs: number): void;
 }

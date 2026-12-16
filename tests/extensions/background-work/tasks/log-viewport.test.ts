@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { LogViewport } from "../../../../extensions/background-work/tasks/log-viewport.ts";
 import type { LogPage } from "../../../../extensions/background-work/tasks/task-store.ts";
 

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import scope, {
   inScope,
   parseScope,
@@ -21,8 +23,7 @@ function load(flag: string | undefined) {
       if (event === "tool_call") handler = fn;
     },
   } as unknown as ExtensionAPI);
-  return (toolName: string, input: unknown) =>
-    handler?.({ toolName, input }, { cwd: "/repo" });
+  return (toolName: string, input: unknown) => handler?.({ toolName, input }, { cwd: "/repo" });
 }
 
 test("a path is in scope when it is a scope path or lies below one", () => {
@@ -61,10 +62,7 @@ test("edit and write may change only paths in the scope", () => {
 test("without a readable scope, every edit is refused", () => {
   for (const flag of [undefined, "not json"]) {
     const call = load(flag);
-    assert.match(
-      call("edit", { path: "src/a.ts" })?.reason ?? "",
-      /no readable scope/,
-    );
+    assert.match(call("edit", { path: "src/a.ts" })?.reason ?? "", /no readable scope/);
   }
 });
 
@@ -77,10 +75,7 @@ test("scopes overlap when a path in one equals or contains a path in the other",
     "/repo/src/a",
     "/repo/src",
   ]);
-  assert.deepEqual(scopeOverlap(["/repo/a.ts"], ["/repo/a.ts"]), [
-    "/repo/a.ts",
-    "/repo/a.ts",
-  ]);
+  assert.deepEqual(scopeOverlap(["/repo/a.ts"], ["/repo/a.ts"]), ["/repo/a.ts", "/repo/a.ts"]);
   assert.equal(scopeOverlap(["/repo/src/a"], ["/repo/src/ab"]), undefined);
   assert.equal(scopeOverlap(["/repo/lib"], ["/repo/src"]), undefined);
 });

@@ -1,4 +1,5 @@
 import { type Static, Type } from "typebox";
+
 import { isRecord } from "../../lib/is-record.ts";
 
 const OptionSchema = Type.Object({
@@ -8,8 +9,7 @@ const OptionSchema = Type.Object({
   }),
   description: Type.Optional(
     Type.String({
-      description:
-        "One line that helps the user choose; give the reason for a recommendation here",
+      description: "One line that helps the user choose; give the reason for a recommendation here",
     }),
   ),
   preview: Type.Optional(
@@ -20,8 +20,7 @@ const OptionSchema = Type.Object({
   ),
   recommended: Type.Optional(
     Type.Boolean({
-      description:
-        "Marks an option you recommend; it is shown with a marker and not preselected",
+      description: "Marks an option you recommend; it is shown with a marker and not preselected",
     }),
   ),
 });
@@ -33,14 +32,12 @@ const QuestionSchema = Type.Object({
   }),
   question: Type.String({
     minLength: 1,
-    description:
-      "Full question text that is understandable without the chat above it",
+    description: "Full question text that is understandable without the chat above it",
   }),
   options: Type.Array(OptionSchema, {
     minItems: 2,
     maxItems: 4,
-    description:
-      "2 to 4 distinct options; the user can select several and add a comment",
+    description: "2 to 4 distinct options; the user can select several and add a comment",
   }),
 });
 
@@ -75,8 +72,7 @@ export function checkParams(params: Params): string | undefined {
     const labels = new Set<string>();
     for (const option of question.options) {
       const label = option.label.trim();
-      if (label === "")
-        return `Question "${header}" has an option with an empty label.`;
+      if (label === "") return `Question "${header}" has an option with an empty label.`;
       if (labels.has(label)) {
         return `Question "${header}" has two options labeled "${label}". Give each option its own label.`;
       }
@@ -95,9 +91,7 @@ export function isPiAskCall(args: unknown): boolean {
       ("id" in question ||
         "prompt" in question ||
         (Array.isArray(question.options) &&
-          question.options.some(
-            (option) => isRecord(option) && "value" in option,
-          ))),
+          question.options.some((option) => isRecord(option) && "value" in option))),
   );
 }
 
@@ -105,9 +99,7 @@ export function isPiAskCall(args: unknown): boolean {
 export function piAskPrompts(args: unknown): string[] {
   if (!isRecord(args) || !Array.isArray(args.questions)) return [];
   return args.questions.flatMap((question) =>
-    isRecord(question) && typeof question.prompt === "string"
-      ? [question.prompt]
-      : [],
+    isRecord(question) && typeof question.prompt === "string" ? [question.prompt] : [],
   );
 }
 

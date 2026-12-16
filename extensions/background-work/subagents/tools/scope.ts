@@ -1,4 +1,5 @@
 import { isAbsolute, relative, resolve } from "node:path";
+
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export const SCOPE_FLAG = "subagent-scope";
@@ -22,8 +23,7 @@ export function scopeOverlap(
 ): [string, string] | undefined {
   for (const left of a) {
     for (const right of b) {
-      if (inScope(left, [right]) || inScope(right, [left]))
-        return [left, right];
+      if (inScope(left, [right]) || inScope(right, [left])) return [left, right];
     }
   }
   return undefined;
@@ -63,8 +63,7 @@ export default function scope(pi: ExtensionAPI): void {
     if (!allowed) {
       return {
         block: true,
-        reason:
-          "This subagent has no readable scope, so it may not change files.",
+        reason: "This subagent has no readable scope, so it may not change files.",
       };
     }
     const input = event.input as { path?: unknown };

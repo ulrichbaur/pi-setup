@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
+
 import { isRecord } from "../../../lib/is-record.ts";
 import type { RpcRecord } from "./rpc.ts";
 
@@ -36,11 +37,7 @@ export function contentText(content: unknown): string {
 
 // Pi records the system prompt as a message; the transcript leaves it out.
 function isShown(message: unknown): message is TranscriptMessage {
-  return (
-    isRecord(message) &&
-    typeof message.role === "string" &&
-    message.role !== "system"
-  );
+  return isRecord(message) && typeof message.role === "string" && message.role !== "system";
 }
 
 function contentBlock(
@@ -60,8 +57,7 @@ function applyDelta(message: TranscriptMessage, update: RpcRecord): void {
   const index = update.contentIndex;
   switch (update.type) {
     case "text_start":
-      if (typeof index === "number")
-        content[index] = { type: "text", text: "" };
+      if (typeof index === "number") content[index] = { type: "text", text: "" };
       return;
     case "thinking_start":
       if (typeof index === "number") {
@@ -83,8 +79,7 @@ function applyDelta(message: TranscriptMessage, update: RpcRecord): void {
       const block = contentBlock(message, index);
       const key = update.type === "text_delta" ? "text" : "thinking";
       if (block && typeof update.delta === "string") {
-        block[key] =
-          `${typeof block[key] === "string" ? block[key] : ""}${update.delta}`;
+        block[key] = `${typeof block[key] === "string" ? block[key] : ""}${update.delta}`;
       }
       return;
     }
@@ -115,10 +110,7 @@ function pendingResult(value: unknown, partial: boolean, isError = false) {
   };
 }
 
-export function applyTranscriptEvent(
-  transcript: LiveTranscript,
-  event: RpcRecord,
-): void {
+export function applyTranscriptEvent(transcript: LiveTranscript, event: RpcRecord): void {
   switch (event.type) {
     case "message_start":
       if (isShown(event.message) && event.message.role === "assistant") {
@@ -133,20 +125,14 @@ export function applyTranscriptEvent(
     case "message_end":
       if (!isShown(event.message)) return;
       if (event.message.role === "assistant") transcript.streaming = undefined;
-      if (
-        event.message.role === "toolResult" &&
-        typeof event.message.toolCallId === "string"
-      ) {
+      if (event.message.role === "toolResult" && typeof event.message.toolCallId === "string") {
         delete transcript.pendingResults[event.message.toolCallId];
       }
       transcript.messages.push(event.message);
       return;
     case "tool_execution_update":
       if (typeof event.toolCallId === "string") {
-        transcript.pendingResults[event.toolCallId] = pendingResult(
-          event.partialResult,
-          true,
-        );
+        transcript.pendingResults[event.toolCallId] = pendingResult(event.partialResult, true);
       }
       return;
     case "tool_execution_end":
@@ -180,10 +166,7 @@ function parseMessageEntries(text: string): unknown[] {
 
 const MAX_TRANSCRIPT_BYTES = 10 * 1024 * 1024;
 
-const fileCache = new Map<
-  string,
-  { mtimeMs: number; size: number; messages: unknown[] }
->();
+const fileCache = new Map<string, { mtimeMs: number; size: number; messages: unknown[] }>();
 
 /** The shown messages of a whole session file. */
 export function loadTranscript(path: string): TranscriptMessage[] {
@@ -194,16 +177,10 @@ export function loadTranscript(path: string): TranscriptMessage[] {
     throw new Error(`${path}: session file no longer exists`);
   }
   if (stats.size > MAX_TRANSCRIPT_BYTES) {
-    throw new Error(
-      `${path}: transcript exceeds 10 MiB; inspect the session file directly`,
-    );
+    throw new Error(`${path}: transcript exceeds 10 MiB; inspect the session file directly`);
   }
   let cached = fileCache.get(path);
-  if (
-    !cached ||
-    cached.mtimeMs !== stats.mtimeMs ||
-    cached.size !== stats.size
-  ) {
+  if (!cached || cached.mtimeMs !== stats.mtimeMs || cached.size !== stats.size) {
     cached = {
       mtimeMs: stats.mtimeMs,
       size: stats.size,

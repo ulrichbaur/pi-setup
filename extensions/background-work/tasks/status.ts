@@ -1,12 +1,7 @@
 import { join } from "node:path";
+
 import type { Job } from "./runner.ts";
-import {
-  findTask,
-  readLogPage,
-  sessionTasks,
-  type TaskRow,
-  terminalText,
-} from "./task-store.ts";
+import { findTask, readLogPage, sessionTasks, type TaskRow, terminalText } from "./task-store.ts";
 
 const COMMAND_CHARS = 200;
 const TAIL_LINES = 20;
@@ -14,9 +9,7 @@ const TAIL_CHARS = 4_000;
 
 /** The signal or exit code of a finished job. */
 export function exitResult(job: Job): string | undefined {
-  return (
-    job.signal ?? (job.exitCode == null ? undefined : `exit ${job.exitCode}`)
-  );
+  return job.signal ?? (job.exitCode == null ? undefined : `exit ${job.exitCode}`);
 }
 
 /** The signal or exit code of a finished job, in parentheses. */
@@ -88,10 +81,7 @@ export async function taskStatus(
   const snapshot = await sessionTasks(root, sessionId);
   const now = Date.now();
   if (jobId === undefined) {
-    return [
-      ...snapshot.rows.map((row) => jobStatus(row, now)),
-      ...snapshot.errors.map(unreadable),
-    ];
+    return [...snapshot.rows.map((row) => jobStatus(row, now)), ...snapshot.errors.map(unreadable)];
   }
   const row = findTask(snapshot, jobId);
   return [

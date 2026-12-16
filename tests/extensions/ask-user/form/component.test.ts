@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
+
 import { CURSOR_MARKER } from "@earendil-works/pi-tui";
+
 import {
   AskForm,
   type FormResult,
@@ -20,9 +16,7 @@ import { fakeTui, KEYS, plainTheme, QUESTIONS } from "../fakes.ts";
 function open() {
   const results: FormResult[] = [];
   const tui = fakeTui();
-  const form = new AskForm(tui, plainTheme, QUESTIONS, process.cwd(), (r) =>
-    results.push(r),
-  );
+  const form = new AskForm(tui, plainTheme, QUESTIONS, process.cwd(), (r) => results.push(r));
   form.focused = true;
   const press = (...keys: string[]) => {
     for (const key of keys) form.handleInput(key);
@@ -153,38 +147,42 @@ test("each key press requests a render", () => {
   assert.equal(tui.renders, 2);
 });
 
-test("@ completion prefers Pi's own fd, then fd or fdfind on the PATH", {
-  skip: process.platform === "win32",
-}, () => {
-  const root = mkdtempSync(join(tmpdir(), "ask-user-fd-"));
-  const previous = {
-    agentDir: process.env.PI_CODING_AGENT_DIR,
-    path: process.env.PATH,
-  };
-  const executable = (path: string) => {
-    mkdirSync(join(path, ".."), { recursive: true });
-    writeFileSync(path, "#!/bin/sh\n");
-    chmodSync(path, 0o755);
-    return path;
-  };
-  try {
-    process.env.PI_CODING_AGENT_DIR = join(root, "agent");
-    const fdfind = executable(join(root, "bin", "fdfind"));
-    process.env.PATH = [join(root, "empty"), join(root, "bin")].join(delimiter);
-    assert.equal(findFd(), fdfind);
-    const own = executable(join(root, "agent", "bin", "fd"));
-    assert.equal(findFd(), own);
-    rmSync(own);
-    rmSync(fdfind);
-    assert.equal(findFd(), null);
-  } finally {
-    for (const [key, value] of [
-      ["PI_CODING_AGENT_DIR", previous.agentDir],
-      ["PATH", previous.path],
-    ] as const) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+test(
+  "@ completion prefers Pi's own fd, then fd or fdfind on the PATH",
+  {
+    skip: process.platform === "win32",
+  },
+  () => {
+    const root = mkdtempSync(join(tmpdir(), "ask-user-fd-"));
+    const previous = {
+      agentDir: process.env.PI_CODING_AGENT_DIR,
+      path: process.env.PATH,
+    };
+    const executable = (path: string) => {
+      mkdirSync(join(path, ".."), { recursive: true });
+      writeFileSync(path, "#!/bin/sh\n");
+      chmodSync(path, 0o755);
+      return path;
+    };
+    try {
+      process.env.PI_CODING_AGENT_DIR = join(root, "agent");
+      const fdfind = executable(join(root, "bin", "fdfind"));
+      process.env.PATH = [join(root, "empty"), join(root, "bin")].join(delimiter);
+      assert.equal(findFd(), fdfind);
+      const own = executable(join(root, "agent", "bin", "fd"));
+      assert.equal(findFd(), own);
+      rmSync(own);
+      rmSync(fdfind);
+      assert.equal(findFd(), null);
+    } finally {
+      for (const [key, value] of [
+        ["PI_CODING_AGENT_DIR", previous.agentDir],
+        ["PATH", previous.path],
+      ] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      rmSync(root, { recursive: true, force: true });
     }
-    rmSync(root, { recursive: true, force: true });
-  }
-});
+  },
+);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import {
   formatModelStatus,
   formatQuotaLine,
@@ -34,14 +35,8 @@ test("formats default-like stats and right-aligned model details", () => {
     cacheHitRate: 80,
   };
 
-  assert.equal(
-    formatStatusStats(snapshot, plain),
-    "25.0%/100k · ↑125k ↓8.2k · CH80.0% · $1.234",
-  );
-  assert.equal(
-    formatModelStatus(snapshot, plain),
-    "(anthropic) claude-sonnet • high",
-  );
+  assert.equal(formatStatusStats(snapshot, plain), "25.0%/100k · ↑125k ↓8.2k · CH80.0% · $1.234");
+  assert.equal(formatModelStatus(snapshot, plain), "(anthropic) claude-sonnet • high");
   assert.equal(formatStatusStats({ context: { tokens: 999 } }, plain), "999");
   assert.equal(formatStatusStats({ sessionCost: 0 }, plain), "");
 });
@@ -51,10 +46,7 @@ test("subagent cost gets its own segment when it is not zero", () => {
     formatStatusStats({ sessionCost: 0.123, subagentCost: 0.0045 }, plain),
     "$0.123 · sub $0.0045",
   );
-  assert.equal(
-    formatStatusStats({ sessionCost: 0.123, subagentCost: 0 }, plain),
-    "$0.123",
-  );
+  assert.equal(formatStatusStats({ sessionCost: 0.123, subagentCost: 0 }, plain), "$0.123");
 });
 
 test("formats quota windows, stale data, and errors", () => {

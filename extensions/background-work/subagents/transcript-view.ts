@@ -10,6 +10,7 @@ import {
   UserMessageComponent,
 } from "@earendil-works/pi-coding-agent";
 import { type Component, Container, type TUI } from "@earendil-works/pi-tui";
+
 import { isRecord } from "../../../lib/is-record.ts";
 import {
   contentText,
@@ -72,24 +73,14 @@ function toolCalls(message: TranscriptMessage): ToolCall[] {
   );
 }
 
-function cachedMessage(
-  message: TranscriptMessage,
-  options: TranscriptViewOptions,
-): CachedMessage {
+function cachedMessage(message: TranscriptMessage, options: TranscriptViewOptions): CachedMessage {
   const hideThinking = options.hideThinking === true;
   let entry = cache.get(message);
   if (!entry) {
     const component =
       message.role === "assistant"
-        ? new AssistantMessageComponent(
-            message as never,
-            hideThinking,
-            getMarkdownTheme(),
-          )
-        : new UserMessageComponent(
-            contentText(message.content),
-            getMarkdownTheme(),
-          );
+        ? new AssistantMessageComponent(message as never, hideThinking, getMarkdownTheme())
+        : new UserMessageComponent(contentText(message.content), getMarkdownTheme());
     entry = {
       component,
       tools: new Map(),
@@ -99,10 +90,7 @@ function cachedMessage(
     };
     cache.set(message, entry);
   }
-  if (
-    entry.hideThinking !== hideThinking &&
-    entry.component instanceof AssistantMessageComponent
-  ) {
+  if (entry.hideThinking !== hideThinking && entry.component instanceof AssistantMessageComponent) {
     entry.component.setHideThinkingBlock(hideThinking);
     entry.hideThinking = hideThinking;
   }
@@ -110,11 +98,7 @@ function cachedMessage(
   return entry;
 }
 
-function toolComponent(
-  entry: CachedMessage,
-  call: ToolCall,
-  cwd: string,
-): ToolExecutionComponent {
+function toolComponent(entry: CachedMessage, call: ToolCall, cwd: string): ToolExecutionComponent {
   let component = entry.tools.get(call.id);
   if (!component) {
     const redraw = entry.redraw;
@@ -141,8 +125,7 @@ function addToolCalls(
   results: Map<string, TranscriptMessage>,
   options: TranscriptViewOptions,
 ): void {
-  const failed =
-    message.stopReason === "aborted" || message.stopReason === "error";
+  const failed = message.stopReason === "aborted" || message.stopReason === "error";
   for (const call of toolCalls(message)) {
     const component = toolComponent(entry, call, options.cwd);
     component.updateArgs(call.arguments);
@@ -179,10 +162,7 @@ export function renderTranscript(
   const container = new Container();
   const results = new Map<string, TranscriptMessage>();
   for (const message of messages) {
-    if (
-      message.role === "toolResult" &&
-      typeof message.toolCallId === "string"
-    ) {
+    if (message.role === "toolResult" && typeof message.toolCallId === "string") {
       results.set(message.toolCallId, message);
     }
   }
@@ -199,10 +179,7 @@ export function renderTranscript(
   const { streaming } = options;
   if (streaming) {
     const entry = cachedMessage(streaming, options);
-    (entry.component as AssistantMessageComponent).updateContent(
-      streaming as never,
-      true,
-    );
+    (entry.component as AssistantMessageComponent).updateContent(streaming as never, true);
     container.addChild(entry.component);
     addToolCalls(container, entry, streaming, results, options);
   }
@@ -213,9 +190,7 @@ export function renderTranscript(
  * Gives every tool row still showing a partial result a final one, which
  * stops its redraw timer. Call it when the run behind a live transcript ends.
  */
-export function releaseTranscript(
-  messages: Array<TranscriptMessage | undefined>,
-): void {
+export function releaseTranscript(messages: Array<TranscriptMessage | undefined>): void {
   for (const message of messages) {
     const entry = message && cache.get(message);
     if (!entry) continue;

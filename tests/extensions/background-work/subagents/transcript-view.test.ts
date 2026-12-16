@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { initTheme } from "@earendil-works/pi-coding-agent";
-import type { TranscriptMessage } from "../../../../extensions/background-work/subagents/transcript.ts";
+
 import {
   releaseTranscript,
   renderTranscript,
 } from "../../../../extensions/background-work/subagents/transcript-view.ts";
+import type { TranscriptMessage } from "../../../../extensions/background-work/subagents/transcript.ts";
 
 initTheme("dark");
 
@@ -88,15 +90,11 @@ test("a tool call of an aborted message shows why it has no result", () => {
     {
       role: "assistant",
       stopReason: "aborted",
-      content: [
-        { type: "toolCall", id: "c1", name: "ls", arguments: { path: "." } },
-      ],
+      content: [{ type: "toolCall", id: "c1", name: "ls", arguments: { path: "." } }],
     },
   ];
   const lines = plain(
-    renderTranscript(messages, { cwd: "/repo", invalidate: () => {} }).render(
-      80,
-    ),
+    renderTranscript(messages, { cwd: "/repo", invalidate: () => {} }).render(80),
   );
   assert.ok(lines.includes("Operation aborted"), lines.join("\n"));
 });

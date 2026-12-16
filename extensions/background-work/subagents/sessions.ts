@@ -2,7 +2,9 @@ import { randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+
 import { isRecord } from "../../../lib/is-record.ts";
 
 // Kept apart from Pi's default session directory, so subagent sessions stay
@@ -34,10 +36,7 @@ export function sessionName(agent: string, task: string): string {
   return `${agent}: ${start.length > NAME_TASK_LENGTH ? `${start.slice(0, NAME_TASK_LENGTH)}…` : start}`;
 }
 
-export function findSession(
-  id: string,
-  directory: string = SESSIONS_DIR,
-): string | undefined {
+export function findSession(id: string, directory: string = SESSIONS_DIR): string | undefined {
   if (!sessionAgent(id)) return undefined;
   let names: string[];
   try {
@@ -57,11 +56,7 @@ export function readSessionCwd(path: string): string {
   } catch {
     throw new Error(`${path}: session header is not valid JSON`);
   }
-  if (
-    !isRecord(header) ||
-    header.type !== "session" ||
-    typeof header.cwd !== "string"
-  ) {
+  if (!isRecord(header) || header.type !== "session" || typeof header.cwd !== "string") {
     throw new Error(`${path}: session header has no working directory`);
   }
   return header.cwd;
@@ -72,14 +67,7 @@ export function sessionArguments(
   directory: string = SESSIONS_DIR,
 ): string[] {
   return target.kind === "new"
-    ? [
-        "--session-dir",
-        directory,
-        "--session-id",
-        target.id,
-        "--name",
-        target.name,
-      ]
+    ? ["--session-dir", directory, "--session-id", target.id, "--name", target.name]
     : ["--session-dir", directory, "--session", target.path];
 }
 
@@ -97,9 +85,7 @@ export async function pruneSessions(
     throw error;
   }
   let deleted = 0;
-  for (const name of names.filter((candidate) =>
-    candidate.endsWith(".jsonl"),
-  )) {
+  for (const name of names.filter((candidate) => candidate.endsWith(".jsonl"))) {
     const path = join(directory, name);
     const { mtimeMs } = await stat(path);
     if (now - mtimeMs > maxAgeDays * DAY_MS) {

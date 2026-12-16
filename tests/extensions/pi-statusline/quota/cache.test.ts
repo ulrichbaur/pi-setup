@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { withQuotaCache } from "../../../../extensions/pi-statusline/quota/cache.ts";
 import type {
   QuotaAdapter,
@@ -84,19 +85,13 @@ test("quota cache reports a source that never answered", async () => {
   now += 2;
   assert.equal(await throwing.getQuota({}), undefined);
   now += 2;
-  assert.equal(
-    (await throwing.getQuota({}))?.error,
-    "codex: usage request failed (404)",
-  );
+  assert.equal((await throwing.getQuota({}))?.error, "codex: usage request failed (404)");
 
   const silent = withQuotaCache(
     { provider: "opencode-go", getQuota: async () => undefined },
     { now: () => now, ttlOkMs: 1, ttlRetryMs: 1, staleFailureLimit: 1 },
   );
-  assert.equal(
-    (await silent.getQuota({}))?.error,
-    "opencode-go: no usage returned",
-  );
+  assert.equal((await silent.getQuota({}))?.error, "opencode-go: no usage returned");
 });
 
 test("quota cache replaces a good reading with an error status at once", async () => {

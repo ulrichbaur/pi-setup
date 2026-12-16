@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import { parseSessionFile } from "../../../../extensions/skillset/usage/session-file.ts";
 
 const header = JSON.stringify({
@@ -19,14 +20,8 @@ test("read-only parser retains session provenance", () => {
 });
 
 test("malformed lines and entries are reported", () => {
-  assert.throws(
-    () => parseSessionFile(`${header}\n{`),
-    /malformed session line 2/,
-  );
+  assert.throws(() => parseSessionFile(`${header}\n{`), /malformed session line 2/);
   for (const entry of ["null", "[]", "{}", '{"type":"message"}']) {
-    assert.throws(
-      () => parseSessionFile(`${header}\n${entry}`),
-      /invalid session/,
-    );
+    assert.throws(() => parseSessionFile(`${header}\n${entry}`), /invalid session/);
   }
 });

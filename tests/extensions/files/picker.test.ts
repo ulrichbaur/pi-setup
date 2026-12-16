@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { CURSOR_MARKER, visibleWidth } from "@earendil-works/pi-tui";
-import {
-  type PickerFile,
-  showFilePicker,
-} from "../../../extensions/files/picker.ts";
+
+import { type PickerFile, showFilePicker } from "../../../extensions/files/picker.ts";
 
 const files: PickerFile[] = ["alpha.ts", "beta.ts", "gamma.ts"].map((name) => ({
   canonicalPath: `/project/${name}`,
@@ -147,8 +146,7 @@ test("paging scrolls the list and focus propagates to the search input at narrow
     assert.match(screen(component), /→ \[ \] file-12/);
     component.handleInput("\t");
     assert.match(screen(component), /1 selected/);
-    for (const line of component.render(28))
-      assert.ok(visibleWidth(line) <= 28);
+    for (const line of component.render(28)) assert.ok(visibleWidth(line) <= 28);
     component.handleInput("\u001b[5~");
     assert.match(screen(component), /→ \[ \] file-0/);
     component.handleInput("\r");

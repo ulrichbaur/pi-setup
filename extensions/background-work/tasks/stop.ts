@@ -17,8 +17,7 @@ export function stopText({ job, alreadyEnded }: StopOutcome): string {
     return `Background job ${job.id} had already ended: ${job.state}${exitText(job)}.`;
   if (!job.finishedAt)
     return `Stop requested for background job ${job.id}. It is still stopping. A notice follows when it ends.`;
-  if (job.state === "stopped")
-    return `Stopped background job ${job.id}${exitText(job)}.`;
+  if (job.state === "stopped") return `Stopped background job ${job.id}${exitText(job)}.`;
   return `Background job ${job.id} ended before the stop took effect: ${job.state}${exitText(job)}.`;
 }
 

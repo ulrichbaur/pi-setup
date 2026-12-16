@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+
 import {
   buildSections,
   completions,
@@ -30,11 +31,7 @@ function task(id: string, fields: Partial<Job>): TaskRow {
   return { job, state: job.state, dir: `/jobs/${id}` };
 }
 
-function agent(
-  sessionId: string,
-  status: Parameters<typeof fakeRun>[1],
-  startedAt?: string,
-) {
+function agent(sessionId: string, status: Parameters<typeof fakeRun>[1], startedAt?: string) {
   const run = fakeRun(sessionId, status);
   if (startedAt) run.startedAt = Date.parse(startedAt);
   return run;
@@ -63,11 +60,7 @@ const sections = buildSections(snapshot, runs);
 
 test("active work comes first, newest first, then each kind's history", () => {
   const ids = (items: typeof sections.active) => items.map((item) => item.id);
-  assert.deepEqual(ids(sections.active), [
-    "analyst-9f8e7d6c",
-    "scout-1a2b3c4d",
-    running.job.id,
-  ]);
+  assert.deepEqual(ids(sections.active), ["analyst-9f8e7d6c", "scout-1a2b3c4d", running.job.id]);
   assert.deepEqual(ids(sections.shellHistory), [failed.job.id]);
   assert.deepEqual(ids(sections.subagentHistory), ["scout-77aa01bc"]);
   assert.equal(sectionItems(sections).length, 5);
@@ -76,10 +69,7 @@ test("active work comes first, newest first, then each kind's history", () => {
 
 test("both kinds read their status in words, with elapsed time", () => {
   const status = (id: string) =>
-    itemStatus(
-      sectionItems(sections).find((item) => item.id === id) ?? assert.fail(id),
-      NOW,
-    );
+    itemStatus(sectionItems(sections).find((item) => item.id === id) ?? assert.fail(id), NOW);
   assert.deepEqual(status("analyst-9f8e7d6c"), { text: "Queued", tone: "dim" });
   assert.deepEqual(status("scout-1a2b3c4d"), {
     text: "Running · 2m 0s",
@@ -98,16 +88,11 @@ test("both kinds read their status in words, with elapsed time", () => {
 
 test("titles show the label or command, or the task's first line", () => {
   const title = (id: string) =>
-    itemTitle(
-      sectionItems(sections).find((item) => item.id === id) ?? assert.fail(id),
-    );
+    itemTitle(sectionItems(sections).find((item) => item.id === id) ?? assert.fail(id));
   assert.equal(title(running.job.id), "Build");
   assert.equal(title(failed.job.id), "npm test");
   assert.equal(title("analyst-9f8e7d6c"), "Review the diff");
-  assert.equal(
-    title("scout-77aa01bc"),
-    "task of scout-77aa01bc · asks the parent",
-  );
+  assert.equal(title("scout-77aa01bc"), "task of scout-77aa01bc · asks the parent");
 });
 
 test("a prefix names one item, several, or none", () => {
@@ -124,19 +109,15 @@ test("a prefix names one item, several, or none", () => {
     error: "No such background job or subagent in this session",
   });
   const unreadable = { rows: [], errors: ["d300: broken record"] };
-  assert.deepEqual(
-    resolveItem(buildSections(unreadable, []), unreadable, "d3"),
-    { error: "d300: broken record" },
-  );
+  assert.deepEqual(resolveItem(buildSections(unreadable, []), unreadable, "d3"), {
+    error: "d300: broken record",
+  });
 });
 
 test("completions name each entry's kind, jobs first", () => {
   const entries = completions(sections, "a");
   assert.deepEqual(
-    entries.map(({ value, description }) => [
-      value,
-      description.split(" · ")[0],
-    ]),
+    entries.map(({ value, description }) => [value, description.split(" · ")[0]]),
     [
       ["a1f03", "task"],
       ["analyst-9f8e7d6c", "agent"],
@@ -149,10 +130,7 @@ test("completions name each entry's kind, jobs first", () => {
 });
 
 test("stopped and interrupted subagents read as neither success nor failure", () => {
-  const runs = [
-    fakeRun("scout-00000011", "stopped"),
-    fakeRun("scout-00000012", "interrupted"),
-  ];
+  const runs = [fakeRun("scout-00000011", "stopped"), fakeRun("scout-00000012", "interrupted")];
   const [stopped, interrupted] = buildSections(undefined, runs).subagentHistory;
   assert.deepEqual(itemStatus(stopped), {
     text: "Stopped · 0s",

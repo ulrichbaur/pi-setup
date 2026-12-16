@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import { findLogMatch } from "../../../../extensions/background-work/tasks/log-search.ts";
 import { readLogPage } from "../../../../extensions/background-work/tasks/task-store.ts";
 import { withTempDir } from "../../../helpers.ts";
@@ -19,9 +20,6 @@ test("search finds literal matches beyond the viewport and wraps in either direc
     assert.deepEqual(await findLogMatch(dir, "[x]", 2, -1), first);
     assert.deepEqual(await findLogMatch(dir, "[x]", 0, -1), last);
     assert.equal(await findLogMatch(dir, "missing", 1, 1), undefined);
-    assert.equal(
-      (await readLogPage(dir, { after: last.offset })).lines[0],
-      "end [x]",
-    );
+    assert.equal((await readLogPage(dir, { after: last.offset })).lines[0], "end [x]");
   });
 });

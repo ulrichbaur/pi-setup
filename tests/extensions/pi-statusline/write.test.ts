@@ -1,14 +1,8 @@
 import assert from "node:assert/strict";
-import {
-  lstat,
-  mkdir,
-  readdir,
-  readFile,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+
 import { writeFileAtomically } from "../../../extensions/pi-statusline/write.ts";
 import { withTempDir } from "../../helpers.ts";
 
@@ -39,7 +33,5 @@ test("a new file is created with its directory", () =>
     await writeFileAtomically(path, "{}\n");
 
     assert.equal(await readFile(path, "utf8"), "{}\n");
-    assert.deepEqual(await readdir(join(directory, "nested")), [
-      "statusline.json",
-    ]);
+    assert.deepEqual(await readdir(join(directory, "nested")), ["statusline.json"]);
   }));

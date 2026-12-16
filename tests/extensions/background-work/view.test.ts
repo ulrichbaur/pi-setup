@@ -3,16 +3,15 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
+
 import type { Snapshot } from "../../../extensions/background-work/rows.ts";
 import { RunRegistry } from "../../../extensions/background-work/subagents/runs.ts";
 import type { JobRegistry } from "../../../extensions/background-work/tasks/registry.ts";
 import { readJob } from "../../../extensions/background-work/tasks/runner.ts";
-import {
-  BackgroundView,
-  type ViewSources,
-} from "../../../extensions/background-work/view.ts";
+import { BackgroundView, type ViewSources } from "../../../extensions/background-work/view.ts";
 import { withTempDir } from "../../helpers.ts";
 import { KEYS, keys } from "./fake-keys.ts";
 import { fakeRun } from "./subagents/fake-run.ts";
@@ -109,22 +108,13 @@ test("the list shows active work, then each kind's history", async () => {
       .filter((line) => line && !/^[╭╰]/.test(line));
     assert.equal(lines[0], "Background work");
     assert.equal(lines[1], "Active");
-    assert.match(
-      lines[2],
-      /^> agent {2}scout-1a2b3c4d {2}Running · \ds +task of scout-1a2b3c4d$/,
-    );
+    assert.match(lines[2], /^> agent {2}scout-1a2b3c4d {2}Running · \ds +task of scout-1a2b3c4d$/);
     assert.match(lines[3], /^ {2}task {3}a1f03 +Running · 1m 0s +Build$/);
     assert.equal(lines[4], "Shell history");
-    assert.match(
-      lines[5],
-      /^ {2}task {3}c2000 +Failed \(exit 2\) · 14s +true$/,
-    );
+    assert.match(lines[5], /^ {2}task {3}c2000 +Failed \(exit 2\) · 14s +true$/);
     assert.equal(lines[6], "Subagent history");
     assert.match(lines[7], /^ {2}agent {2}scout-77aa01bc {2}Completed · 0s/);
-    assert.equal(
-      lines.at(-1),
-      "↑↓ select · Enter details · x stop · Esc close",
-    );
+    assert.equal(lines.at(-1), "↑↓ select · Enter details · x stop · Esc close");
     view.dispose();
   });
 });
@@ -171,10 +161,7 @@ test("a stop the registry refuses shows why", async () => {
     view.handleInput(KEYS.down);
     view.handleInput("x");
     await delay(20);
-    assert.match(
-      screen(),
-      /Stop not accepted\. The job has ended or runs in another Pi process\./,
-    );
+    assert.match(screen(), /Stop not accepted\. The job has ended or runs in another Pi process\./);
     view.dispose();
   });
 });
@@ -200,10 +187,7 @@ test("a feature that failed to load shows its error in the list", async () => {
       subagents: undefined,
       unavailable: ["Subagents unavailable: subagents.json: invalid JSON"],
     });
-    assert.match(
-      screen(),
-      /Subagents unavailable: subagents\.json: invalid JSON/,
-    );
+    assert.match(screen(), /Subagents unavailable: subagents\.json: invalid JSON/);
     assert.match(screen(), /> task {3}a1f03/);
     assert.doesNotMatch(screen(), /agent {2}scout/);
     view.dispose();
@@ -268,9 +252,6 @@ test("a change during a read of the job records leads to one more read", async (
   reads[1](snapshot("exited"));
   await delay(0);
   assert.equal(reads.length, 2);
-  assert.match(
-    view.render(100).join("\n"),
-    /task {3}a1f03 +Completed \(exit 0\)/,
-  );
+  assert.match(view.render(100).join("\n"), /task {3}a1f03 +Completed \(exit 0\)/);
   view.dispose();
 });

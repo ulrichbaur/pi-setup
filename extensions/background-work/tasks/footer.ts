@@ -1,4 +1,5 @@
 import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+
 import type { JobRegistry } from "./registry.ts";
 
 const KEY = "background-tasks";

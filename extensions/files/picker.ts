@@ -45,12 +45,7 @@ export async function showFilePicker(
     let filtered = items;
     let highlighted = 0;
     const update = () => {
-      header.setText(
-        theme.fg(
-          "accent",
-          theme.bold(` Select files (${selected.size} selected)`),
-        ),
-      );
+      header.setText(theme.fg("accent", theme.bold(` Select files (${selected.size} selected)`)));
       instructions.setText(
         theme.fg(
           "dim",
@@ -59,9 +54,7 @@ export async function showFilePicker(
       );
       listContainer.clear();
       if (!filtered.length) {
-        listContainer.addChild(
-          new Text(theme.fg("warning", "  No matching files"), 0, 0),
-        );
+        listContainer.addChild(new Text(theme.fg("warning", "  No matching files"), 0, 0));
         return;
       }
       const list = new SelectList(
@@ -103,24 +96,14 @@ export async function showFilePicker(
           return;
         }
         if (keybindings.matches(data, "tui.select.confirm")) {
-          if (selected.size)
-            done(files.filter((file) => selected.has(file.canonicalPath)));
+          if (selected.size) done(files.filter((file) => selected.has(file.canonicalPath)));
           else {
             const current = filtered[highlighted];
-            if (current)
-              done(
-                files.filter((file) => file.canonicalPath === current.value),
-              );
+            if (current) done(files.filter((file) => file.canonicalPath === current.value));
           }
           return;
         }
-        const page = getSelectPageIndex(
-          keybindings,
-          data,
-          highlighted,
-          filtered.length,
-          PAGE_SIZE,
-        );
+        const page = getSelectPageIndex(keybindings, data, highlighted, filtered.length, PAGE_SIZE);
         if (keybindings.matches(data, "tui.input.tab")) {
           const current = filtered[highlighted];
           if (current) {
@@ -128,13 +111,9 @@ export async function showFilePicker(
             else selected.add(current.value);
           }
         } else if (keybindings.matches(data, "tui.select.up")) {
-          highlighted = filtered.length
-            ? (highlighted + filtered.length - 1) % filtered.length
-            : 0;
+          highlighted = filtered.length ? (highlighted + filtered.length - 1) % filtered.length : 0;
         } else if (keybindings.matches(data, "tui.select.down")) {
-          highlighted = filtered.length
-            ? (highlighted + 1) % filtered.length
-            : 0;
+          highlighted = filtered.length ? (highlighted + 1) % filtered.length : 0;
         } else if (page !== undefined) {
           highlighted = page;
         } else {
@@ -143,11 +122,7 @@ export async function showFilePicker(
           const query = search.getValue();
           if (query !== previous) {
             filtered = query
-              ? fuzzyFilter(
-                  items,
-                  query,
-                  (item) => `${item.label} ${item.value}`,
-                )
+              ? fuzzyFilter(items, query, (item) => `${item.label} ${item.value}`)
               : items;
             highlighted = 0;
           }

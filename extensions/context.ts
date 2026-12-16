@@ -4,12 +4,7 @@ import type {
   Theme,
   ThemeColor,
 } from "@earendil-works/pi-coding-agent";
-import {
-  Key,
-  matchesKey,
-  truncateToWidth,
-  visibleWidth,
-} from "@earendil-works/pi-tui";
+import { Key, matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 const IMAGE_TOKEN_ESTIMATE = 1_600;
 const TOOL_COLORS: ThemeColor[] = [
@@ -50,9 +45,7 @@ function estimateStringTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
-function estimateContentTokens(
-  content: string | Array<{ type: string; text?: string }>,
-): number {
+function estimateContentTokens(content: string | Array<{ type: string; text?: string }>): number {
   if (typeof content === "string") return estimateStringTokens(content);
   return content.reduce((total, block) => {
     if (block.type === "text") {
@@ -67,10 +60,7 @@ function normalizeCategories(
   categories: ContextCategory[],
   targetTokens: number,
 ): ContextCategory[] {
-  const estimated = categories.reduce(
-    (total, category) => total + category.tokens,
-    0,
-  );
+  const estimated = categories.reduce((total, category) => total + category.tokens, 0);
   if (targetTokens <= 0) return [];
   if (estimated <= 0) {
     return [
@@ -85,15 +75,9 @@ function normalizeCategories(
 
   const normalized = categories.map((category) => ({
     ...category,
-    tokens: Math.max(
-      1,
-      Math.round((category.tokens / estimated) * targetTokens),
-    ),
+    tokens: Math.max(1, Math.round((category.tokens / estimated) * targetTokens)),
   }));
-  const normalizedTotal = normalized.reduce(
-    (total, category) => total + category.tokens,
-    0,
-  );
+  const normalizedTotal = normalized.reduce((total, category) => total + category.tokens, 0);
   const largest = normalized.reduce((best, category) =>
     category.tokens > best.tokens ? category : best,
   );
@@ -102,9 +86,7 @@ function normalizeCategories(
 }
 
 /** Estimate how the active model context is distributed across message types. */
-export function computeContextBreakdown(
-  ctx: ExtensionCommandContext,
-): ContextBreakdown | null {
+export function computeContextBreakdown(ctx: ExtensionCommandContext): ContextBreakdown | null {
   const usage = ctx.getContextUsage();
   if (!usage) return null;
 
@@ -142,25 +124,15 @@ export function computeContextBreakdown(
           } else if (block.type === "thinking") {
             thinkingTokens += estimateStringTokens(block.thinking);
           } else if (block.type === "toolCall") {
-            assistantTokens += estimateStringTokens(
-              JSON.stringify(block.arguments),
-            );
+            assistantTokens += estimateStringTokens(JSON.stringify(block.arguments));
           }
         }
       } else if (message.role === "toolResult") {
         const tokens = estimateContentTokens(message.content);
-        toolTokens.set(
-          message.toolName,
-          (toolTokens.get(message.toolName) ?? 0) + tokens,
-        );
-      } else if (
-        message.role === "bashExecution" &&
-        !message.excludeFromContext
-      ) {
+        toolTokens.set(message.toolName, (toolTokens.get(message.toolName) ?? 0) + tokens);
+      } else if (message.role === "bashExecution" && !message.excludeFromContext) {
         // `!cmd` output reaches the model; `!!cmd` output does not.
-        shellTokens += estimateStringTokens(
-          `${message.command}\n${message.output}`,
-        );
+        shellTokens += estimateStringTokens(`${message.command}\n${message.output}`);
       }
     } else if (entry.type === "compaction" || entry.type === "branch_summary") {
       compactionTokens += estimateStringTokens(entry.summary);
@@ -186,12 +158,7 @@ export function computeContextBreakdown(
   }
 
   const estimatedCategories: ContextCategory[] = [];
-  const add = (
-    key: string,
-    label: string,
-    tokens: number,
-    color: ThemeColor,
-  ) => {
+  const add = (key: string, label: string, tokens: number, color: ThemeColor) => {
     if (tokens > 0) estimatedCategories.push({ key, label, tokens, color });
   };
   add("system", "System prompt", systemTokens, "mdHeading");
@@ -199,16 +166,9 @@ export function computeContextBreakdown(
   add("assistant", "Assistant text", assistantTokens, "success");
   add("thinking", "Thinking", thinkingTokens, "warning");
 
-  const sortedTools = [...toolTokens.entries()].sort(
-    (left, right) => right[1] - left[1],
-  );
+  const sortedTools = [...toolTokens.entries()].sort((left, right) => right[1] - left[1]);
   sortedTools.forEach(([name, tokens], index) => {
-    add(
-      `tool:${name}`,
-      `Tool: ${name}`,
-      tokens,
-      TOOL_COLORS[index % TOOL_COLORS.length],
-    );
+    add(`tool:${name}`, `Tool: ${name}`, tokens, TOOL_COLORS[index % TOOL_COLORS.length]);
   });
 
   add("shell", "Shell output", shellTokens, "bashMode");
@@ -254,11 +214,7 @@ function contextCell(category: ContextCategory, theme: Theme): string {
   return theme.fg(category.color, "██");
 }
 
-function renderGrid(
-  breakdown: ContextBreakdown,
-  width: number,
-  theme: Theme,
-): string[] {
+function renderGrid(breakdown: ContextBreakdown, width: number, theme: Theme): string[] {
   const columns = Math.max(1, Math.floor(width / 2));
   const rows = Math.min(10, Math.max(6, Math.floor(width / 10)));
   const cellCount = columns * rows;
@@ -305,15 +261,11 @@ export function renderContextOverlay(
   const border = (text: string) => theme.fg("border", text);
   const row = (content = "") =>
     `${border("│")}${truncateToWidth(` ${content}`, innerWidth, "", true)}${border("│")}`;
-  const rule = () =>
-    `${border("│")}${border("─".repeat(innerWidth))}${border("│")}`;
+  const rule = () => `${border("│")}${border("─".repeat(innerWidth))}${border("│")}`;
 
   lines.push(border(`╭${"─".repeat(innerWidth)}╮`));
-  const percent =
-    breakdown.percent === null ? "" : ` (${breakdown.percent.toFixed(1)}%)`;
-  lines.push(
-    row(theme.bold(theme.fg("accent", `Context Window Usage${percent}`))),
-  );
+  const percent = breakdown.percent === null ? "" : ` (${breakdown.percent.toFixed(1)}%)`;
+  lines.push(row(theme.bold(theme.fg("accent", `Context Window Usage${percent}`))));
   lines.push(
     row(
       theme.fg(
@@ -326,9 +278,7 @@ export function renderContextOverlay(
   lines.push(row());
 
   for (const gridLine of renderGrid(breakdown, innerWidth, theme)) {
-    lines.push(
-      `${border("│")}${truncateToWidth(gridLine, innerWidth, "", true)}${border("│")}`,
-    );
+    lines.push(`${border("│")}${truncateToWidth(gridLine, innerWidth, "", true)}${border("│")}`);
   }
 
   lines.push(row());
@@ -337,22 +287,16 @@ export function renderContextOverlay(
 
   const legend = breakdown.categories.filter((category) => category.tokens > 0);
   const twoColumns = innerWidth >= 72;
-  const columnWidth = twoColumns
-    ? Math.floor((innerWidth - 3) / 2)
-    : innerWidth - 1;
+  const columnWidth = twoColumns ? Math.floor((innerWidth - 3) / 2) : innerWidth - 1;
   const legendEntry = (category: ContextCategory): string => {
-    const percentage = (
-      (category.tokens / breakdown.contextWindow) *
-      100
-    ).toFixed(1);
+    const percentage = ((category.tokens / breakdown.contextWindow) * 100).toFixed(1);
     const text = `${contextCell(category, theme)} ${theme.fg(category.color, category.label)} ${theme.fg("dim", `${formatTokens(category.tokens)} (${percentage}%)`)}`;
     return truncateToWidth(text, columnWidth, "", true);
   };
 
   for (let index = 0; index < legend.length; index += twoColumns ? 2 : 1) {
     const left = legendEntry(legend[index]);
-    const right =
-      twoColumns && legend[index + 1] ? legendEntry(legend[index + 1]) : "";
+    const right = twoColumns && legend[index + 1] ? legendEntry(legend[index + 1]) : "";
     lines.push(row(`${left}${twoColumns ? `  ${right}` : ""}`));
   }
 
@@ -385,18 +329,13 @@ export function renderContextOverlay(
     suggestions.push("Context usage is above 80%. Consider /compact.");
   }
   if (breakdown.percent !== null && breakdown.percent > 95) {
-    suggestions.push(
-      "Context is near its limit. Compaction is strongly recommended.",
-    );
+    suggestions.push("Context is near its limit. Compaction is strongly recommended.");
   }
   const biggestTool = breakdown.categories
     .filter((category) => category.key.startsWith("tool:"))
     .sort((left, right) => right.tokens - left.tokens)[0];
   if (biggestTool && biggestTool.tokens > breakdown.contextWindow * 0.2) {
-    const percentage = (
-      (biggestTool.tokens / breakdown.contextWindow) *
-      100
-    ).toFixed(0);
+    const percentage = ((biggestTool.tokens / breakdown.contextWindow) * 100).toFixed(0);
     suggestions.push(
       `${biggestTool.label} uses ${percentage}% of context. Consider summarizing large outputs.`,
     );
@@ -428,10 +367,7 @@ export default function contextExtension(pi: ExtensionAPI): void {
 
       const breakdown = computeContextBreakdown(ctx);
       if (!breakdown) {
-        ctx.ui.notify(
-          "No context usage is available yet. Send a message first.",
-          "warning",
-        );
+        ctx.ui.notify("No context usage is available yet. Send a message first.", "warning");
         return;
       }
 

@@ -1,16 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+
 import { installFakePiPackage } from "../helpers.ts";
 import { type Reply, type Script, startFakeModel, text } from "./fake-model.ts";
 
@@ -18,10 +13,7 @@ import { type Reply, type Script, startFakeModel, text } from "./fake-model.ts";
 // Run it with `pnpm test:tui`; it needs tmux.
 
 const REPO = resolve(import.meta.dirname, "..", "..");
-const PI_CLI = join(
-  REPO,
-  "node_modules/@earendil-works/pi-coding-agent/dist/cli.js",
-);
+const PI_CLI = join(REPO, "node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
 const hasTmux = spawnSync("tmux", ["-V"]).status === 0;
 
 function deferred<T>() {
@@ -39,9 +31,7 @@ const busyParentStreaming = deferred<void>();
 // The parent sees SCENARIO prompts; the child uses the built-in scout role.
 const script: Script = (messages) => {
   const system = text(messages.find((m) => m.role === "system")?.content);
-  const users = messages
-    .filter((m) => m.role === "user")
-    .map((m) => text(m.content));
+  const users = messages.filter((m) => m.role === "user").map((m) => text(m.content));
   const last = messages.at(-1);
   const lastText = text(last?.content);
 
@@ -59,30 +49,22 @@ const script: Script = (messages) => {
     return { tool: "ls", args: { path: "." } };
   }
 
-  const scenario = [...users]
-    .reverse()
-    .find((user) => user.includes("SCENARIO"));
+  const scenario = [...users].reverse().find((user) => user.includes("SCENARIO"));
   if (scenario?.includes("resumed")) {
     const told = messages.some((message) =>
       text(message.content).includes("Background subagent interrupted"),
     );
     return {
-      text: told
-        ? "Parent knows about the interrupted run"
-        : "Parent missed the interruption",
+      text: told ? "Parent knows about the interrupted run" : "Parent missed the interruption",
     };
   }
   if (scenario?.includes("busy")) {
     if (lastText.includes("Background subagent result")) {
       const readFinished = messages.some(
-        (message) =>
-          message.role === "tool" &&
-          text(message.content).includes("a file to list"),
+        (message) => message.role === "tool" && text(message.content).includes("a file to list"),
       );
       return {
-        text: readFinished
-          ? "Parent got the result after read"
-          : "Parent lost read",
+        text: readFinished ? "Parent got the result after read" : "Parent lost read",
       };
     }
     if (last?.role !== "tool") {
@@ -91,35 +73,28 @@ const script: Script = (messages) => {
         args: { agent: "scout", task: "TASK busy" },
       };
     }
-    if (!lastText.includes("Started in the background:"))
-      return { text: "Parent missed steering" };
+    if (!lastText.includes("Started in the background:")) return { text: "Parent missed steering" };
     busyParentStreaming.resolve();
     return busyParent.promise;
   }
   if (lastText.includes("Background subagent result")) {
     // A question arrives with the result; the parent answers by continuing.
-    const asked = /The subagent asks: .*\n.*session (scout-[0-9a-f]{8})/.exec(
-      lastText,
-    );
+    const asked = /The subagent asks: .*\n.*session (scout-[0-9a-f]{8})/.exec(lastText);
     if (asked) {
       return { tool: "subagent", args: { session: asked[1], task: "blue" } };
     }
     // A user stop must not start a turn, so this reply marks a bug.
-    if (scenario?.includes("live"))
-      return { text: "Parent reacted to the stop" };
+    if (scenario?.includes("live")) return { text: "Parent reacted to the stop" };
     if (scenario?.includes("ask")) return { text: "Parent done asking" };
     return { text: "Parent got the result" };
   }
   if (last?.role === "tool") {
-    if (scenario?.includes("live"))
-      return { text: "Parent waits for live run" };
+    if (scenario?.includes("live")) return { text: "Parent waits for live run" };
     if (scenario?.includes("interrupt"))
       return { text: "Parent waits for the run to be interrupted" };
     if (scenario?.includes("background")) return { text: "Parent waits" };
     return {
-      text: scenario?.includes("ask")
-        ? "Parent waits for the answer"
-        : "Parent done",
+      text: scenario?.includes("ask") ? "Parent waits for the answer" : "Parent done",
     };
   }
   if (scenario?.includes("foreground")) {
@@ -267,165 +242,187 @@ after(() => {
 
 const skip = hasTmux ? false : "tmux is not installed";
 
-test("a terminal run returns at once, then shows its result, transcript, and cost", {
-  skip,
-}, async () => {
-  type("SCENARIO foreground");
-  press("Enter");
-  await waitFor(/Parent done/);
-  const done = await waitFor(/Parent got the result/);
-  assert.match(done, /Background subagent finished/);
-  assert.match(done, /✓ scout/);
-  assert.match(done, /Scout found the files/);
-  assert.match(done, /sub \$0\.\d+/);
+test(
+  "a terminal run returns at once, then shows its result, transcript, and cost",
+  {
+    skip,
+  },
+  async () => {
+    type("SCENARIO foreground");
+    press("Enter");
+    await waitFor(/Parent done/);
+    const done = await waitFor(/Parent got the result/);
+    assert.match(done, /Background subagent finished/);
+    assert.match(done, /✓ scout/);
+    assert.match(done, /Scout found the files/);
+    assert.match(done, /sub \$0\.\d+/);
 
-  press("C-o");
-  const expanded = await waitFor(/Session: .*scout-/);
-  assert.match(expanded, /Task: TASK list/);
-  press("C-o");
-  await waitFor(/^(?![\s\S]*Session: )/);
-});
+    press("C-o");
+    const expanded = await waitFor(/Session: .*scout-/);
+    assert.match(expanded, /Task: TASK list/);
+    press("C-o");
+    await waitFor(/^(?![\s\S]*Session: )/);
+  },
+);
 
-test("a subagent asks the parent, which resumes it with the answer", {
-  skip,
-}, async () => {
-  type("SCENARIO ask");
-  press("Enter");
-  const done = await waitFor(/Parent done asking/);
-  assert.match(done, /\? Asks the parent: Which color\?/);
-  assert.match(done, /continues scout-/);
-  assert.match(done, /Scout chose blue/);
-  assert.doesNotMatch(done, /waiting for your answer/);
-  type("/tasks");
-  press("Enter");
-  assert.equal(agentRows(await waitFor(/Subagent history/)), 2);
-  press("Enter");
-  const history = await waitFor(/Finished: read-only/);
-  assert.match(history, /Task: TASK ask/);
-  assert.match(history, /Which color\?/);
-  assert.match(history, /Task: blue/);
-  assert.match(history, /Scout chose blue/);
-  press("Escape");
-  await waitFor(/Subagent history/);
-  press("Escape");
-  await waitFor(/^(?![\s\S]*Background work)/);
-});
+test(
+  "a subagent asks the parent, which resumes it with the answer",
+  {
+    skip,
+  },
+  async () => {
+    type("SCENARIO ask");
+    press("Enter");
+    const done = await waitFor(/Parent done asking/);
+    assert.match(done, /\? Asks the parent: Which color\?/);
+    assert.match(done, /continues scout-/);
+    assert.match(done, /Scout chose blue/);
+    assert.doesNotMatch(done, /waiting for your answer/);
+    type("/tasks");
+    press("Enter");
+    assert.equal(agentRows(await waitFor(/Subagent history/)), 2);
+    press("Enter");
+    const history = await waitFor(/Finished: read-only/);
+    assert.match(history, /Task: TASK ask/);
+    assert.match(history, /Which color\?/);
+    assert.match(history, /Task: blue/);
+    assert.match(history, /Scout chose blue/);
+    press("Escape");
+    await waitFor(/Subagent history/);
+    press("Escape");
+    await waitFor(/^(?![\s\S]*Background work)/);
+  },
+);
 
-test("a background run delivers and its transcript opens read-only", {
-  skip,
-}, async () => {
-  type("SCENARIO background");
-  press("Enter");
-  await waitFor(/Parent waits/);
-  await waitFor(/Background subagent finished/);
-  const final = await waitFor(/Parent got the result/);
-  assert.match(final, /Scout found the files/);
+test(
+  "a background run delivers and its transcript opens read-only",
+  {
+    skip,
+  },
+  async () => {
+    type("SCENARIO background");
+    press("Enter");
+    await waitFor(/Parent waits/);
+    await waitFor(/Background subagent finished/);
+    const final = await waitFor(/Parent got the result/);
+    assert.match(final, /Scout found the files/);
 
-  type("/tasks");
-  press("Enter");
-  const list = await waitFor(/Subagent history/);
-  assert.equal(agentRows(list), 3);
-  assert.match(list, /agent {2}scout-\w+ +Completed/);
-  assert.doesNotMatch(list, /open session/);
-  press("Enter");
-  const detail = await waitFor(/Finished: read-only/);
-  assert.match(detail, /Scout found the files/);
-  assert.doesNotMatch(detail, /steer|follow-up|open session/);
-  type("ignored input");
-  press("C-o");
-  assert.match(screen(), /Finished: read-only/);
-  assert.doesNotMatch(screen(), /ignored input/);
-  press("Escape");
-  await waitFor(/Subagent history/);
-  press("Escape");
-  await waitFor(/^(?![\s\S]*Background work)/);
-});
+    type("/tasks");
+    press("Enter");
+    const list = await waitFor(/Subagent history/);
+    assert.equal(agentRows(list), 3);
+    assert.match(list, /agent {2}scout-\w+ +Completed/);
+    assert.doesNotMatch(list, /open session/);
+    press("Enter");
+    const detail = await waitFor(/Finished: read-only/);
+    assert.match(detail, /Scout found the files/);
+    assert.doesNotMatch(detail, /steer|follow-up|open session/);
+    type("ignored input");
+    press("C-o");
+    assert.match(screen(), /Finished: read-only/);
+    assert.doesNotMatch(screen(), /ignored input/);
+    press("Escape");
+    await waitFor(/Subagent history/);
+    press("Escape");
+    await waitFor(/^(?![\s\S]*Background work)/);
+  },
+);
 
-test("a live transcript stays read-only and the selected run can be cancelled", {
-  skip,
-}, async () => {
-  type("SCENARIO live");
-  press("Enter");
-  await waitFor(/Parent waits for live run/);
-  await waitFor(/Subagents: 1 running/);
-  type("/tasks");
-  press("Enter");
-  // The running subagent is first, under Active.
-  assert.equal(agentRows(await waitFor(/Active/)), 4);
-  press("Enter");
-  const live = await waitFor(/Read-only · PgUp\/PgDn scroll · x stop/);
-  assert.match(live, /ls/);
-  assert.doesNotMatch(live, /steer|follow-up|open session/);
-  press("PPage");
-  press("NPage");
-  press("x");
-  await waitFor(/Finished: read-only/);
-  assert.match(screen(), /Stopped by the user/);
-  press("Escape");
-  // A stop is neither a success nor a failure.
-  const list = await waitFor(/agent {2}scout-[0-9a-f]{8} +Stopped/);
-  assert.match(list, /Subagent history/);
-  press("Escape");
-  // The stopped result shows in the chat, but the parent stays idle.
-  await waitFor(/^(?![\s\S]*Background work)[\s\S]*Error: Stopped by the user/);
-  await new Promise((resolve) => setTimeout(resolve, 1_000));
-  assert.doesNotMatch(screen(), /Parent reacted to the stop/);
-});
-
-test("a completion steers a busy parent without dropping its tool call", {
-  skip,
-  timeout: 30_000,
-}, async () => {
-  type("SCENARIO busy");
-  press("Enter");
-  try {
-    await busyParentStreaming.promise;
+test(
+  "a live transcript stays read-only and the selected run can be cancelled",
+  {
+    skip,
+  },
+  async () => {
+    type("SCENARIO live");
+    press("Enter");
+    await waitFor(/Parent waits for live run/);
     await waitFor(/Subagents: 1 running/);
-    busyChild.resolve({ text: "Scout finished during the parent stream" });
-    await waitFor(/^(?![\s\S]*Subagents: 1 running)/);
-    busyParent.resolve({ tool: "read", args: { path: "notes.txt" } });
-    const result = await waitFor(
-      /Parent got the result after read|Parent (missed steering|lost read)/,
-    );
-    assert.match(result, /Parent got the result after read/);
-  } finally {
-    busyChild.resolve({ text: "Scout finished" });
-    busyParent.resolve({ text: "Parent finished" });
-  }
-});
+    type("/tasks");
+    press("Enter");
+    // The running subagent is first, under Active.
+    assert.equal(agentRows(await waitFor(/Active/)), 4);
+    press("Enter");
+    const live = await waitFor(/Read-only · PgUp\/PgDn scroll · x stop/);
+    assert.match(live, /ls/);
+    assert.doesNotMatch(live, /steer|follow-up|open session/);
+    press("PPage");
+    press("NPage");
+    press("x");
+    await waitFor(/Finished: read-only/);
+    assert.match(screen(), /Stopped by the user/);
+    press("Escape");
+    // A stop is neither a success nor a failure.
+    const list = await waitFor(/agent {2}scout-[0-9a-f]{8} +Stopped/);
+    assert.match(list, /Subagent history/);
+    press("Escape");
+    // The stopped result shows in the chat, but the parent stays idle.
+    await waitFor(/^(?![\s\S]*Background work)[\s\S]*Error: Stopped by the user/);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    assert.doesNotMatch(screen(), /Parent reacted to the stop/);
+  },
+);
 
-test("a resumed session tells the model about a run its close interrupted", {
-  skip,
-  timeout: 40_000,
-}, async () => {
-  type("SCENARIO interrupt");
-  press("Enter");
-  await waitFor(/Parent waits for the run to be interrupted/);
-  await waitFor(/Subagents: 1 running/);
-  // The child saves its session after its first model reply.
-  const sessions = join(agentDir, "subagents", "sessions");
-  const before = new Set(readdirSync(sessions));
-  const deadline = Date.now() + 10_000;
-  while (readdirSync(sessions).every((name) => before.has(name))) {
-    if (Date.now() > deadline) throw new Error("No subagent session saved");
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+test(
+  "a completion steers a busy parent without dropping its tool call",
+  {
+    skip,
+    timeout: 30_000,
+  },
+  async () => {
+    type("SCENARIO busy");
+    press("Enter");
+    try {
+      await busyParentStreaming.promise;
+      await waitFor(/Subagents: 1 running/);
+      busyChild.resolve({ text: "Scout finished during the parent stream" });
+      await waitFor(/^(?![\s\S]*Subagents: 1 running)/);
+      busyParent.resolve({ tool: "read", args: { path: "notes.txt" } });
+      const result = await waitFor(
+        /Parent got the result after read|Parent (missed steering|lost read)/,
+      );
+      assert.match(result, /Parent got the result after read/);
+    } finally {
+      busyChild.resolve({ text: "Scout finished" });
+      busyParent.resolve({ text: "Parent finished" });
+    }
+  },
+);
 
-  press("C-d");
-  const closed = Date.now() + 10_000;
-  while (
-    spawnSync("tmux", ["-S", socket, "has-session", "-t", "pi"]).status === 0
-  ) {
-    if (Date.now() > closed) throw new Error("Pi did not exit");
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+test(
+  "a resumed session tells the model about a run its close interrupted",
+  {
+    skip,
+    timeout: 40_000,
+  },
+  async () => {
+    type("SCENARIO interrupt");
+    press("Enter");
+    await waitFor(/Parent waits for the run to be interrupted/);
+    await waitFor(/Subagents: 1 running/);
+    // The child saves its session after its first model reply.
+    const sessions = join(agentDir, "subagents", "sessions");
+    const before = new Set(readdirSync(sessions));
+    const deadline = Date.now() + 10_000;
+    while (readdirSync(sessions).every((name) => before.has(name))) {
+      if (Date.now() > deadline) throw new Error("No subagent session saved");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
 
-  startPi("--continue");
-  const resumed = await waitFor(/Background subagent interrupted/);
-  assert.match(resumed, /Interrupted when its session closed/);
-  assert.match(resumed, /session\s+scout-[0-9a-f]{8}\s+is\s+saved/);
-  assert.doesNotMatch(resumed, /Parent knows about the interrupted run/);
-  type("SCENARIO resumed");
-  press("Enter");
-  await waitFor(/Parent knows about the interrupted run/);
-});
+    press("C-d");
+    const closed = Date.now() + 10_000;
+    while (spawnSync("tmux", ["-S", socket, "has-session", "-t", "pi"]).status === 0) {
+      if (Date.now() > closed) throw new Error("Pi did not exit");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+
+    startPi("--continue");
+    const resumed = await waitFor(/Background subagent interrupted/);
+    assert.match(resumed, /Interrupted when its session closed/);
+    assert.match(resumed, /session\s+scout-[0-9a-f]{8}\s+is\s+saved/);
+    assert.doesNotMatch(resumed, /Parent knows about the interrupted run/);
+    type("SCENARIO resumed");
+    press("Enter");
+    await waitFor(/Parent knows about the interrupted run/);
+  },
+);
