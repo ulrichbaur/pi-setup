@@ -10,7 +10,6 @@ import {
   planRun,
   selectSubagentModel,
   subagentArguments,
-  subagentToolSelectionArgs,
   taskMessage,
 } from "../../../../extensions/background-work/subagents/run.ts";
 import { withTempDir } from "../../../helpers.ts";
@@ -60,14 +59,6 @@ test("a requested model must have credentials", () => {
   assert.throws(() => assertAvailableModel("go/glm", new Set(), []), {
     message: "Model go/glm is not available: no model has credentials in Pi",
   });
-});
-
-test("selects custom tools for child Pi processes", () => {
-  assert.deepEqual(
-    subagentToolSelectionArgs(["read", "web_search", "batch_web_fetch"]),
-    ["--tools", "read,web_search,batch_web_fetch"],
-  );
-  assert.deepEqual(subagentToolSelectionArgs([]), ["--no-tools"]);
 });
 
 test("child Pi processes run in RPC mode with the agent's settings", () => {
@@ -131,6 +122,7 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
       thinkingLevel: "off",
     }).includes("off"),
   );
+  assert.ok(subagentArguments(minimal).includes("--no-tools"));
   assert.ok(!subagentArguments(minimal).includes("--thinking"));
   assert.ok(!subagentArguments(minimal).includes("--subagent-scope"));
   const scoped = subagentArguments({

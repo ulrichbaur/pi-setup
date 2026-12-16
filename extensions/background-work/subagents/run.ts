@@ -24,7 +24,7 @@ import {
   sessionArguments,
   sessionName,
 } from "./sessions.ts";
-import type { ThinkingLevelFor } from "./thinking.ts";
+import { settingsThinkingLevel } from "./thinking.ts";
 import { SCOPE_FLAG } from "./tools/scope.ts";
 import {
   applyTranscriptEvent,
@@ -34,15 +34,6 @@ import {
 import { releaseTranscript } from "./transcript-view.ts";
 import type { AgentDefinition, AgentResult, ToolEvent } from "./types.ts";
 import { addUsage, emptyUsage } from "./usage.ts";
-
-interface JsonEvent {
-  type?: unknown;
-  toolCallId?: unknown;
-  toolName?: unknown;
-  args?: unknown;
-  result?: unknown;
-  message?: unknown;
-}
 
 function resolvePiInvocation(args: string[]): {
   command: string;
@@ -100,8 +91,7 @@ function showLatestRunningTool(result: AgentResult): void {
   result.progress.currentToolArgs = latest?.args;
 }
 
-export function applyEvent(result: AgentResult, record: RpcRecord): void {
-  const event = record as JsonEvent;
+export function applyEvent(result: AgentResult, event: RpcRecord): void {
   const callId = typeof event.toolCallId === "string" ? event.toolCallId : "";
   if (event.type === "tool_execution_start") {
     result.progress.toolCount += 1;
@@ -136,10 +126,10 @@ export function applyEvent(result: AgentResult, record: RpcRecord): void {
     showLatestRunningTool(result);
     return;
   }
-  if (event.type === "auto_retry_end" && record.success === false) {
+  if (event.type === "auto_retry_end" && event.success === false) {
     result.progress.error =
-      typeof record.finalError === "string"
-        ? record.finalError
+      typeof event.finalError === "string"
+        ? event.finalError
         : "Retries failed";
     return;
   }
@@ -176,10 +166,6 @@ export function applyEvent(result: AgentResult, record: RpcRecord): void {
       .trim()
       .slice(0, 240);
   }
-}
-
-export function subagentToolSelectionArgs(tools: string[]): string[] {
-  return tools.length > 0 ? ["--tools", tools.join(",")] : ["--no-tools"];
 }
 
 /**
@@ -252,7 +238,11 @@ interface SubagentArgumentOptions {
 export function subagentArguments(options: SubagentArgumentOptions): string[] {
   const args = ["--mode", "rpc", ...options.sessionArgs];
   args.push("--no-skills", "--no-extensions");
-  args.push(...subagentToolSelectionArgs(options.tools));
+  args.push(
+    ...(options.tools.length > 0
+      ? ["--tools", options.tools.join(",")]
+      : ["--no-tools"]),
+  );
   for (const extension of options.extensions) {
     args.push("--extension", extension);
   }
@@ -394,7 +384,6 @@ export function planRun(
 export interface RunContext {
   parentModel: string | undefined;
   availableModels: ReadonlySet<string>;
-  thinkingLevelFor: ThinkingLevelFor;
   // Records the run's usage so far, after each of its assistant messages.
   recordUsage: (result: AgentResult) => void;
   signal: AbortSignal | undefined;
@@ -453,7 +442,6 @@ function abortReason(
   const { reason } = run.stop.signal;
   if (reason instanceof RunTimeout || reason instanceof RunStop)
     return reason.message;
-  if (run.stop.signal.aborted) return "Stopped by the user";
   return undefined;
 }
 
@@ -471,8 +459,7 @@ async function runAgent(
   onOverrun?: (result: AgentResult) => void,
 ): Promise<AgentResult> {
   const { agent, task, cwd, target } = plan;
-  const { parentModel, availableModels, thinkingLevelFor, recordUsage, ui } =
-    context;
+  const { parentModel, availableModels, recordUsage, ui } = context;
   const { result } = run;
   const selectedModel = selectSubagentModel(
     plan.model,
@@ -482,7 +469,7 @@ async function runAgent(
   );
   // Passed even on a resume, where Pi would otherwise keep the session's level.
   const thinkingLevel = selectedModel
-    ? thinkingLevelFor(selectedModel, cwd)
+    ? settingsThinkingLevel(selectedModel, cwd)
     : undefined;
   result.model = selectedModel;
   result.thinkingLevel = thinkingLevel;
@@ -665,21 +652,6 @@ async function runAgent(
  * A run that throws becomes a failed result,
  * so every run reaches a final status.
  */
-export async function runAll(
-  plans: RunPlan[],
-  runs: SubagentRun[],
-  limiter: Limiter,
-  context: RunContext,
-  update: () => void,
-  timeouts: number[] = [],
-): Promise<AgentResult[]> {
-  return Promise.all(
-    plans.map((plan, index) =>
-      runOne(plan, runs[index], limiter, context, update, timeouts[index]),
-    ),
-  );
-}
-
 export async function runOne(
   plan: RunPlan,
   run: SubagentRun,

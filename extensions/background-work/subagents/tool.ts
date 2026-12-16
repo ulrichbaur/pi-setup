@@ -21,7 +21,6 @@ import {
   pendingResult,
   planRun,
   type RunContext,
-  runAll,
   runOne,
   type TaskRequest,
 } from "./run.ts";
@@ -32,7 +31,6 @@ import {
   stoppedBy,
 } from "./runs.ts";
 import { sessionAgent } from "./sessions.ts";
-import { settingsThinkingLevel } from "./thinking.ts";
 import { scopeOverlap } from "./tools/scope.ts";
 import type {
   AgentDefinition,
@@ -344,7 +342,6 @@ export function extensionTool(
       const context: RunContext = {
         parentModel,
         availableModels,
-        thinkingLevelFor: settingsThinkingLevel,
         recordUsage,
         signal,
         ui: ctx.hasUI ? ctx.ui : undefined,
@@ -395,13 +392,10 @@ export function extensionTool(
         };
       }
 
-      const results = await runAll(
-        plans,
-        runs,
-        limiter,
-        context,
-        update,
-        timeouts,
+      const results = await Promise.all(
+        plans.map((plan, index) =>
+          runOne(plan, runs[index], limiter, context, update, timeouts[index]),
+        ),
       );
       const details: SubagentDetails = { mode, results };
       return {

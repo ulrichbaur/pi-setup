@@ -1,11 +1,5 @@
 import { getAgentDir, SettingsManager } from "@earendil-works/pi-coding-agent";
 
-/** Returns the thinking level for a model, or undefined to leave it to Pi. */
-export type ThinkingLevelFor = (
-  model: string,
-  cwd: string,
-) => string | undefined;
-
 /**
  * The thinking level the user's Pi settings give a `provider/id` model:
  * its entry in `modelThinkingLevels`, else `defaultThinkingLevel`.
