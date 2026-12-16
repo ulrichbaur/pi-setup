@@ -13,17 +13,6 @@ export type StatuslineStyles = {
   error(text: string): string;
 };
 
-// Kept as the default for formatter callers outside the TUI. The footer passes
-// theme-backed styles so light and dark themes both retain suitable contrast.
-const ansi = (code: string) => (text: string) => `\x1b[${code}m${text}\x1b[0m`;
-const DEFAULT_STYLES: StatuslineStyles = {
-  dim: ansi("2"),
-  accent: ansi("38;5;183"),
-  success: ansi("38;5;116"),
-  warning: ansi("38;5;222"),
-  error: ansi("38;5;211"),
-};
-
 // Reserve warning colors for the final 40% and 15% of available capacity.
 function fillStyle(percent: number, styles: StatuslineStyles) {
   if (percent < 60) return styles.success;
@@ -51,7 +40,7 @@ export type StatusSnapshot = {
 
 export function formatStatusStats(
   snapshot: StatusSnapshot,
-  styles: StatuslineStyles = DEFAULT_STYLES,
+  styles: StatuslineStyles,
 ): string {
   const parts: string[] = [];
 
@@ -91,12 +80,13 @@ export function formatStatusStats(
 
 export function formatModelStatus(
   snapshot: StatusSnapshot,
-  styles: StatuslineStyles = DEFAULT_STYLES,
+  styles: StatuslineStyles,
 ): string {
   const parts: string[] = [];
   if (snapshot.provider) parts.push(styles.dim(`(${snapshot.provider})`));
 
-  const model = compactModel(snapshot.model);
+  // Provider APIs sometimes prefix IDs with this redundant registry namespace.
+  const model = snapshot.model?.replace(/^models\//, "");
   if (model) parts.push(styles.accent(model));
   if (!parts.length) return "";
 
@@ -109,16 +99,15 @@ export function formatModelStatus(
 
 export function formatQuotaLine(
   snapshot: StatusSnapshot,
-  styles: StatuslineStyles = DEFAULT_STYLES,
+  styles: StatuslineStyles,
 ): string {
-  if (!snapshot.quota?.windows.length && !snapshot.quota?.error) return "";
-  return formatQuota(snapshot.quota, styles);
-}
-
-// Provider APIs sometimes prefix IDs with this redundant registry namespace.
-function compactModel(model: string | undefined): string | undefined {
-  if (!model) return undefined;
-  return model.replace(/^models\//, "");
+  const quota = snapshot.quota;
+  if (quota?.error) return styles.error(quota.error);
+  if (!quota?.windows.length) return "";
+  const line = quota.windows
+    .map((window) => formatQuotaWindow(window, styles))
+    .join(` ${styles.dim("|")} `);
+  return quota.stale ? `${line} ${styles.dim("(stale)")}` : line;
 }
 
 function formatContext(
@@ -131,15 +120,6 @@ function formatContext(
     return `${fillStyle(percent, styles)(formatPercentValue(percent))}/${formatNumber(maxTokens)}`;
   }
   return formatNumber(tokens);
-}
-
-function formatQuota(quota: QuotaStatus, styles: StatuslineStyles): string {
-  if (quota.error) return styles.error(quota.error);
-  if (!quota.windows.length) return "";
-  const line = quota.windows
-    .map((window) => formatQuotaWindow(window, styles))
-    .join(` ${styles.dim("|")} `);
-  return quota.stale ? `${line} ${styles.dim("(stale)")}` : line;
 }
 
 function formatQuotaWindow(
