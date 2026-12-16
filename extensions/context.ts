@@ -63,16 +63,6 @@ function estimateContentTokens(
   }, 0);
 }
 
-function addCategory(
-  categories: ContextCategory[],
-  key: string,
-  label: string,
-  tokens: number,
-  color: ThemeColor,
-): void {
-  if (tokens > 0) categories.push({ key, label, tokens, color });
-}
-
 function normalizeCategories(
   categories: ContextCategory[],
   targetTokens: number,
@@ -196,41 +186,24 @@ export function computeContextBreakdown(
   }
 
   const estimatedCategories: ContextCategory[] = [];
-  addCategory(
-    estimatedCategories,
-    "system",
-    "System prompt",
-    systemTokens,
-    "mdHeading",
-  );
-  addCategory(
-    estimatedCategories,
-    "user",
-    "User messages",
-    userTokens,
-    "accent",
-  );
-  addCategory(
-    estimatedCategories,
-    "assistant",
-    "Assistant text",
-    assistantTokens,
-    "success",
-  );
-  addCategory(
-    estimatedCategories,
-    "thinking",
-    "Thinking",
-    thinkingTokens,
-    "warning",
-  );
+  const add = (
+    key: string,
+    label: string,
+    tokens: number,
+    color: ThemeColor,
+  ) => {
+    if (tokens > 0) estimatedCategories.push({ key, label, tokens, color });
+  };
+  add("system", "System prompt", systemTokens, "mdHeading");
+  add("user", "User messages", userTokens, "accent");
+  add("assistant", "Assistant text", assistantTokens, "success");
+  add("thinking", "Thinking", thinkingTokens, "warning");
 
   const sortedTools = [...toolTokens.entries()].sort(
     (left, right) => right[1] - left[1],
   );
   sortedTools.forEach(([name, tokens], index) => {
-    addCategory(
-      estimatedCategories,
+    add(
       `tool:${name}`,
       `Tool: ${name}`,
       tokens,
@@ -238,28 +211,10 @@ export function computeContextBreakdown(
     );
   });
 
-  addCategory(
-    estimatedCategories,
-    "shell",
-    "Shell output",
-    shellTokens,
-    "bashMode",
-  );
-  addCategory(
-    estimatedCategories,
-    "compaction",
-    "Compaction",
-    compactionTokens,
-    "muted",
-  );
-  addCategory(
-    estimatedCategories,
-    "custom",
-    "Custom messages",
-    customTokens,
-    "customMessageLabel",
-  );
-  addCategory(estimatedCategories, "images", "Images", imageTokens, "mdLink");
+  add("shell", "Shell output", shellTokens, "bashMode");
+  add("compaction", "Compaction", compactionTokens, "muted");
+  add("custom", "Custom messages", customTokens, "customMessageLabel");
+  add("images", "Images", imageTokens, "mdLink");
 
   const estimatedTotal = estimatedCategories.reduce(
     (total, category) => total + category.tokens,
@@ -338,11 +293,6 @@ function renderGrid(
   return lines;
 }
 
-function padVisible(text: string, width: number): string {
-  const truncated = truncateToWidth(text, width, "");
-  return `${truncated}${" ".repeat(Math.max(0, width - visibleWidth(truncated)))}`;
-}
-
 /** Render the context breakdown as a bounded overlay. */
 export function renderContextOverlay(
   breakdown: ContextBreakdown,
@@ -354,7 +304,7 @@ export function renderContextOverlay(
   const lines: string[] = [];
   const border = (text: string) => theme.fg("border", text);
   const row = (content = "") =>
-    `${border("│")}${padVisible(` ${content}`, innerWidth)}${border("│")}`;
+    `${border("│")}${truncateToWidth(` ${content}`, innerWidth, "", true)}${border("│")}`;
   const rule = () =>
     `${border("│")}${border("─".repeat(innerWidth))}${border("│")}`;
 
@@ -377,7 +327,7 @@ export function renderContextOverlay(
 
   for (const gridLine of renderGrid(breakdown, innerWidth, theme)) {
     lines.push(
-      `${border("│")}${padVisible(gridLine, innerWidth)}${border("│")}`,
+      `${border("│")}${truncateToWidth(gridLine, innerWidth, "", true)}${border("│")}`,
     );
   }
 
@@ -396,7 +346,7 @@ export function renderContextOverlay(
       100
     ).toFixed(1);
     const text = `${contextCell(category, theme)} ${theme.fg(category.color, category.label)} ${theme.fg("dim", `${formatTokens(category.tokens)} (${percentage}%)`)}`;
-    return padVisible(text, columnWidth);
+    return truncateToWidth(text, columnWidth, "", true);
   };
 
   for (let index = 0; index < legend.length; index += twoColumns ? 2 : 1) {
