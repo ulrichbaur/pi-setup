@@ -13,8 +13,6 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import {
   Container,
-  Key,
-  matchesKey,
   type SelectItem,
   SelectList,
   type SettingItem,
@@ -23,30 +21,21 @@ import {
 } from "@earendil-works/pi-tui";
 import type { StatuslineConfig } from "./config.ts";
 
-export type MenuState = {
-  config: StatuslineConfig;
-  configPath: string;
-};
-
 type TopAction =
   | { kind: "edit-quotas" }
-  | { kind: "show-config" }
   | { kind: "save" }
   | { kind: "discard" };
 
-// Resolves with the final working state on "save", or null on "discard".
+// Resolves with the edited config on "save", or null on "discard".
 export async function showStatuslineMenu(
-  initial: MenuState,
+  initial: StatuslineConfig,
   ctx: ExtensionContext,
-): Promise<MenuState | null> {
+): Promise<StatuslineConfig | null> {
   let current = initial;
   while (true) {
     const action = await showTopMenu(current, ctx);
     if (action.kind === "edit-quotas") {
-      const next = await showQuotasMenu(current.config, ctx);
-      current = { ...current, config: next };
-    } else if (action.kind === "show-config") {
-      await showConfigDialog(current, ctx);
+      current = await showQuotasMenu(current, ctx);
     } else if (action.kind === "save") {
       return current;
     } else if (action.kind === "discard") {
@@ -58,7 +47,7 @@ export async function showStatuslineMenu(
 // -- Top menu -----------------------------------------------------------
 
 async function showTopMenu(
-  state: MenuState,
+  config: StatuslineConfig,
   ctx: ExtensionContext,
 ): Promise<TopAction> {
   return ctx.ui.custom((tui, theme, _kb, done) => {
@@ -66,12 +55,7 @@ async function showTopMenu(
       {
         value: "edit-quotas",
         label: "Quotas",
-        description: quotaSummary(state.config.quotas),
-      },
-      {
-        value: "show-config",
-        label: "Show current config",
-        description: state.configPath,
+        description: quotaSummary(config.quotas),
       },
       {
         value: "save",
@@ -125,8 +109,6 @@ function actionFor(value: string): TopAction {
   switch (value) {
     case "edit-quotas":
       return { kind: "edit-quotas" };
-    case "show-config":
-      return { kind: "show-config" };
     case "save":
       return { kind: "save" };
     case "discard":
@@ -205,36 +187,6 @@ async function showQuotasMenu(
       handleInput: (data) => {
         list.handleInput?.(data);
         tui.requestRender();
-      },
-    };
-  });
-}
-
-// -- Config display -----------------------------------------------------
-
-async function showConfigDialog(
-  state: MenuState,
-  ctx: ExtensionContext,
-): Promise<void> {
-  const json = JSON.stringify(state.config, null, 2);
-  await ctx.ui.custom((_tui, theme, _kb, done) => {
-    const container = new Container();
-    container.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
-    container.addChild(
-      new Text(theme.fg("accent", theme.bold("Current config")), 1, 0),
-    );
-    container.addChild(new Text(theme.fg("dim", state.configPath), 1, 0));
-    container.addChild(new Text(json, 1, 0));
-    container.addChild(new Text(theme.fg("dim", "esc / enter to close"), 1, 0));
-    container.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
-
-    return {
-      render: (width) => container.render(width),
-      invalidate: () => container.invalidate(),
-      handleInput: (data) => {
-        if (matchesKey(data, Key.escape) || matchesKey(data, Key.enter)) {
-          done(undefined);
-        }
       },
     };
   });

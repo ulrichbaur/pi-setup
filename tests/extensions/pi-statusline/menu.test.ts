@@ -13,10 +13,7 @@ const ESC = "\x1b";
 const DOWN = "\x1b[B";
 const SPACE = " ";
 
-const initial = {
-  config: { quotas: { codex: true, opencodeGo: false } },
-  configPath: "config.json",
-};
+const initial = { quotas: { codex: true, opencodeGo: false } };
 
 /** Each dialog the menu opens receives the next list of keys. */
 function pressing(...dialogs: string[][]): ExtensionContext {
@@ -45,12 +42,9 @@ function pressing(...dialogs: string[][]): ExtensionContext {
 test("toggling the Codex quota and saving returns the changed config", async () => {
   const final = await showStatuslineMenu(
     initial,
-    pressing([ENTER], [SPACE, ESC], [DOWN, DOWN, ENTER]),
+    pressing([ENTER], [SPACE, ESC], [DOWN, ENTER]),
   );
-  assert.deepEqual(final, {
-    ...initial,
-    config: { quotas: { codex: false, opencodeGo: false } },
-  });
+  assert.deepEqual(final, { quotas: { codex: false, opencodeGo: false } });
 });
 
 test("Esc on the top menu discards", async () => {

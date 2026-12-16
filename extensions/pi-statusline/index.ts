@@ -27,7 +27,7 @@ import {
   type StatuslineConfig,
   saveConfig,
 } from "./config.ts";
-import { type MenuState, showStatuslineMenu } from "./menu.ts";
+import { showStatuslineMenu } from "./menu.ts";
 import { withQuotaCache } from "./quota/cache.ts";
 import { createCodexQuotaAdapter } from "./quota/codex.ts";
 import { createOpenCodeGoQuotaAdapter } from "./quota/opencode-go.ts";
@@ -73,15 +73,11 @@ export default async function (pi: ExtensionAPI) {
         );
         return;
       }
-      const initial: MenuState = {
-        config: liveConfig.value,
-        configPath: CONFIG_PATH,
-      };
-      const final = await showStatuslineMenu(initial, ctx);
+      const final = await showStatuslineMenu(liveConfig.value, ctx);
       if (!final) return;
 
       try {
-        await saveConfig(final.config, CONFIG_PATH);
+        await saveConfig(final, CONFIG_PATH);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         ctx.ui.notify(`Statusline save error: ${message}`, "error");
