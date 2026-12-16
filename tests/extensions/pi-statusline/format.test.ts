@@ -82,3 +82,28 @@ test("formats quota windows, stale data, and errors", () => {
   );
   assert.equal(formatQuotaLine({ quota: quota({ windows: [] }) }, plain), "");
 });
+
+test("reset countdowns show the two largest units, and 0s once passed", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 0 });
+  const line = (seconds: number) =>
+    formatQuotaLine(
+      {
+        quota: quota({
+          windows: [
+            {
+              label: "5h",
+              percentRemaining: 50,
+              precision: 0,
+              resetsAt: new Date(seconds * 1000),
+            },
+          ],
+        }),
+      },
+      plain,
+    );
+  assert.equal(line(2 * 86_400 + 3 * 3_600 + 59), "5h: 50% ↺ 2d3h");
+  assert.equal(line(4 * 3_600 + 5 * 60 + 7), "5h: 50% ↺ 4h5m");
+  assert.equal(line(6 * 60 + 30), "5h: 50% ↺ 6m");
+  assert.equal(line(42), "5h: 50% ↺ 42s");
+  assert.equal(line(-30), "5h: 50% ↺ 0s");
+});

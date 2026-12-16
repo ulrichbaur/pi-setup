@@ -164,3 +164,30 @@ test("quota cache forwards Pi's abort signal to the adapter", async () => {
   controller.abort();
   assert.equal(received?.aborted, true);
 });
+
+test("quota cache retries a failed source sooner than it refreshes a good one", async () => {
+  let now = 1_000;
+  let fail = false;
+  let calls = 0;
+  const cached = withQuotaCache(
+    {
+      provider: "codex",
+      async getQuota() {
+        calls++;
+        if (fail) throw new Error("offline");
+        return quota();
+      },
+    },
+    { now: () => now, ttlOkMs: 100, ttlRetryMs: 10, staleFailureLimit: 3 },
+  );
+  await cached.getQuota({});
+  now += 20;
+  await cached.getQuota({});
+  assert.equal(calls, 1, "a good reading waits for ttlOkMs");
+  fail = true;
+  now += 100;
+  await cached.getQuota({});
+  now += 20;
+  await cached.getQuota({});
+  assert.equal(calls, 3, "a failure retries after ttlRetryMs");
+});
