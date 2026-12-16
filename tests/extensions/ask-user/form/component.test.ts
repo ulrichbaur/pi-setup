@@ -97,6 +97,24 @@ test("in an empty comment field, keys navigate; typed digits stay text", () => {
   assert.deepEqual(form.state.selected[0], [false, false]);
 });
 
+test("in an empty comment field, Tab and the side arrows switch tabs and Down stays", () => {
+  const { form, press } = open();
+  // Each question keeps its cursor, so a tab reopens on its comment row.
+  press(KEYS.down, KEYS.down);
+  press(KEYS.tab);
+  assert.equal(form.state.tab, 1);
+  press(KEYS.down, KEYS.down);
+  press(KEYS.shiftTab);
+  assert.equal(form.state.tab, 0);
+  press(KEYS.right);
+  assert.equal(form.state.tab, 1);
+  press(KEYS.left);
+  assert.equal(form.state.tab, 0);
+  press(KEYS.down);
+  assert.equal(form.state.cursors[0], 2);
+  assert.deepEqual(form.state.comments, ["", ""]);
+});
+
 test("with text, arrows and Tab edit, and Up on the first line leaves", () => {
   const { form, press, type } = open();
   press(KEYS.down, KEYS.down);
