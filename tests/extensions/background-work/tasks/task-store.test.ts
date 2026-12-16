@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
@@ -92,6 +92,8 @@ test("jobs Pi never saw end become interrupted and are announced once", async ()
     };
     const lost = record(root, ids.lost, { startedAt: "2026-01-01" });
     await writeFile(join(lost, "output.log"), "partial\n");
+    const lastOutput = new Date("2026-01-01T00:05:00.000Z");
+    await utimes(join(lost, "output.log"), lastOutput, lastOutput);
     record(root, ids.owned, {});
     record(root, ids.workerAlive, { workerPid: process.pid });
     const ended = { finishedAt: "2026-01-02T00:00:00.000Z" };
@@ -113,7 +115,7 @@ test("jobs Pi never saw end become interrupted and are announced once", async ()
     // A lost job ends at its last output.
     const saved = readJob(lost);
     assert.equal(saved.state, "interrupted");
-    assert.ok(Date.now() - Date.parse(saved.finishedAt ?? "") < 60_000);
+    assert.equal(saved.finishedAt, lastOutput.toISOString());
     // Jobs that may still end on their own stay as they are.
     for (const id of [ids.owned, ids.workerAlive]) {
       assert.equal(readJob(jobDir(root, session, id)).finishedAt, undefined);

@@ -1,19 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  footerText,
-  watchTaskFooter,
-} from "../../../../extensions/background-work/tasks/footer.ts";
+import { watchTaskFooter } from "../../../../extensions/background-work/tasks/footer.ts";
 import type {
   JobListener,
   JobRegistry,
 } from "../../../../extensions/background-work/tasks/registry.ts";
 import type { Job } from "../../../../extensions/background-work/tasks/runner.ts";
-
-test("the footer status is labeled and counts running jobs", () => {
-  assert.equal(footerText(2), "Tasks: 2 running");
-  assert.equal(footerText(0), undefined);
-});
 
 test("the footer follows the registry and clears when disposed", () => {
   const jobs: Job[] = [];
@@ -38,6 +30,10 @@ test("the footer follows the registry and clears when disposed", () => {
   for (const listener of listeners) listener(jobs[0], "/jobs/a");
   assert.deepEqual(statuses.at(-1), ["background-tasks", "Tasks: 1 running"]);
   assert.equal(statuses.length, 1);
+
+  jobs.push({ id: "b" } as Job);
+  for (const listener of listeners) listener(jobs[1], "/jobs/b");
+  assert.deepEqual(statuses.at(-1), ["background-tasks", "Tasks: 2 running"]);
 
   dispose();
   assert.equal(listeners.size, 0);

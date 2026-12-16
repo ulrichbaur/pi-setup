@@ -31,7 +31,7 @@ test(
       assert.ok(outcome.job.finishedAt);
       assert.equal(
         stopText(outcome),
-        `Stopped background job ${id}${outcome.job.signal ? ` (${outcome.job.signal})` : ""}.`,
+        `Stopped background job ${id} (SIGTERM).`,
       );
     });
   },

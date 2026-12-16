@@ -3,18 +3,15 @@ import type { JobRegistry } from "./registry.ts";
 
 const KEY = "background-tasks";
 
-/** The footer status, or undefined when no job runs. */
-export function footerText(running: number): string | undefined {
-  return running ? `Tasks: ${running} running` : undefined;
-}
-
 export function watchTaskFooter(
   ui: Pick<ExtensionUIContext, "setStatus">,
   registry: JobRegistry,
 ): () => void {
   let previous: string | undefined;
   const refresh = () => {
-    const text = footerText(registry.active().length);
+    // No status while no job runs.
+    const running = registry.active().length;
+    const text = running ? `Tasks: ${running} running` : undefined;
     if (text === previous) return;
     previous = text;
     ui.setStatus(KEY, text);
