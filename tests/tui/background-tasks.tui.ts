@@ -314,6 +314,8 @@ test("/tasks manages jobs and announces results without interrupting tools", {
       const expanded = await screen(/^exit 2$/m);
       assert.match(expanded, /^1 {2}past output$/m);
       await screen(/^(?![\s\S]*\d+ running)[\s\S]*fake-model/);
+      // The notice ends with 20 lines of output, so give it room.
+      tmux("resize-window", "-t", "tasks", "-y", "40");
       press("Escape");
       await screen(/Background work/);
       press("Escape");
