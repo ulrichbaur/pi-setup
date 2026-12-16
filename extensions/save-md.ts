@@ -61,10 +61,7 @@ async function saveMarkdown(
     await writeFile(
       target,
       markdown.endsWith("\n") ? markdown : `${markdown}\n`,
-      {
-        encoding: "utf8",
-        flag: "wx",
-      },
+      { flag: "wx" },
     );
     ctx.ui.notify(
       `Saved Markdown to ${path.relative(ctx.cwd, target)}`,
@@ -81,8 +78,6 @@ async function saveMarkdown(
 export default function (pi: ExtensionAPI): void {
   pi.registerCommand("save-md", {
     description: "Save the last assistant message as Markdown",
-    handler: async (args, ctx) => {
-      await saveMarkdown(args, ctx);
-    },
+    handler: saveMarkdown,
   });
 }
