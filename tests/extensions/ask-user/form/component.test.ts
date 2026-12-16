@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { CURSOR_MARKER } from "@earendil-works/pi-tui";
 import {
   AskForm,
   type FormResult,
@@ -129,11 +130,11 @@ test("with text, arrows and Tab edit, and Up on the first line leaves", () => {
 
 test("the comment editor is focused only on the comment row", () => {
   const { form, press } = open();
-  assert.ok(!form.render(80).join("\n").includes("\x1b_pi:c\x07"));
+  assert.ok(!form.render(80).join("\n").includes(CURSOR_MARKER));
   press(KEYS.down, KEYS.down);
-  assert.ok(form.render(80).join("\n").includes("\x1b_pi:c\x07"));
+  assert.ok(form.render(80).join("\n").includes(CURSOR_MARKER));
   form.focused = false;
-  assert.ok(!form.render(80).join("\n").includes("\x1b_pi:c\x07"));
+  assert.ok(!form.render(80).join("\n").includes(CURSOR_MARKER));
 });
 
 test("each key press requests a render", () => {

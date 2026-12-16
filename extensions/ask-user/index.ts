@@ -15,12 +15,12 @@ export const BLOCKED_TEXT =
 export const NO_TUI_TEXT =
   "No form shown. ask_user needs the interactive terminal. Ask in chat.";
 
-export const PROMPT_SNIPPET = "Ask the user related questions in a form";
+const PROMPT_SNIPPET = "Ask the user related questions in a form";
 
-export const DESCRIPTION =
+const DESCRIPTION =
   "Show the user a form with 1 to 4 questions, each with 2 to 4 options. The user can select several options and add a comment to each question.";
 
-export const PROMPT_GUIDELINES = [
+const PROMPT_GUIDELINES = [
   "Talk in chat by default. Use `ask_user` only when you need answers to two or more related questions with concrete options before you can continue.",
   "Ask a single question in chat, unless the user asks for a form. When the user asks something or wants to discuss, answer in chat first.",
   "Before you call `ask_user`, settle what you can from the code, the docs, or a sensible default. If a default fits, state it and continue.",

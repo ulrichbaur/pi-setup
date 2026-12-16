@@ -31,7 +31,7 @@ test("the cursor stops at the first option and at the comment field", () => {
   const state = createState(questions);
   moveCursor(state, -1);
   assert.equal(state.cursors[0], 0);
-  moveCursor(state, 3);
+  for (const _ of questions[0].options) moveCursor(state, 1);
   assert.ok(onCommentRow(state));
   moveCursor(state, 1);
   assert.equal(state.cursors[0], 3);

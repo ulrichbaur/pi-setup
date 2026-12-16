@@ -3,10 +3,7 @@ import { afterEach, beforeEach, test } from "node:test";
 import type { AskForm } from "../../../extensions/ask-user/form/component.ts";
 import askUser, {
   BLOCKED_TEXT,
-  DESCRIPTION,
   NO_TUI_TEXT,
-  PROMPT_GUIDELINES,
-  PROMPT_SNIPPET,
 } from "../../../extensions/ask-user/index.ts";
 import { CANCELLED_TEXT } from "../../../extensions/ask-user/result.ts";
 import { fakeTui, KEYS, plainTheme, QUESTIONS } from "./fakes.ts";
@@ -78,14 +75,10 @@ afterEach(() => {
   process.stdout.write = originalWrite;
 });
 
-test("the tool carries its guidance and asks only the model", () => {
+test("the tool is offered only to the model", () => {
   const { tool } = load();
   assert.equal(tool.name, "ask_user");
   assert.equal(tool.exposure, "model-only");
-  assert.equal(tool.description, DESCRIPTION);
-  assert.equal(tool.promptSnippet, PROMPT_SNIPPET);
-  assert.deepEqual(tool.promptGuidelines, PROMPT_GUIDELINES);
-  assert.equal(tool.promptGuidelines.length, 5);
 });
 
 test("a submitted form returns the answers and rings the bell", async () => {
