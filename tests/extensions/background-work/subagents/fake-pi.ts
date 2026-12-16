@@ -1,5 +1,6 @@
 // A stand-in for `pi --mode rpc`. The mode selects the behavior:
-// "complete" finishes each prompt, "crash" exits during a prompt,
+// "complete" finishes each prompt, "crash" exits before it accepts a
+// prompt, "exit-mid-run" accepts a prompt and exits before it settles,
 // "hang" waits until it receives an abort command, and "linger" keeps
 // running after stdin closes. "linger-briefly" exits LINGER_MS after stdin
 // closes. "partial" streams text and waits for abort;
@@ -10,6 +11,7 @@ import { createLineSplitter } from "../../../../extensions/background-work/subag
 const MODES = [
   "complete",
   "crash",
+  "exit-mid-run",
   "hang",
   "linger",
   "linger-briefly",
@@ -85,6 +87,12 @@ const splitter = createLineSplitter((line) => {
     data: { disposition: "started" },
   });
   if (mode === "hang") return;
+  if (mode === "exit-mid-run") {
+    // Exit only once the accepted prompt has reached the parent.
+    process.stderr.write("boom\n");
+    process.stdout.write("", () => process.exit(3));
+    return;
+  }
   if (mode.startsWith("partial")) {
     if (mode === "partial-after-message") {
       send({

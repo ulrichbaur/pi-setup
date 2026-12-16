@@ -532,6 +532,37 @@ test("a leftover background argument does not change the mode", async () => {
   assert.ok(result.content[0].text.startsWith("line same line"));
 });
 
+test("a child that exits before it settles fails the run", async () => {
+  process.env.FAKE_PI_MODE = "exit-mid-run";
+  const { run } = load();
+  try {
+    const result = await run({ agent: "scout", task: "look" }, "print");
+    const [child] = result.details.results;
+    assert.equal(child.progress.status, "failed");
+    assert.equal(
+      child.progress.error,
+      "Subagent exited before finishing: boom",
+    );
+    assert.equal(child.output, "Error: Subagent exited before finishing: boom");
+  } finally {
+    delete process.env.FAKE_PI_MODE;
+  }
+});
+
+test("a child that exits before it accepts the prompt fails the run", async () => {
+  process.env.FAKE_PI_MODE = "crash";
+  const { run } = load();
+  try {
+    const result = await run({ agent: "scout", task: "look" }, "print");
+    const [child] = result.details.results;
+    assert.equal(child.progress.status, "failed");
+    assert.equal(child.progress.error, "Subagent process exited: boom");
+    assert.equal(child.output, "Error: Subagent process exited: boom");
+  } finally {
+    delete process.env.FAKE_PI_MODE;
+  }
+});
+
 test("a timeout in print mode returns the partial output", {
   timeout: 8_000,
 }, async () => {

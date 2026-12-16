@@ -311,6 +311,36 @@ test(
 );
 
 test(
+  "a job from another session is not announced in this one",
+  unix,
+  async () => {
+    await withFeature(
+      "rpc",
+      async ({ root, sessionId, registry, jobs, sent }) => {
+        // After /new, a job of the previous session can end in this runtime.
+        const other = await registry.start(
+          jobs(),
+          "ffeeddcc-bbaa-9988-7766-554433221100",
+          { cwd: root, command: "echo theirs" },
+        );
+        await until(() => readJob(other.dir).finishedAt !== undefined);
+        await registry.start(jobs(), sessionId, {
+          cwd: root,
+          command: "echo ours",
+        });
+        await until(() => sent.length === 1);
+        await delay(200);
+        assert.equal(sent.length, 1);
+        assert.match(
+          String((sent[0]![0] as { content: string }).content),
+          /\nEnd of output:\nours$/,
+        );
+      },
+    );
+  },
+);
+
+test(
   "the task tools are offered only where a notice reports a job's end",
   unix,
   async () => {
