@@ -5,6 +5,7 @@ import {
   readdir,
   readFile,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -83,6 +84,23 @@ test("write failure includes the full destination path", async () => {
     await writeFile(join(directory, "skill-usage"), "not a directory");
     await assert.rejects(exportSkillUsage(directory), (error: Error) =>
       error.message.includes(join(directory, "skill-usage")),
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("reports are readable only by the user", {
+  skip: process.platform === "win32",
+}, async () => {
+  // Reports name projects and sessions.
+  const directory = await mkdtemp(join(tmpdir(), "skill-export-mode-"));
+  try {
+    const { path } = await exportSkillUsage(directory);
+    assert.equal((await stat(path)).mode & 0o777, 0o600);
+    assert.equal(
+      (await stat(join(directory, "skill-usage"))).mode & 0o777,
+      0o700,
     );
   } finally {
     await rm(directory, { recursive: true, force: true });

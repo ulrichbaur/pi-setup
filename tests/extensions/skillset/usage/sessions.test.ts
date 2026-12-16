@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -100,6 +107,77 @@ test("a missing optional sessions directory is an empty scan", async () => {
       sessionsAnalyzed: 0,
     });
   } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+/** Writes a session file with a header and the given entries. */
+async function saveSession(
+  path: string,
+  id: string,
+  entries: unknown[],
+  parentSession?: string,
+): Promise<void> {
+  await writeFile(
+    path,
+    [
+      JSON.stringify({ type: "session", id, cwd: "/project", parentSession }),
+      ...entries.map((entry) => JSON.stringify(entry)),
+    ].join("\n"),
+  );
+}
+
+test("forks count an inherited invocation once, even without their parent file", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "skill-forks-"));
+  try {
+    // Two forks of a session whose file is gone.
+    const missing = join(directory, "deleted.jsonl");
+    await saveSession(join(directory, "a.jsonl"), "a", [invocation], missing);
+    await saveSession(join(directory, "b.jsonl"), "b", [invocation], missing);
+    // A fork of a fork: each level inherits the levels above it.
+    const own = { ...invocation, id: "own", timestamp: "2026-01-03T00:00:00Z" };
+    const root = join(directory, "root.jsonl");
+    const child = join(directory, "child.jsonl");
+    await saveSession(root, "root", [invocation]);
+    await saveSession(child, "child", [invocation, own], root);
+    await saveSession(
+      join(directory, "grandchild.jsonl"),
+      "grandchild",
+      [invocation, own],
+      child,
+    );
+    const { events, errors } = await collectSkillUsage(directory);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(
+      events.map((event) => [event.sessionId, event.entryId]).sort(),
+      [
+        ["a", "stable"],
+        ["child", "own"],
+        ["root", "stable"],
+      ],
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("a directory that cannot be read is reported with its path", {
+  // Root reads any directory, and Windows has no such mode.
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), "skill-locked-"));
+  const locked = join(directory, "locked");
+  try {
+    await mkdir(locked);
+    await saveSession(join(directory, "open.jsonl"), "open", [invocation]);
+    await chmod(locked, 0o000);
+    const result = await collectSkillUsage(directory);
+    assert.equal(result.sessionsAnalyzed, 1);
+    assert.equal(result.errors.length, 1);
+    assert.equal(result.errors[0]?.sessionFile, locked);
+    assert.match(result.errors[0]?.message ?? "", /^EACCES/);
+  } finally {
+    await chmod(locked, 0o700).catch(() => {});
     await rm(directory, { recursive: true, force: true });
   }
 });
