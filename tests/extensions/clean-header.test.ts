@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Theme } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import { VERSION } from "@earendil-works/pi-coding-agent";
-import { cleanHeaderText } from "../../extensions/clean-header.ts";
+import cleanHeader, { cleanHeaderText } from "../../extensions/clean-header.ts";
 
 const theme = {
   fg(_color: string, text: string) {
@@ -26,4 +26,17 @@ test("cleanHeaderText keeps the compact startup header to two lines", () => {
   assert.match(lines[1], /commands/);
   assert.match(lines[1], /bash/);
   assert.match(lines[1], /more/);
+});
+
+test("the header is replaced only in the terminal UI", () => {
+  let start: ((event: unknown, ctx: unknown) => void) | undefined;
+  cleanHeader({
+    on: (_event: string, handler: typeof start) => {
+      start = handler;
+    },
+  } as unknown as ExtensionAPI);
+  const headers: string[] = [];
+  for (const mode of ["tui", "rpc", "print", "json"])
+    start?.({}, { mode, ui: { setHeader: () => headers.push(mode) } });
+  assert.deepEqual(headers, ["tui"]);
 });

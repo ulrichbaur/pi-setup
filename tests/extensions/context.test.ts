@@ -346,3 +346,88 @@ test("/context reports that non-TUI modes cannot show the overlay", async () => 
   } as unknown as ExtensionCommandContext);
   assert.deepEqual(notifications, ["The context overlay requires TUI mode"]);
 });
+
+test("/context before any usage tells the user to send a message", async () => {
+  let command:
+    | ((args: string, ctx: ExtensionCommandContext) => Promise<void>)
+    | undefined;
+  contextExtension({
+    registerCommand(
+      _name: string,
+      definition: { handler: NonNullable<typeof command> },
+    ) {
+      command = definition.handler;
+    },
+  } as unknown as ExtensionAPI);
+  assert.ok(command);
+  const notices: Array<[string, string]> = [];
+  await command("", {
+    mode: "tui",
+    getContextUsage: () => undefined,
+    ui: {
+      notify: (message: string, level: string) =>
+        notices.push([message, level]),
+      custom: () => assert.fail("no overlay without usage"),
+    },
+  } as unknown as ExtensionCommandContext);
+  assert.deepEqual(notices, [
+    ["No context usage is available yet. Send a message first.", "warning"],
+  ]);
+});
+
+test("usage above the context window fills it, with nothing free", () => {
+  const breakdown = breakdownOf(
+    [
+      entry("message", {
+        message: { role: "user", content: "x".repeat(400), timestamp: 0 },
+      }),
+    ],
+    12_000,
+  );
+  assert.equal(
+    breakdown.categories.find((category) => category.key === "free")?.tokens,
+    0,
+  );
+  assert.equal(
+    breakdown.categories.reduce(
+      (total, category) => total + category.tokens,
+      0,
+    ),
+    10_000,
+  );
+});
+
+test("usage that nothing explains shows as Other / overhead", () => {
+  assert.deepEqual(
+    breakdownOf([], 500).categories.map(({ key, label, tokens }) => [
+      key,
+      label,
+      tokens,
+    ]),
+    [
+      ["other", "Other / overhead", 500],
+      ["free", "Free", 9_500],
+    ],
+  );
+});
+
+test("above 95% usage, the overlay strongly recommends compaction", () => {
+  const breakdown = breakdownOf(
+    [
+      entry("message", {
+        message: { role: "user", content: "x".repeat(400), timestamp: 0 },
+      }),
+    ],
+    9_600,
+  );
+  const text = renderContextOverlay(breakdown, theme, 100).join("\n");
+  assert.match(text, /Consider \/compact/);
+  assert.match(
+    text,
+    /Context is near its limit\. Compaction is strongly recommended\./,
+  );
+  assert.doesNotMatch(
+    renderContextOverlay(breakdownOf([], 9_000), theme, 100).join("\n"),
+    /near its limit/,
+  );
+});
