@@ -192,3 +192,40 @@ test("a directory that cannot be read is reported with its path", {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("a parentSession cycle does not stop the scan", {
+  timeout: 5_000,
+}, async () => {
+  const directory = await mkdtemp(join(tmpdir(), "skill-cycle-"));
+  try {
+    const a = join(directory, "a.jsonl");
+    const b = join(directory, "b.jsonl");
+    await saveSession(a, "a", [invocation], b);
+    await saveSession(b, "b", [invocation], a);
+    const result = await collectSkillUsage(directory);
+    assert.equal(result.sessionsAnalyzed, 2);
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.events.length > 0);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("an invocation without a valid time fails its whole session file", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "skill-time-"));
+  try {
+    const broken = join(directory, "broken.jsonl");
+    await saveSession(broken, "broken", [
+      invocation,
+      { ...invocation, id: "later", timestamp: "not a date" },
+    ]);
+    const result = await collectSkillUsage(directory);
+    assert.equal(result.sessionsAnalyzed, 0);
+    assert.deepEqual(result.events, []);
+    assert.deepEqual(result.errors, [
+      { sessionFile: broken, message: "invalid explicit invocation timestamp" },
+    ]);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
