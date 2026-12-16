@@ -177,7 +177,9 @@ function extractAccountIdFromJwt(token: string): string | undefined {
   try {
     const [, payload] = token.split(".");
     if (!payload) return undefined;
-    const parsed = JSON.parse(decodeBase64Url(payload)) as unknown;
+    const parsed = JSON.parse(
+      Buffer.from(payload, "base64url").toString("utf8"),
+    ) as unknown;
     const auth = isRecord(parsed)
       ? parsed["https://api.openai.com/auth"]
       : undefined;
@@ -188,10 +190,4 @@ function extractAccountIdFromJwt(token: string): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-function decodeBase64Url(value: string): string {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
-  return Buffer.from(padded, "base64").toString("utf8");
 }
