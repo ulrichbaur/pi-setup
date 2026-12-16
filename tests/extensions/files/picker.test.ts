@@ -155,3 +155,14 @@ test("paging scrolls the list and focus propagates to the search input at narrow
   }, inventory);
   assert.deepEqual(result, [inventory[12]]);
 });
+
+test("Up on the first file wraps to the last, and Down back to the first", async () => {
+  const result = await pick((component) => {
+    component.handleInput("\u001b[A");
+    assert.match(screen(component), /→ \[ \] gamma\.ts/);
+    component.handleInput("\u001b[B");
+    assert.match(screen(component), /→ \[ \] alpha\.ts/);
+    component.handleInput("\r");
+  });
+  assert.deepEqual(result, [files[0]]);
+});

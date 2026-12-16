@@ -146,3 +146,81 @@ test("a failed file discovery is shown as an error", async () => {
     ["Could not load files: Git discovery failed in /repo: boom", "error"],
   ]);
 });
+
+/**
+ * Registers /files over a Git repository listing `listed`, and runs it with
+ * the given mode and draft. The picker, if it opens, confirms its first file.
+ */
+async function runFiles(
+  directory: string,
+  listed: string[],
+  { mode = "tui", draft = "" } = {},
+) {
+  let command: any;
+  files({
+    registerCommand(_name: string, options: any) {
+      command = options.handler;
+    },
+    registerShortcut() {},
+    async exec(_tool: string, args: string[]) {
+      const stdout =
+        args[0] === "rev-parse"
+          ? directory
+          : args[0] === "ls-files"
+            ? listed.map((file) => `${file}\0`).join("")
+            : "";
+      return { code: 0, stdout, stderr: "", killed: false };
+    },
+  } as unknown as ExtensionAPI);
+  const notices: [string, string][] = [];
+  let editor = draft;
+  await command("", {
+    mode,
+    cwd: directory,
+    ui: {
+      notify: (message: string, level: string) =>
+        notices.push([message, level]),
+      getEditorText: () => editor,
+      setEditorText: (text: string) => {
+        editor = text;
+      },
+      custom: (build: any) =>
+        new Promise((resolve) => {
+          const picker = build(
+            { requestRender() {} },
+            { fg: (_: string, text: string) => text, bold: (t: string) => t },
+            {
+              matches: (data: string, action: string) =>
+                action === "tui.select.confirm" && data === "\r",
+            },
+            resolve,
+          );
+          picker.handleInput("\r");
+        }),
+    },
+  });
+  return { notices, editor };
+}
+
+test("an empty draft gets the mention without a leading space", async () => {
+  await withTempDir("files-empty-draft-", async (directory) => {
+    await writeFile(join(directory, "alpha.ts"), "alpha");
+    const { editor } = await runFiles(directory, ["alpha.ts"]);
+    assert.equal(editor, "@alpha.ts");
+  });
+});
+
+test("without files, or outside the terminal UI, no picker opens", {
+  // An empty picker would wait for input forever.
+  timeout: 5_000,
+}, async () => {
+  await withTempDir("files-none-", async (directory) => {
+    assert.deepEqual((await runFiles(directory, [])).notices, [
+      ["No files found", "info"],
+    ]);
+    assert.deepEqual(
+      (await runFiles(directory, ["alpha.ts"], { mode: "print" })).notices,
+      [["Files requires interactive mode", "error"]],
+    );
+  });
+});
