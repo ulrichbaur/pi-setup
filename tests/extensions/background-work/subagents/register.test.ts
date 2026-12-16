@@ -549,6 +549,103 @@ test("a child that exits before it settles fails the run", async () => {
   }
 });
 
+test("a run that throws before its child starts fails", async () => {
+  // mkdtemp under a missing temporary directory fails before Pi starts.
+  const previous = process.env.TMPDIR;
+  process.env.TMPDIR = join(agentDir, "missing-tmp");
+  const { run } = load();
+  try {
+    const result = await run({ agent: "scout", task: "look" }, "print");
+    const [child] = result.details.results;
+    assert.equal(child.progress.status, "failed");
+    assert.match(child.progress.error ?? "", /^ENOENT/);
+    assert.equal(child.output, `Error: ${child.progress.error}`);
+  } finally {
+    if (previous === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = previous;
+  }
+});
+
+test("a call needs exactly one mode and at most the configured tasks", async () => {
+  const { run, registry } = load();
+  const oneMode = {
+    message: "Provide exactly one mode: agent or session + task, or tasks",
+  };
+  await assert.rejects(
+    run({ agent: "scout", task: "a", tasks: [{ agent: "scout", task: "b" }] }),
+    oneMode,
+  );
+  await assert.rejects(run({ task: "nobody to run it" }), oneMode);
+  const tasks = Array.from({ length: 9 }, (_, index) => ({
+    agent: "scout",
+    task: `task ${index}`,
+  }));
+  await assert.rejects(run({ tasks }), {
+    message: "At most 8 parallel subagent tasks are allowed",
+  });
+  assert.deepEqual(registry.list(), []);
+});
+
+test("a running session, or one named twice, does not start again", async () => {
+  process.env.FAKE_PI_MODE = "hang";
+  const { run, handlers, registry } = load();
+  const sessionId = "scout-0000beef";
+  const file = join(
+    agentDir,
+    "subagents",
+    "sessions",
+    `2026-01-01_${sessionId}.jsonl`,
+  );
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(
+    file,
+    `${JSON.stringify({ type: "session", cwd: process.cwd() })}\n`,
+  );
+  const running = {
+    message: `Subagent session ${sessionId} is already running`,
+  };
+  try {
+    await assert.rejects(
+      run({
+        tasks: [
+          { session: sessionId, task: "first" },
+          { session: sessionId, task: "second" },
+        ],
+      }),
+      running,
+    );
+    assert.deepEqual(registry.list(), []);
+    await run({ session: sessionId, task: "first" });
+    await assert.rejects(run({ session: sessionId, task: "again" }), running);
+    assert.equal(registry.list().length, 1);
+  } finally {
+    handlers.session_shutdown();
+    delete process.env.FAKE_PI_MODE;
+    rmSync(file, { force: true });
+  }
+});
+
+test("a settled child that must be stopped keeps its result, with a warning", {
+  timeout: 10_000,
+}, async () => {
+  // The child settles its run but never exits once stdin closes.
+  process.env.FAKE_PI_MODE = "linger";
+  const { run } = load();
+  try {
+    const result = await run({ agent: "scout", task: "answer" }, "print");
+    const [child] = result.details.results;
+    assert.equal(child.progress.status, "completed");
+    assert.match(
+      child.progress.warning ?? "",
+      /^Pi did not exit after the run and was stopped with SIGTERM/,
+    );
+    // The fake's answer separates its words with U+2028.
+    assert.equal(child.output, "line\u2028same line");
+  } finally {
+    delete process.env.FAKE_PI_MODE;
+  }
+});
+
 test("a child that exits before it accepts the prompt fails the run", async () => {
   process.env.FAKE_PI_MODE = "crash";
   const { run } = load();
