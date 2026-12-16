@@ -40,7 +40,7 @@ export async function collectSkillUsage(
       if (child.isDirectory()) await visit(path);
       else if (child.isFile() && child.name.endsWith(".jsonl")) {
         try {
-          const parsed = parseSessionFile(await readFile(path, "utf8"), true);
+          const parsed = parseSessionFile(await readFile(path, "utf8"));
           const events = extractSkillUsageEvents({
             entries: parsed.entries,
             project: parsed.cwd ?? "",

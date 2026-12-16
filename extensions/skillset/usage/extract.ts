@@ -32,7 +32,6 @@ export function extractSkillUsageEvents(options: {
     );
     if (!match) continue;
     const [, name, path, expanded] = match;
-    if (!name || !path || expanded === undefined) continue;
     // Without the generated header, the historical body is not identifiable.
     const body = expanded.match(
       /^References are relative to [^\n]+\.\n\n([\s\S]*)$/,

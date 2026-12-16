@@ -1,10 +1,10 @@
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import { isRecord } from "../../../lib/is-record.ts";
 
 type ParsedSession = {
   cwd?: string;
   id?: string;
   parentSession?: string;
-  entries: SessionEntry[];
+  entries: unknown[];
 };
 
 /**
@@ -13,7 +13,7 @@ type ParsedSession = {
  * history scan must never do; it also sanitizes malformed lines away instead
  * of reporting them.
  */
-export function parseSessionFile(raw: string, strict = false): ParsedSession {
+export function parseSessionFile(raw: string): ParsedSession {
   const lines = raw.split("\n");
   const entries: unknown[] = [];
   for (let index = 0; index < lines.length; index += 1) {
@@ -22,37 +22,22 @@ export function parseSessionFile(raw: string, strict = false): ParsedSession {
     try {
       entries.push(JSON.parse(line));
     } catch {
-      // A partial final line is expected while another process appends.
-      if (!strict && index === lines.length - 1) continue;
       throw new Error(`malformed session line ${index + 1}`);
     }
   }
 
-  const header = entries[0] as
-    | { type?: unknown; cwd?: unknown; id?: unknown; parentSession?: unknown }
-    | undefined;
-  if (header?.type !== "session") {
+  const [header, ...body] = entries;
+  if (!isRecord(header) || header.type !== "session") {
     throw new Error("not a pi session file");
   }
-  if (strict) {
-    for (const [index, entry] of entries.slice(1).entries()) {
-      if (
-        typeof entry !== "object" ||
-        entry === null ||
-        typeof (entry as { type?: unknown }).type !== "string"
-      )
-        throw new Error(`invalid session entry ${index + 2}`);
-      if ((entry as { type: string }).type === "message") {
-        const message = (entry as { message?: unknown }).message;
-        if (
-          typeof message !== "object" ||
-          message === null ||
-          typeof (message as { role?: unknown }).role !== "string"
-        ) {
-          throw new Error(`invalid session message ${index + 2}`);
-        }
-      }
-    }
+  for (const [index, entry] of body.entries()) {
+    if (!isRecord(entry) || typeof entry.type !== "string")
+      throw new Error(`invalid session entry ${index + 2}`);
+    if (
+      entry.type === "message" &&
+      !(isRecord(entry.message) && typeof entry.message.role === "string")
+    )
+      throw new Error(`invalid session message ${index + 2}`);
   }
   return {
     cwd: typeof header.cwd === "string" ? header.cwd : undefined,
@@ -61,6 +46,6 @@ export function parseSessionFile(raw: string, strict = false): ParsedSession {
       typeof header.parentSession === "string"
         ? header.parentSession
         : undefined,
-    entries: entries.slice(1) as SessionEntry[],
+    entries: body,
   };
 }

@@ -1,5 +1,4 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { getLoadedSkills } from "../core.ts";
 import { showSkillPalette } from "./palette-menu.ts";
 
 export default function skillPalette(pi: ExtensionAPI): void {
@@ -10,7 +9,10 @@ export default function skillPalette(pi: ExtensionAPI): void {
         ctx.ui.notify("The skill palette requires TUI mode", "error");
         return;
       }
-      const skills = getLoadedSkills(ctx);
+      // Pi's effective skills after discovery, in stable name order.
+      const skills = [...(ctx.getSystemPromptOptions().skills ?? [])].sort(
+        (left, right) => left.name.localeCompare(right.name),
+      );
       if (skills.length === 0) {
         ctx.ui.notify("No skills are loaded", "warning");
         return;

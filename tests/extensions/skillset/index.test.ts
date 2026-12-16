@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import skillset, {
-  registerSkillsetFeatures,
-} from "../../../extensions/skillset/index.ts";
+import skillset from "../../../extensions/skillset/index.ts";
 
 test("the combined extension registers the palette and usage features", () => {
   const commands: string[] = [];
@@ -24,34 +22,6 @@ test("the combined extension registers the palette and usage features", () => {
   assert.deepEqual(commands, ["skill", "usage"]);
   assert.deepEqual(renderers, []);
   assert.deepEqual(events, []);
-});
-
-test("a visible feature failure does not prevent later registration", () => {
-  const registered: string[] = [];
-  const diagnostics: string[] = [];
-
-  const errors = registerSkillsetFeatures(
-    {} as any,
-    [
-      {
-        name: "broken",
-        register() {
-          throw new Error("boom");
-        },
-      },
-      {
-        name: "healthy",
-        register() {
-          registered.push("healthy");
-        },
-      },
-    ],
-    (message) => diagnostics.push(message),
-  );
-
-  assert.deepEqual(registered, ["healthy"]);
-  assert.deepEqual(errors, ["Skillset broken registration failed: boom"]);
-  assert.deepEqual(diagnostics, errors);
 });
 
 test("registration failures are shown when the session starts", async () => {

@@ -10,7 +10,7 @@ const header = JSON.stringify({
 });
 
 test("read-only parser retains session provenance", () => {
-  assert.deepEqual(parseSessionFile(header, true), {
+  assert.deepEqual(parseSessionFile(header), {
     id: "session",
     cwd: "/project",
     parentSession: "/parent.jsonl",
@@ -18,15 +18,14 @@ test("read-only parser retains session provenance", () => {
   });
 });
 
-test("strict exports report partial final lines while tolerant callers retain their behavior", () => {
+test("malformed lines and entries are reported", () => {
   assert.throws(
-    () => parseSessionFile(`${header}\n{`, true),
+    () => parseSessionFile(`${header}\n{`),
     /malformed session line 2/,
   );
-  assert.deepEqual(parseSessionFile(`${header}\n{`).entries, []);
   for (const entry of ["null", "[]", "{}", '{"type":"message"}']) {
     assert.throws(
-      () => parseSessionFile(`${header}\n${entry}`, true),
+      () => parseSessionFile(`${header}\n${entry}`),
       /invalid session/,
     );
   }
