@@ -202,14 +202,8 @@ export function registerSubagents(
   // branch have no result, so the model learns of them here, once: the
   // saved message pairs each launch with a result.
   const reportInterrupted = (runs: SubagentRun[]) => {
-    const live = new Set(
-      registry
-        .list()
-        .filter(isActive)
-        .map((run) => run.result.runId),
-    );
     const results = interruptedResults(
-      runs.filter((run) => !live.has(run.result.runId)),
+      runs,
       (sessionId) => findSession(sessionId),
       (id) => usages.get(id),
     );
@@ -229,22 +223,17 @@ export function registerSubagents(
     );
   };
 
-  let pruned = false;
+  // Pi binds a fresh instance for each session, so this runs once, with an
+  // empty registry.
   pi.on("session_start", (_event, ctx) => {
     for (const notice of unavailableNotices) ctx.ui.notify(notice, "warning");
     const branch = ctx.sessionManager.getBranch();
     readBranchUsage(branch);
     const runs = savedRuns(branch, RESULT_MESSAGE_TYPE);
-    // A reload or a session switch starts with an empty registry.
-    if (registry.list().length === 0) {
-      for (const run of runs) registry.add(run);
-    }
+    for (const run of runs) registry.add(run);
     reportInterrupted(runs);
-    disposeStatus?.();
-    disposeStatus =
-      ctx.mode === "tui" ? watchSubagentStatus(registry, ctx.ui) : undefined;
-    if (pruned) return;
-    pruned = true;
+    if (ctx.mode === "tui")
+      disposeStatus = watchSubagentStatus(registry, ctx.ui);
     pruneSessions(config.sessionRetentionDays).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       ctx.ui.notify(`Subagent session cleanup failed: ${message}`, "warning");
