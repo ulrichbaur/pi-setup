@@ -264,6 +264,118 @@ test("quota adapters receive the active model's base URL", async () => {
   assert.equal(received, "https://example.com/v1");
 });
 
+/** Renders the installed footer and returns its text. */
+function footerText(footerCalls: unknown[]): string {
+  const factory = footerCalls[0] as (
+    tui: unknown,
+    theme: unknown,
+    data: unknown,
+  ) => { render(width: number): string[] };
+  return factory(
+    { requestRender() {} },
+    { fg: (_color: string, text: string) => text },
+    {
+      getGitBranch: () => undefined,
+      onBranchChange: () => () => {},
+      getExtensionStatuses: () => new Map(),
+    },
+  )
+    .render(200)
+    .join("\n");
+}
+
+function withProvider(ctx: ExtensionContext, provider: string) {
+  return { ...ctx, model: { ...ctx.model, provider } } as ExtensionContext;
+}
+
+const windowNamed = (label: string) =>
+  quota({ windows: [{ label, percentRemaining: 50, precision: 0 }] });
+
+test("Pi's openai-codex provider gets the Codex quota; others get none", async () => {
+  const asked: string[] = [];
+  const adapter: QuotaAdapter = {
+    provider: "codex",
+    async getQuota() {
+      asked.push("codex");
+      return quota();
+    },
+  };
+  const runtime = createStatuslineRuntime(
+    { getThinkingLevel: () => "off" } as ExtensionAPI,
+    [adapter],
+  );
+  const ctx = makeContext("tui", { setFooter: () => {} });
+  await runtime.update(withProvider(ctx, "openai-codex"));
+  await runtime.update(withProvider(ctx, "anthropic"));
+  runtime.dispose(ctx);
+  assert.deepEqual(asked, ["codex"]);
+});
+
+test("a quota that arrives after a model switch does not replace the new one", async () => {
+  let resolveCodex!: (status: QuotaStatus) => void;
+  const codex: QuotaAdapter = {
+    provider: "codex",
+    getQuota: () =>
+      new Promise((resolve) => {
+        resolveCodex = resolve;
+      }),
+  };
+  const go: QuotaAdapter = {
+    provider: "opencode-go",
+    getQuota: async () => windowNamed("30d"),
+  };
+  const footerCalls: unknown[] = [];
+  const runtime = createStatuslineRuntime(
+    { getThinkingLevel: () => "off" } as ExtensionAPI,
+    [codex, go],
+  );
+  const ctx = makeContext("tui", {
+    setFooter: (value) => footerCalls.push(value),
+  });
+  const slow = runtime.update(withProvider(ctx, "openai-codex"));
+  await runtime.update(withProvider(ctx, "opencode-go"));
+  resolveCodex(windowNamed("5h"));
+  await slow;
+  const text = footerText(footerCalls);
+  assert.match(text, /30d:/);
+  assert.doesNotMatch(text, /5h:/);
+  runtime.dispose(ctx);
+});
+
+test("switching back shows a provider's last quota until a new one arrives", async () => {
+  let codexReply: Promise<QuotaStatus | undefined> = Promise.resolve(
+    windowNamed("5h"),
+  );
+  const codex: QuotaAdapter = { provider: "codex", getQuota: () => codexReply };
+  const go: QuotaAdapter = {
+    provider: "opencode-go",
+    getQuota: async () => windowNamed("30d"),
+  };
+  const footerCalls: unknown[] = [];
+  const runtime = createStatuslineRuntime(
+    { getThinkingLevel: () => "off" } as ExtensionAPI,
+    [codex, go],
+  );
+  const ctx = makeContext("tui", {
+    setFooter: (value) => footerCalls.push(value),
+  });
+  await runtime.update(withProvider(ctx, "openai-codex"));
+  await runtime.update(withProvider(ctx, "opencode-go"));
+  assert.match(footerText(footerCalls), /30d:/);
+
+  let answer!: (status: QuotaStatus | undefined) => void;
+  codexReply = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const back = runtime.update(withProvider(ctx, "openai-codex"));
+  assert.match(footerText(footerCalls), /5h:/);
+  // A refresh with no reading keeps the last one.
+  answer(undefined);
+  await back;
+  assert.match(footerText(footerCalls), /5h:/);
+  runtime.dispose(ctx);
+});
+
 function makeContext(
   mode: "tui" | "rpc",
   ui: { setFooter(value: unknown): void },

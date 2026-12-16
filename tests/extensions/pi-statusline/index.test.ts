@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -37,10 +43,19 @@ test("disabled quotas create no adapters", () => {
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
-/** Loads the extension against a malformed config file. */
-async function loadMalformed() {
-  const malformed = '{ "quotas": ';
-  writeFileSync(configPath, malformed);
+const DOWN = "\x1b[B";
+const ENTER = "\r";
+const plainTheme = {
+  fg: (_: string, text: string) => text,
+  bold: (t: string) => t,
+};
+
+/**
+ * Loads the extension with `content` as its config file. With `keys`, the
+ * menu opens and receives them; without, opening it fails the test.
+ */
+async function load(content: string, keys?: string[]) {
+  writeFileSync(configPath, content);
   const handlers: Record<string, Handler> = {};
   const commands: Record<string, Handler> = {};
   await statusline({
@@ -55,6 +70,7 @@ async function loadMalformed() {
   } as unknown as ExtensionAPI);
   const notices: [string, string][] = [];
   const footers: unknown[] = [];
+  let reloads = 0;
   const ctx = {
     mode: "tui",
     hasUI: true,
@@ -65,15 +81,31 @@ async function loadMalformed() {
     ui: {
       notify: (text: string, level: string) => notices.push([text, level]),
       setFooter: (footer: unknown) => footers.push(footer),
-      custom: () => assert.fail("the menu must not open"),
+      custom: (factory: any) => {
+        assert.ok(keys, "the menu must not open");
+        return new Promise((resolve) => {
+          const menu = factory(
+            { requestRender() {} },
+            plainTheme,
+            undefined,
+            resolve,
+          );
+          for (const key of keys) menu.handleInput(key);
+        });
+      },
     },
-    reload: () => assert.fail("nothing was saved, so nothing reloads"),
+    reload: async () => {
+      reloads += 1;
+    },
   };
-  return { malformed, handlers, commands, notices, footers, ctx };
+  return { handlers, commands, notices, footers, ctx, reloads: () => reloads };
 }
 
+const malformed = '{ "quotas": ';
+const valid = '{ "quotas": { "codex": true, "opencodeGo": false } }\n';
+
 test("/statusline refuses to open the menu over a malformed config", async () => {
-  const { malformed, commands, notices, ctx } = await loadMalformed();
+  const { commands, notices, ctx, reloads } = await load(malformed);
   await commands.statusline!("", ctx);
   assert.equal(notices.length, 1);
   const [text, level] = notices[0]!;
@@ -83,10 +115,11 @@ test("/statusline refuses to open the menu over a malformed config", async () =>
     text,
   );
   assert.equal(readFileSync(configPath, "utf8"), malformed);
+  assert.equal(reloads(), 0);
 });
 
 test("a malformed config at startup reports its path and keeps the footer", async () => {
-  const { handlers, notices, footers, ctx } = await loadMalformed();
+  const { handlers, notices, footers, ctx } = await load(malformed);
   await handlers.session_start!({}, ctx);
   assert.equal(notices.length, 1);
   const [text, level] = notices[0]!;
@@ -99,4 +132,37 @@ test("a malformed config at startup reports its path and keeps the footer", asyn
   );
   assert.equal(footers.length, 1);
   await handlers.session_shutdown!({}, ctx);
+});
+
+test("saving from /statusline writes the config, then reloads", async () => {
+  const { commands, notices, ctx, reloads } = await load(valid, [DOWN, ENTER]);
+  await commands.statusline!("", ctx);
+  assert.deepEqual(notices, [
+    [`Saved statusline configuration to ${configPath}`, "info"],
+  ]);
+  // The save rewrites the one-line file in its own format.
+  assert.equal(
+    readFileSync(configPath, "utf8"),
+    `${JSON.stringify({ quotas: { codex: true, opencodeGo: false } }, null, 2)}\n`,
+  );
+  assert.equal(reloads(), 1);
+});
+
+test("a failed save from /statusline is reported and nothing reloads", {
+  // A read-only directory does not stop root, and Windows has no such mode.
+  skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+  const { commands, notices, ctx, reloads } = await load(valid, [DOWN, ENTER]);
+  chmodSync(agentDir, 0o500);
+  try {
+    await commands.statusline!("", ctx);
+  } finally {
+    chmodSync(agentDir, 0o700);
+  }
+  assert.equal(notices.length, 1);
+  const [text, level] = notices[0]!;
+  assert.equal(level, "error");
+  assert.match(text, /^Statusline save error: EACCES/);
+  assert.equal(readFileSync(configPath, "utf8"), valid);
+  assert.equal(reloads(), 0);
 });
