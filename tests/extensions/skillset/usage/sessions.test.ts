@@ -8,7 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { collectSkillUsage } from "../../../../extensions/skillset/usage/sessions.ts";
 
@@ -69,7 +69,13 @@ test("scans all files, reports malformed files and deduplicates native fork inhe
     await writeFile(join(directory, "wrong-header.jsonl"), "{}\n");
     const result = await collectSkillUsage(directory);
     assert.equal(result.sessionsAnalyzed, 5);
-    assert.equal(result.errors.length, 3);
+    const failed = (scan: typeof result) =>
+      scan.errors.map((error) => relative(directory, error.sessionFile)).sort();
+    assert.deepEqual(failed(result), [
+      "bad-header.jsonl",
+      "bad-tail.jsonl",
+      "wrong-header.jsonl",
+    ]);
     assert.equal(result.events.length, 4);
     assert.equal(
       result.events.filter((event) => event.sessionId === "origin").length,
@@ -92,7 +98,12 @@ test("scans all files, reports malformed files and deduplicates native fork inhe
     assert.equal((await collectSkillUsage(directory)).events.length, 5);
     await mkdir(join(directory, "nested"));
     await writeFile(join(directory, "nested", "broken.jsonl"), "null");
-    assert.equal((await collectSkillUsage(directory)).errors.length, 4);
+    assert.deepEqual(failed(await collectSkillUsage(directory)), [
+      "bad-header.jsonl",
+      "bad-tail.jsonl",
+      join("nested", "broken.jsonl"),
+      "wrong-header.jsonl",
+    ]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

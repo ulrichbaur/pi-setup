@@ -5,14 +5,10 @@ import skillset from "../../../extensions/skillset/index.ts";
 test("the combined extension registers the palette and usage features", () => {
   const commands: string[] = [];
   const events: string[] = [];
-  const renderers: string[] = [];
 
   skillset({
     registerCommand(name: string) {
       commands.push(name);
-    },
-    registerMessageRenderer(customType: string) {
-      renderers.push(customType);
     },
     on(name: string) {
       events.push(name);
@@ -20,7 +16,6 @@ test("the combined extension registers the palette and usage features", () => {
   } as any);
 
   assert.deepEqual(commands, ["skill", "usage"]);
-  assert.deepEqual(renderers, []);
   assert.deepEqual(events, []);
 });
 
@@ -38,7 +33,6 @@ test("registration failures are shown when the session starts", async () => {
         if (name === "skill") throw new Error("palette unavailable");
         commands.push(name);
       },
-      registerMessageRenderer() {},
       on(name: string, handler: Handler) {
         const registered = handlers.get(name) ?? [];
         registered.push(handler);
