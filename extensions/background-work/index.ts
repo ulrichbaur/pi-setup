@@ -67,8 +67,6 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
     ...(subagents && { subagents }),
     unavailable,
   });
-  const snapshotOf = async (view: ViewSources): Promise<Snapshot | undefined> =>
-    view.tasks?.load();
   const sectionsOf = (view: ViewSources, snapshot: Snapshot | undefined) =>
     buildSections(
       snapshot,
@@ -91,7 +89,7 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
     const view = sources(ctx.sessionManager.getSessionId());
     let snapshot: Snapshot | undefined;
     try {
-      snapshot = await snapshotOf(view);
+      snapshot = await view.tasks?.load();
     } catch (error) {
       // The shell section shows the error; subagents still list.
       view.unavailable = [
@@ -155,7 +153,7 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
       const prefix = input.trimStart();
       if (!sessionId || (prefix && !ITEM_ID_PREFIX.test(prefix))) return null;
       const view = sources(sessionId);
-      const snapshot = await snapshotOf(view).catch(() => undefined);
+      const snapshot = await view.tasks?.load().catch(() => undefined);
       if (completionSession !== sessionId) return null;
       const items = completions(sectionsOf(view, snapshot), prefix);
       return items.length ? items : null;

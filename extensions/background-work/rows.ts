@@ -1,16 +1,17 @@
 import { formatCost } from "../../lib/subagent-cost.ts";
+import { formatDuration } from "./duration.ts";
 import type { SubagentRun } from "./subagents/runs.ts";
 import { isActive } from "./subagents/runs.ts";
 import { elapsed, taskStatusLabel } from "./tasks/task-detail.ts";
 import {
   active,
   displayJobId,
-  type sessionTasks,
+  type Snapshot,
   type TaskRow,
   terminalText,
 } from "./tasks/task-store.ts";
 
-export type Snapshot = Awaited<ReturnType<typeof sessionTasks>>;
+export type { Snapshot };
 
 /** One shell job or one subagent session in the view. */
 export type Item =
@@ -87,13 +88,6 @@ export function sectionItems(sections: Sections): Item[] {
   ];
 }
 
-function duration(milliseconds: number): string {
-  const seconds = Math.max(0, Math.floor(milliseconds / 1_000));
-  return seconds >= 60
-    ? `${Math.floor(seconds / 60)}m ${seconds % 60}s`
-    : `${seconds}s`;
-}
-
 const AGENT_STATUS: Record<
   SubagentRun["result"]["progress"]["status"],
   [string, Tone]
@@ -149,7 +143,7 @@ export function itemStatus(
   const cost =
     result.usage.cost > 0 ? ` · ${formatCost(result.usage.cost)}` : "";
   return {
-    text: `${time === undefined ? word : `${word} · ${duration(time)}`}${cost}`,
+    text: `${time === undefined ? word : `${word} · ${formatDuration(time)}`}${cost}`,
     tone,
   };
 }

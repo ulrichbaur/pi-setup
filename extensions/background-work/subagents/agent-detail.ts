@@ -1,17 +1,11 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, type TUI } from "@earendil-works/pi-tui";
 import { formatCost } from "../../../lib/subagent-cost.ts";
+import { formatDuration } from "../duration.ts";
 import type { DetailPane, PaneView } from "../pane.ts";
 import { statusIcon, statusLabel } from "./render.ts";
 import { isActive, type RunRegistry, type SubagentRun } from "./runs.ts";
 import { transcriptView } from "./transcript-view.ts";
-
-function formatDuration(milliseconds: number): string {
-  const seconds = Math.floor(milliseconds / 1_000);
-  return seconds < 60
-    ? `${seconds}s`
-    : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-}
 
 /** One run as a single summary line. */
 function agentRowText(run: SubagentRun, theme: Theme): string {

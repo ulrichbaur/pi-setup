@@ -3,14 +3,12 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import type {
-  KeybindingsManager,
-  Theme,
-} from "@earendil-works/pi-coding-agent";
+import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { TUI } from "@earendil-works/pi-tui";
 import { readJob } from "../../../../extensions/background-work/tasks/runner.ts";
 import { TaskDetail } from "../../../../extensions/background-work/tasks/task-detail.ts";
 import { withTempDir } from "../../../helpers.ts";
+import { keys } from "../fake-keys.ts";
 import { record, session } from "./fake-jobs.ts";
 
 const theme = {
@@ -18,17 +16,6 @@ const theme = {
   bold: (text: string) => text,
   inverse: (text: string) => `[${text}]`,
 } as unknown as Theme;
-const BINDINGS: Record<string, string> = {
-  "tui.select.cancel": "\x1b",
-  "tui.select.confirm": "\r",
-  "tui.select.up": "\x1b[A",
-  "tui.select.down": "\x1b[B",
-  "tui.select.pageUp": "\x1b[5~",
-  "tui.select.pageDown": "\x1b[6~",
-};
-const keys = {
-  matches: (data: string, id: string) => BINDINGS[id] === data,
-} as unknown as KeybindingsManager;
 const tui = { requestRender: () => {} } as unknown as TUI;
 const ID = "aaaaaaaa-0000-4000-8000-000000000001";
 

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { exitResult } from "./status.ts";
 import { type TaskRow, terminalText } from "./task-store.ts";
 
 export const NOTICE_TYPE = "background-task-completion";
@@ -27,8 +28,7 @@ export function noticeText(
 ): string {
   const { job, dir } = row;
   const label = job.label && terminalText(job.label).trim().slice(0, 120);
-  const exit =
-    job.signal ?? (job.exitCode == null ? undefined : `exit ${job.exitCode}`);
+  const exit = exitResult(job);
   return [
     `Background task${label ? ` (${label})` : ""} ${outcome(row)}${exit ? ` · ${exit}` : ""}.`,
     `Details: /tasks ${shortId}`,

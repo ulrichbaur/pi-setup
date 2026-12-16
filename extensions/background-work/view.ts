@@ -309,7 +309,7 @@ export class BackgroundView {
     const unreadable = this.snapshot?.errors[0];
     if (this.error) notice = { text: this.error, error: true };
     else if (!notice && unreadable) notice = { text: unreadable, error: true };
-    if (width < 5 || height < 4) {
+    if (width < 5) {
       return [...lines, hint]
         .slice(0, height)
         .map((line) => truncateToWidth(line, width));

@@ -2,7 +2,6 @@ import { join } from "node:path";
 import type { Job } from "./runner.ts";
 import {
   findTask,
-  JOB_ID_PREFIX,
   readLogPage,
   sessionTasks,
   type TaskRow,
@@ -13,10 +12,16 @@ const COMMAND_CHARS = 200;
 const TAIL_LINES = 20;
 const TAIL_CHARS = 4_000;
 
+/** The signal or exit code of a finished job. */
+export function exitResult(job: Job): string | undefined {
+  return (
+    job.signal ?? (job.exitCode == null ? undefined : `exit ${job.exitCode}`)
+  );
+}
+
 /** The signal or exit code of a finished job, in parentheses. */
 export function exitText(job: Job): string {
-  const exit =
-    job.signal ?? (job.exitCode == null ? undefined : `exit ${job.exitCode}`);
+  const exit = exitResult(job);
   return exit ? ` (${exit})` : "";
 }
 
@@ -88,15 +93,11 @@ export async function taskStatus(
       ...snapshot.errors.map(unreadable),
     ];
   }
-  const prefix = jobId.trim().toLowerCase();
-  if (!JOB_ID_PREFIX.test(prefix))
-    throw new Error(`Invalid background job ID: ${jobId}`);
-  const found = findTask(snapshot, prefix);
-  if ("error" in found) throw new Error(found.error);
+  const row = findTask(snapshot, jobId);
   return [
     {
-      ...jobStatus(found.row, now),
-      outputTail: await outputTail(found.row.dir),
+      ...jobStatus(row, now),
+      outputTail: await outputTail(row.dir),
     },
   ];
 }

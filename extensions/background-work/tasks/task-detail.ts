@@ -9,9 +9,11 @@ import {
   type TUI,
   wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
+import { formatDuration } from "../duration.ts";
 import type { DetailPane, PaneView } from "../pane.ts";
 import { findLogMatch } from "./log-search.ts";
 import { LogViewport } from "./log-viewport.ts";
+import { exitResult } from "./status.ts";
 import {
   active,
   type LogAnchor,
@@ -22,8 +24,7 @@ import {
 } from "./task-store.ts";
 
 export function taskStatusLabel({ state, job }: TaskRow): string {
-  const result =
-    job.signal ?? (job.exitCode == null ? undefined : `exit ${job.exitCode}`);
+  const result = exitResult(job);
   switch (state) {
     case "exited":
       return job.exitCode === 0
@@ -45,10 +46,7 @@ export function taskStatusLabel({ state, job }: TaskRow): string {
 export function elapsed(row: TaskRow): string {
   const start = Date.parse(row.job.startedAt ?? row.job.createdAt);
   const end = row.job.finishedAt ? Date.parse(row.job.finishedAt) : Date.now();
-  const seconds = Math.max(0, Math.floor((end - start) / 1000));
-  return seconds >= 60
-    ? `${Math.floor(seconds / 60)}m ${seconds % 60}s`
-    : `${seconds}s`;
+  return formatDuration(end - start);
 }
 
 export function canStop(row: TaskRow): boolean {

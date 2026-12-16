@@ -21,6 +21,7 @@ import {
   interruptedTasks,
   markNoticeSent,
   sessionTasks,
+  type TaskRow,
   terminalText,
 } from "./task-store.ts";
 
@@ -195,7 +196,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   // Each notice names the job by its shortest unique ID prefix
   // and ends with the tail of its log.
   async function announce(
-    rows: Awaited<ReturnType<typeof sessionTasks>>["rows"],
+    rows: TaskRow[],
     sessionId: string,
     triggerTurn: boolean,
   ): Promise<void> {

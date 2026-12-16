@@ -29,10 +29,13 @@ export function active(row: TaskRow): boolean {
   );
 }
 
+/** A session's job records, and the records that could not be read. */
+export type Snapshot = { rows: TaskRow[]; errors: string[] };
+
 export async function sessionTasks(
   root: string,
   sessionId: string,
-): Promise<{ rows: TaskRow[]; errors: string[] }> {
+): Promise<Snapshot> {
   const directory = sessionDir(root, sessionId);
   const entries = await readdir(directory, { withFileTypes: true }).catch(
     (error) => {
@@ -67,23 +70,23 @@ export async function sessionTasks(
 }
 
 /** A full job ID or a prefix of one, in lowercase. */
-export const JOB_ID_PREFIX = /^[0-9a-f][0-9a-f-]{0,35}$/;
+const JOB_ID_PREFIX = /^[0-9a-f][0-9a-f-]{0,35}$/;
 
-/** Finds the one job whose ID starts with the prefix. */
-export function findTask(
-  { rows, errors }: { rows: readonly TaskRow[]; errors: readonly string[] },
-  prefix: string,
-): { row: TaskRow } | { error: string } {
+/** Finds the one job whose ID starts with `jobId`, or throws why it cannot. */
+export function findTask({ rows, errors }: Snapshot, jobId: string): TaskRow {
+  const prefix = jobId.trim().toLowerCase();
+  if (!JOB_ID_PREFIX.test(prefix))
+    throw new Error(`Invalid background job ID: ${jobId}`);
   const matches = rows.filter((row) => row.job.id.startsWith(prefix));
   const unreadable = errors.filter((message) => message.startsWith(prefix));
   if (matches.length + unreadable.length > 1)
-    return { error: "Multiple jobs match. Enter a longer job ID prefix." };
-  if (matches[0]) return { row: matches[0] };
-  return {
-    error: unreadable[0]
+    throw new Error("Multiple jobs match. Enter a longer job ID prefix.");
+  if (matches[0]) return matches[0];
+  throw new Error(
+    unreadable[0]
       ? terminalText(unreadable[0])
       : "No such background job in this session",
-  };
+  );
 }
 
 function workerAlive(pid: number | undefined): boolean {
@@ -117,7 +120,7 @@ export async function interruptedTasks(
   root: string,
   sessionId: string,
   owns: (id: string) => boolean,
-): Promise<{ rows: TaskRow[]; errors: string[] }> {
+): Promise<Snapshot> {
   const snapshot = await sessionTasks(root, sessionId);
   const rows: TaskRow[] = [];
   const errors = [...snapshot.errors];
@@ -143,10 +146,7 @@ export function markNoticeSent(row: TaskRow): void {
   saveJob(row.dir, row.job);
 }
 
-export function displayJobId(
-  id: string,
-  { rows, errors }: { rows: readonly TaskRow[]; errors: readonly string[] },
-): string {
+export function displayJobId(id: string, { rows, errors }: Snapshot): string {
   const otherIds = [
     ...rows.map((row) => row.job.id),
     ...errors.map((error) => error.split(":", 1)[0]),

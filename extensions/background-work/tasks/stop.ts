@@ -1,7 +1,7 @@
 import type { JobRegistry } from "./registry.ts";
 import { type Job, readJob } from "./runner.ts";
 import { exitText } from "./status.ts";
-import { findTask, JOB_ID_PREFIX, sessionTasks } from "./task-store.ts";
+import { findTask, sessionTasks } from "./task-store.ts";
 
 /** Covers the worker's grace period before it sends SIGKILL, plus a margin. */
 export const STOP_WAIT_MS = 7_000;
@@ -33,12 +33,7 @@ export async function stopTask(
   jobId: string,
   { signal, waitMs = STOP_WAIT_MS }: { signal?: AbortSignal; waitMs?: number },
 ): Promise<StopOutcome> {
-  const prefix = jobId.trim().toLowerCase();
-  if (!JOB_ID_PREFIX.test(prefix))
-    throw new Error(`Invalid background job ID: ${jobId}`);
-  const found = findTask(await sessionTasks(root, sessionId), prefix);
-  if ("error" in found) throw new Error(found.error);
-  const { row } = found;
+  const row = findTask(await sessionTasks(root, sessionId), jobId);
   if (row.job.finishedAt) return { job: row.job, alreadyEnded: true };
   const { id } = row.job;
   const ended = registry.waitForEnd(id, waitMs, signal);

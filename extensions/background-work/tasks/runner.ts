@@ -65,13 +65,9 @@ export function sessionDir(root: string, sessionId: string): string {
   return resolve(root, sessionId);
 }
 
-function isUuid(id: string): boolean {
-  return (
-    id.length === 36 && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)
-  );
+export function isJobId(id: string): boolean {
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
 }
-
-export const isJobId = isUuid;
 
 export function jobDir(root: string, sessionId: string, id: string): string {
   if (!isJobId(id)) throw new Error("Invalid background job ID");
