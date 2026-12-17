@@ -397,6 +397,16 @@ export interface RunContext {
 
 export type ParentUI = Pick<ExtensionUIContext, "notify">;
 
+/** The time limit of one run and the callbacks that follow it. */
+interface RunOptions {
+  /** The time limit in milliseconds, or 0 for none. */
+  timeoutMs: number;
+  /** Called whenever the run's result changes. */
+  onUpdate: (result: AgentResult) => void;
+  /** Called at the time limit instead of stopping the run, which then stops at twice the limit. */
+  onOverrun?: (result: AgentResult) => void;
+}
+
 function forwardNotification(ui: ParentUI, request: RpcRecord, label: string): void {
   const type =
     request.notifyType === "warning" || request.notifyType === "error"
@@ -452,9 +462,7 @@ async function runAgent(
   run: SubagentRun,
   context: RunContext,
   signal: AbortSignal,
-  timeoutMs: number,
-  onUpdate?: (result: AgentResult) => void,
-  onOverrun?: (result: AgentResult) => void,
+  { timeoutMs, onUpdate, onOverrun }: RunOptions,
 ): Promise<AgentResult> {
   const { agent, task, cwd, target } = plan;
   const { parentModel, availableModels, recordUsage, ui } = context;
@@ -478,7 +486,7 @@ async function runAgent(
   const startedAt = Date.now();
   run.startedAt = startedAt;
   if (result.runId) {
-    onUpdate?.(result);
+    onUpdate(result);
   }
 
   // Snapshots at the timeout: Pi's abort later ends the streaming message
@@ -549,7 +557,7 @@ async function runAgent(
         applyTranscriptEvent(result.live, record);
       }
       result.progress.durationMs = Date.now() - startedAt;
-      onUpdate?.(result);
+      onUpdate(result);
     });
 
     const abort = () => void child.abort();
@@ -609,7 +617,7 @@ async function runAgent(
     ),
     [completed, unfinished && `Unfinished message:\n${unfinished}`].filter(Boolean).join("\n\n"),
   );
-  onUpdate?.(result);
+  onUpdate(result);
   return result;
 }
 
@@ -668,21 +676,16 @@ export async function runOne(
   run: SubagentRun,
   limiter: Limiter,
   context: RunContext,
-  update: () => void,
-  timeoutMs = 0,
-  onOverrun?: (result: AgentResult) => void,
+  options: RunOptions,
 ): Promise<AgentResult> {
   const signal = context.signal
     ? AbortSignal.any([context.signal, run.stop.signal])
     : run.stop.signal;
   try {
-    await limiter.run(
-      () => runAgent(plan, run, context, signal, timeoutMs, update, onOverrun),
-      signal,
-    );
+    await limiter.run(() => runAgent(plan, run, context, signal, options), signal);
   } catch (error) {
     finishRun(run, context, error instanceof Error ? error.message : String(error), "failed");
   }
-  update();
+  options.onUpdate(run.result);
   return run.result;
 }

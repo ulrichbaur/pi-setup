@@ -39,6 +39,14 @@ export interface ViewSources {
   unavailable: string[];
 }
 
+/** What Pi passes to the `ctx.ui.custom` factory that builds the view. */
+interface ViewHost {
+  tui: TUI;
+  theme: Theme;
+  keys: KeybindingsManager;
+  done: () => void;
+}
+
 /** Shell jobs and subagents in one list, with a detail pane for each. */
 export class BackgroundView {
   private snapshot?: Snapshot;
@@ -57,10 +65,7 @@ export class BackgroundView {
   private readonly sources: ViewSources;
 
   constructor(
-    tui: TUI,
-    theme: Theme,
-    keys: KeybindingsManager,
-    done: () => void,
+    { tui, theme, keys, done }: ViewHost,
     sources: ViewSources,
     snapshot: Snapshot | undefined,
     openKey?: string,

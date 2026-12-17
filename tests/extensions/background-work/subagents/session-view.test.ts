@@ -31,10 +31,12 @@ const display = { hideThinking: false, invalidate: () => {} };
 
 function view(registry: RunRegistry, rows: number): BackgroundView {
   return new BackgroundView(
-    { terminal: { rows }, requestRender() {} } as unknown as TUI,
-    theme,
-    keys,
-    () => {},
+    {
+      tui: { terminal: { rows }, requestRender() {} } as unknown as TUI,
+      theme,
+      keys,
+      done: () => {},
+    },
     {
       subagents: { registry, hideThinking: () => false },
       unavailable: [],

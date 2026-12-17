@@ -73,11 +73,13 @@ async function setup(root: string, fields: Partial<ViewSources> = {}) {
   runs.add(busy);
   let closed = false;
   const view = new BackgroundView(
-    { terminal: { rows: 40 }, requestRender() {} } as unknown as TUI,
-    theme,
-    keys,
-    () => {
-      closed = true;
+    {
+      tui: { terminal: { rows: 40 }, requestRender() {} } as unknown as TUI,
+      theme,
+      keys,
+      done: () => {
+        closed = true;
+      },
     },
     {
       tasks: { registry: jobs, load: async () => current },
@@ -239,10 +241,12 @@ test("a change during a read of the job records leads to one more read", async (
   } as unknown as JobRegistry;
   const reads: ((value: Snapshot) => void)[] = [];
   const view = new BackgroundView(
-    { terminal: { rows: 40 }, requestRender() {} } as unknown as TUI,
-    theme,
-    keys,
-    () => {},
+    {
+      tui: { terminal: { rows: 40 }, requestRender() {} } as unknown as TUI,
+      theme,
+      keys,
+      done: () => {},
+    },
     {
       tasks: {
         registry: jobs,

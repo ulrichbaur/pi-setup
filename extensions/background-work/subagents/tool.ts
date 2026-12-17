@@ -297,9 +297,11 @@ export function extensionTool(
             run,
             limiter,
             { ...detached, ui },
-            () => registry.changed(),
-            timeouts[index],
-            (result) => delivery.overrun(token, result, timeouts[index]),
+            {
+              timeoutMs: timeouts[index],
+              onUpdate: () => registry.changed(),
+              onOverrun: (result) => delivery.overrun(token, result, timeouts[index]),
+            },
           ).then((result) =>
             // A stopped run does not wake the parent: the user chose to
             // stop it, or subagent_stop already reported the outcome.
@@ -324,7 +326,10 @@ export function extensionTool(
 
       const results = await Promise.all(
         plans.map((plan, index) =>
-          runOne(plan, runs[index], limiter, context, update, timeouts[index]),
+          runOne(plan, runs[index], limiter, context, {
+            timeoutMs: timeouts[index],
+            onUpdate: update,
+          }),
         ),
       );
       const details: SubagentDetails = { mode, results };

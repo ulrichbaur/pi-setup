@@ -92,7 +92,7 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
       }
       await ctx.ui.custom<void>(
         (tui, theme, keys, done) => {
-          component = new BackgroundView(tui, theme, keys, done, view, snapshot, openKey);
+          component = new BackgroundView({ tui, theme, keys, done }, view, snapshot, openKey);
           return component;
         },
         {
