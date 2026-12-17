@@ -285,7 +285,10 @@ test("a job from another session is not announced in this one", unix, async () =
     await waitUntil(() => sent.length === 1);
     await delay(200);
     assert.equal(sent.length, 1);
-    assert.match(String((sent[0]![0] as { content: string }).content), /\nEnd of output:\nours$/);
+    assert.match(
+      String(((sent[0] ?? assert.fail("nothing sent"))[0] as { content: string }).content),
+      /\nEnd of output:\nours$/,
+    );
   });
 });
 

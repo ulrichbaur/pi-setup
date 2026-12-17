@@ -8,6 +8,19 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import files from "../../../extensions/files/index.ts";
 import { withTempDir } from "../../helpers.ts";
 
+type CommandHandler = (args: string, ctx: unknown) => Promise<void>;
+type ShortcutHandler = (ctx: unknown) => Promise<void>;
+type Build = (
+  tui: unknown,
+  theme: unknown,
+  keybindings: unknown,
+  done: (value: unknown) => void,
+) => { render(width: number): string[]; handleInput(data: string): void };
+
+function unregistered(): never {
+  assert.fail("the handler was not registered");
+}
+
 test("files registers /files and alt+o", () => {
   const shortcuts: string[] = [];
   const commands: string[] = [];
@@ -28,13 +41,13 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
   await withTempDir("files-picker-", async (directory) => {
     await writeFile(join(directory, "alpha.ts"), "alpha");
     await writeFile(join(directory, "beta.ts"), "beta");
-    let command: any;
-    let shortcut: any;
+    let command: CommandHandler = unregistered;
+    let shortcut: ShortcutHandler = unregistered;
     files({
-      registerCommand(_name: string, options: any) {
+      registerCommand(_name: string, options: { handler: CommandHandler }) {
         command = options.handler;
       },
-      registerShortcut(_key: string, options: any) {
+      registerShortcut(_key: string, options: { handler: ShortcutHandler }) {
         shortcut = options.handler;
       },
       async exec(_tool: string, args: string[]) {
@@ -75,7 +88,7 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
           writes += 1;
           draft = value;
         },
-        custom: (build: any) =>
+        custom: (build: Build) =>
           new Promise((resolve) => {
             opens += 1;
             const component = build(
@@ -123,9 +136,9 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
 });
 
 test("a failed file discovery is shown as an error", async () => {
-  let command: any;
+  let command: CommandHandler = unregistered;
   files({
-    registerCommand(_name: string, options: any) {
+    registerCommand(_name: string, options: { handler: CommandHandler }) {
       command = options.handler;
     },
     registerShortcut() {},
@@ -152,9 +165,9 @@ test("a failed file discovery is shown as an error", async () => {
  * the given mode and draft. The picker, if it opens, confirms its first file.
  */
 async function runFiles(directory: string, listed: string[], { mode = "tui", draft = "" } = {}) {
-  let command: any;
+  let command: CommandHandler = unregistered;
   files({
-    registerCommand(_name: string, options: any) {
+    registerCommand(_name: string, options: { handler: CommandHandler }) {
       command = options.handler;
     },
     registerShortcut() {},
@@ -179,7 +192,7 @@ async function runFiles(directory: string, listed: string[], { mode = "tui", dra
       setEditorText: (text: string) => {
         editor = text;
       },
-      custom: (build: any) =>
+      custom: (build: Build) =>
         new Promise((resolve) => {
           const picker = build(
             { requestRender() {} },

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import skillset from "../../../extensions/skillset/index.ts";
 
 test("the combined extension registers the palette and usage features", () => {
@@ -14,14 +16,14 @@ test("the combined extension registers the palette and usage features", () => {
     on(name: string) {
       events.push(name);
     },
-  } as any);
+  } as unknown as ExtensionAPI);
 
   assert.deepEqual(commands, ["skill", "usage"]);
   assert.deepEqual(events, []);
 });
 
 test("registration failures are shown when the session starts", async () => {
-  type Handler = (event: unknown, ctx: any) => unknown;
+  type Handler = (event: unknown, ctx: unknown) => unknown;
   const commands: string[] = [];
   const handlers = new Map<string, Handler[]>();
   const diagnostics: string[] = [];
@@ -39,7 +41,7 @@ test("registration failures are shown when the session starts", async () => {
         registered.push(handler);
         handlers.set(name, registered);
       },
-    } as any);
+    } as unknown as ExtensionAPI);
   } finally {
     console.error = originalConsoleError;
   }

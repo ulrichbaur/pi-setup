@@ -6,6 +6,8 @@
     "perf": "error"
   },
   "rules": {
-    "oxc/no-map-spread": "off"
+    "oxc/no-map-spread": "off",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error"
   }
 }

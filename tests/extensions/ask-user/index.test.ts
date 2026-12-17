@@ -1,19 +1,33 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
+import type {
+  ExtensionAPI,
+  ExtensionUIContext,
+  ToolDefinition,
+} from "@earendil-works/pi-coding-agent";
+import type { TSchema } from "typebox";
+
 import type { AskForm } from "../../../extensions/ask-user/form/component.ts";
 import askUser, { BLOCKED_TEXT, NO_TUI_TEXT } from "../../../extensions/ask-user/index.ts";
-import { CANCELLED_TEXT } from "../../../extensions/ask-user/result.ts";
+import { CANCELLED_TEXT, type Details } from "../../../extensions/ask-user/result.ts";
 import { fakeTui, KEYS, plainTheme, QUESTIONS } from "./fakes.ts";
 
-type Handler = (event: any, ctx: any) => unknown;
+type RunResult = {
+  content: Array<{ type: "text"; text: string }>;
+  details: Details;
+  isError?: boolean;
+  terminate?: boolean;
+};
+type CustomFactory = Parameters<ExtensionUIContext["custom"]>[0];
+type Handler = (event: unknown, ctx: unknown) => unknown;
 
 function load() {
-  let tool: any;
+  let tool: ToolDefinition<TSchema, Details> | undefined;
   const handlers = new Map<string, Handler>();
   let active = ["read", "ask_user", "bash"];
   askUser({
-    registerTool(definition: unknown) {
+    registerTool(definition: ToolDefinition<TSchema, Details>) {
       tool = definition;
     },
     on(name: string, handler: Handler) {
@@ -23,7 +37,7 @@ function load() {
     setActiveTools(names: string[]) {
       active = names;
     },
-  } as any);
+  } as unknown as ExtensionAPI);
 
   let forms = 0;
   // Each opened form receives these keys, then the test sees the result.
@@ -32,21 +46,28 @@ function load() {
     mode,
     cwd: process.cwd(),
     ui: {
-      custom: (factory: any) =>
+      custom: (factory: CustomFactory) =>
         new Promise((resolve) => {
           forms++;
-          const form: AskForm = factory(fakeTui(), plainTheme, {}, resolve);
+          const form = factory(fakeTui(), plainTheme as never, {} as never, resolve) as AskForm;
           for (const key of script) form.handleInput(key);
         }),
     },
   });
+  const registered = tool ?? assert.fail("ask_user was not registered");
   const run = (params: unknown = { questions: QUESTIONS }, mode = "tui", signal?: AbortSignal) =>
-    tool.execute("call", params, signal, undefined, ctx(mode));
+    registered.execute(
+      "call",
+      params as never,
+      signal,
+      undefined,
+      ctx(mode) as never,
+    ) as Promise<RunResult>;
   const emit = (name: string, event: unknown, mode = "tui") =>
     handlers.get(name)?.(event, ctx(mode));
 
   return {
-    tool,
+    tool: registered,
     run,
     emit,
     forms: () => forms,

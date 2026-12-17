@@ -20,7 +20,7 @@ import {
 } from "./transcript.ts";
 import type { AgentResult } from "./types.ts";
 
-// Definitions differ in their parameter types.
+// oxlint-disable-next-line typescript/no-explicit-any -- Definitions differ in their parameter types.
 type AnyToolDefinition = ToolDefinition<any, any, any>;
 // These definitions supply renderers only; they are never registered or
 // executed here. Other tools render in the generic tool format.

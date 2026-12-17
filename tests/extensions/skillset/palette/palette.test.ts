@@ -1,7 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import skillPalette from "../../../../extensions/skillset/palette/palette.ts";
+
+type CommandHandler = (args: string, ctx: unknown) => Promise<void>;
+
+function unregistered(): never {
+  assert.fail("the command was not registered");
+}
+type PaletteFactory = (
+  tui: unknown,
+  theme: unknown,
+  keybindings: unknown,
+  done: (value: unknown) => void,
+) => { render(width: number): string[]; handleInput(data: string): void };
 
 function skill(name: string, description = name) {
   return { name, description, filePath: `/missing/${name}/SKILL.md` };
@@ -19,18 +33,18 @@ async function open(
     skills = [skill("zeta", "database migration"), skill("alpha", "frontend deployment")],
   } = {},
 ) {
-  let handler: any;
+  let handler: CommandHandler = unregistered;
   let editor = "draft";
   let rendered = "";
   const notices: Array<[string, string]> = [];
   skillPalette({
-    registerCommand(_name: string, command: any) {
+    registerCommand(_name: string, command: { handler: CommandHandler }) {
       handler = command.handler;
     },
     on() {
       assert.fail("palette must not register background hooks");
     },
-  } as any);
+  } as unknown as ExtensionAPI);
   await handler("", {
     mode,
     getSystemPromptOptions: () => ({ skills }),
@@ -39,7 +53,7 @@ async function open(
       setEditorText(text: string) {
         editor = text;
       },
-      custom: (build: any) =>
+      custom: (build: PaletteFactory) =>
         new Promise((done) => {
           const component = build(
             { requestRender() {} },

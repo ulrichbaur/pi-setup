@@ -886,7 +886,7 @@ test(
       assert.equal(sent.length, 0);
       assert.equal(footer.at(-1), "Subagents: 1 running · 1 queued");
 
-      registry.stop(registry.active(first.sessionId as string)!);
+      registry.stop(registry.active(first.sessionId as string) ?? assert.fail("no active run"));
       await arrived;
       assert.equal((sent[0].message.details as SubagentDetails).results[0].runId, first.runId);
       assert.equal((await peek({ runId: second.runId })).details[0].status, "running");

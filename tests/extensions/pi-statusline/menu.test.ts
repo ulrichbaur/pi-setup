@@ -12,6 +12,13 @@ const ESC = "\x1b";
 const DOWN = "\x1b[B";
 const SPACE = " ";
 
+type MenuFactory = (
+  tui: unknown,
+  theme: unknown,
+  keybindings: unknown,
+  done: (value: unknown) => void,
+) => { handleInput(data: string): void };
+
 const initial = { quotas: { codex: true, opencodeGo: false } };
 
 /** Each dialog the menu opens receives the next list of keys. */
@@ -22,7 +29,7 @@ function pressing(...dialogs: string[][]): ExtensionContext {
   };
   return {
     ui: {
-      custom: (factory: any) =>
+      custom: (factory: MenuFactory) =>
         new Promise((resolve) => {
           const keys = dialogs.shift();
           assert.ok(keys, "the menu opened an unexpected dialog");

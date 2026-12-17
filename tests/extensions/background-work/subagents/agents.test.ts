@@ -33,7 +33,8 @@ test("only the built-in agents load with configured models", () => {
     "researcher",
     "scout",
   ]);
-  const implementer = agents.find((agent) => agent.name === "implementer")!;
+  const implementer =
+    agents.find((agent) => agent.name === "implementer") ?? assert.fail("implementer");
   assert.deepEqual(implementer.tools, [
     "read",
     "grep",
@@ -45,9 +46,10 @@ test("only the built-in agents load with configured models", () => {
     "ask_parent",
   ]);
   assert.ok(implementer.extensions.some((path) => path.endsWith("scope.ts")));
-  const analyst = agents.find((agent) => agent.name === "analyst")!;
-  const scout = agents.find((agent) => agent.name === "scout")!;
-  const researcher = agents.find((agent) => agent.name === "researcher")!;
+  const analyst = agents.find((agent) => agent.name === "analyst") ?? assert.fail("analyst");
+  const scout = agents.find((agent) => agent.name === "scout") ?? assert.fail("scout");
+  const researcher =
+    agents.find((agent) => agent.name === "researcher") ?? assert.fail("researcher");
   assert.match(analyst.description, /questions that need judgment/);
   assert.deepEqual(analyst.tools, ["read", "grep", "find", "ls", "bash", "ask_parent"]);
   assert.deepEqual(analyst.tools, scout.tools);
@@ -75,13 +77,15 @@ test("every agent loads the listed extensions", () => {
     assert.deepEqual(agent.missing, [], agent.name);
   }
   // A listed extension that is also a tool's package loads once.
-  const researcher = agents.find((agent) => agent.name === "researcher")!;
+  const researcher =
+    agents.find((agent) => agent.name === "researcher") ?? assert.fail("researcher");
   assert.equal(researcher.extensions.filter((path) => path === SMART_FETCH_DIR).length, 1);
 });
 
 test("a listed extension that is not installed makes the agents with bash unavailable", () => {
   const agents = loadAgents(parseSubagentConfig({ extensions: ["npm:pi-warden"] }), installed);
-  const reason = (name: string) => unavailableReason(agents.find((agent) => agent.name === name)!);
+  const reason = (name: string) =>
+    unavailableReason(agents.find((agent) => agent.name === name) ?? assert.fail(name));
   for (const name of ["scout", "analyst"]) {
     assert.equal(
       reason(name),
@@ -127,7 +131,8 @@ test("an agent whose tool package is not installed is unavailable", () => {
     }),
     () => undefined,
   );
-  const researcher = agents.find((agent) => agent.name === "researcher")!;
+  const researcher =
+    agents.find((agent) => agent.name === "researcher") ?? assert.fail("researcher");
   assert.deepEqual(researcher.missing, [
     { source: "npm:pi-web-search", tools: ["web_search"] },
     { source: "npm:pi-smart-fetch", tools: ["web_fetch", "batch_web_fetch"] },

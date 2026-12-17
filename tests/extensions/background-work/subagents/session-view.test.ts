@@ -107,8 +107,9 @@ test("a continued session stays one row, live while running and whole once finis
     screen();
     overlay.handleInput("\r");
     registry.add(f.resumed);
-    f.resumed.result.live!.messages.push(f.answer);
-    f.resumed.result.live!.streaming = f.newest;
+    const live = f.resumed.result.live ?? assert.fail("no live transcript");
+    live.messages.push(f.answer);
+    live.streaming = f.newest;
     // The file already holds messages the live events also report.
     f.save([...f.earlier, f.answer, f.newest]);
     // While running, the transcript is the run's live events only.
@@ -142,9 +143,17 @@ test("a continued session stays one row, live while running and whole once finis
     const restored = sessionRows(savedRuns(entries).toReversed());
     assert.equal(restored.length, 1);
     assert.equal(restored[0].result.usage.cost, 0.05);
-    continuous(transcriptView(restored[0].result, display)!.render(120).join("\n"));
+    continuous(
+      (transcriptView(restored[0].result, display) ?? assert.fail("no transcript view"))
+        .render(120)
+        .join("\n"),
+    );
     // An expanded result of either run shows the whole session too.
-    continuous(transcriptView(f.first.result, display)!.render(120).join("\n"));
+    continuous(
+      (transcriptView(f.first.result, display) ?? assert.fail("no transcript view"))
+        .render(120)
+        .join("\n"),
+    );
   } finally {
     rmSync(f.directory, { recursive: true, force: true });
   }

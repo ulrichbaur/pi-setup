@@ -33,6 +33,16 @@ test("disabled quotas create no adapters", () => {
 });
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
+type MenuFactory = (
+  tui: unknown,
+  theme: unknown,
+  keybindings: unknown,
+  done: (value: unknown) => void,
+) => { handleInput(data: string): void };
+
+function registered(handlers: Record<string, Handler>, name: string): Handler {
+  return handlers[name] ?? assert.fail(`${name} was not registered`);
+}
 
 const DOWN = "\x1b[B";
 const ENTER = "\r";
@@ -72,7 +82,7 @@ async function load(content: string, keys?: string[]) {
     ui: {
       notify: (text: string, level: string) => notices.push([text, level]),
       setFooter: (footer: unknown) => footers.push(footer),
-      custom: (factory: any) => {
+      custom: (factory: MenuFactory) => {
         assert.ok(keys, "the menu must not open");
         return new Promise((resolve) => {
           const menu = factory({ requestRender() {} }, plainTheme, undefined, resolve);
@@ -92,9 +102,9 @@ const valid = '{ "quotas": { "codex": true, "opencodeGo": false } }\n';
 
 test("/statusline refuses to open the menu over a malformed config", async () => {
   const { commands, notices, ctx, reloads } = await load(malformed);
-  await commands.statusline!("", ctx);
+  await registered(commands, "statusline")("", ctx);
   assert.equal(notices.length, 1);
-  const [text, level] = notices[0]!;
+  const [text, level] = notices[0] ?? assert.fail("no notice");
   assert.equal(level, "error");
   assert.ok(text.startsWith(`Statusline menu unavailable: ${configPath}: `), text);
   assert.equal(readFileSync(configPath, "utf8"), malformed);
@@ -103,18 +113,18 @@ test("/statusline refuses to open the menu over a malformed config", async () =>
 
 test("a malformed config at startup reports its path and keeps the footer", async () => {
   const { handlers, notices, footers, ctx } = await load(malformed);
-  await handlers.session_start!({}, ctx);
+  await registered(handlers, "session_start")({}, ctx);
   assert.equal(notices.length, 1);
-  const [text, level] = notices[0]!;
+  const [text, level] = notices[0] ?? assert.fail("no notice");
   assert.equal(level, "error");
   assert.ok(text.startsWith(`Statusline config failed, quotas are off: ${configPath}: `), text);
   assert.equal(footers.length, 1);
-  await handlers.session_shutdown!({}, ctx);
+  await registered(handlers, "session_shutdown")({}, ctx);
 });
 
 test("saving from /statusline writes the config, then reloads", async () => {
   const { commands, notices, ctx, reloads } = await load(valid, [DOWN, ENTER]);
-  await commands.statusline!("", ctx);
+  await registered(commands, "statusline")("", ctx);
   assert.deepEqual(notices, [[`Saved statusline configuration to ${configPath}`, "info"]]);
   // The save rewrites the one-line file in its own format.
   assert.equal(
@@ -134,12 +144,12 @@ test(
     const { commands, notices, ctx, reloads } = await load(valid, [DOWN, ENTER]);
     chmodSync(agentDir, 0o500);
     try {
-      await commands.statusline!("", ctx);
+      await registered(commands, "statusline")("", ctx);
     } finally {
       chmodSync(agentDir, 0o700);
     }
     assert.equal(notices.length, 1);
-    const [text, level] = notices[0]!;
+    const [text, level] = notices[0] ?? assert.fail("no notice");
     assert.equal(level, "error");
     assert.match(text, /^Statusline save error: EACCES/);
     assert.equal(readFileSync(configPath, "utf8"), valid);

@@ -26,6 +26,12 @@ type PickerComponent = {
   handleInput(data: string): void;
   invalidate(): void;
 };
+type PickerFactory = (
+  tui: unknown,
+  theme: unknown,
+  keybindings: unknown,
+  done: (value: PickerFile[] | null) => void,
+) => PickerComponent;
 
 async function pick(
   drive: (component: PickerComponent, isDone: () => boolean) => void,
@@ -41,7 +47,7 @@ async function pick(
         setEditorText() {
           assert.fail("picker must not mutate draft");
         },
-        custom: (build: any) =>
+        custom: (build: PickerFactory) =>
           new Promise((resolve) => {
             const component = build(
               { requestRender() {} },

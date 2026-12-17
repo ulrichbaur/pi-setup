@@ -4,7 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
 import skillUsage, { exportSkillUsage } from "../../../../extensions/skillset/usage/usage.ts";
+
+type CommandHandler = (args: string, ctx: unknown) => Promise<void>;
+
+function unregistered(): never {
+  assert.fail("the command was not registered");
+}
 
 test("exports immutable unique timestamped reports beneath the configured agent directory", async () => {
   const directory = await mkdtemp(join(tmpdir(), "skill-export-"));
@@ -13,15 +21,15 @@ test("exports immutable unique timestamped reports beneath the configured agent 
   try {
     await mkdir(join(directory, "sessions"));
     await writeFile(join(directory, "sessions", "bad.jsonl"), "broken");
-    let handler: any;
+    let handler: CommandHandler = unregistered;
     skillUsage({
-      registerCommand(_name: string, command: any) {
+      registerCommand(_name: string, command: { handler: CommandHandler }) {
         handler = command.handler;
       },
       on() {
         assert.fail("no background hooks");
       },
-    } as any);
+    } as unknown as ExtensionAPI);
     const notifications: Array<[string, string]> = [];
     await handler("", {
       hasUI: true,
@@ -32,7 +40,10 @@ test("exports immutable unique timestamped reports beneath the configured agent 
       },
     });
     assert.equal(notifications[0]?.[1], "warning");
-    assert.match(notifications[0]![0], /0 sessions analyzed; 1 scan errors/);
+    assert.match(
+      (notifications[0] ?? assert.fail("no notification"))[0],
+      /0 sessions analyzed; 1 scan errors/,
+    );
     const now = new Date("2026-01-02T03:04:05Z");
     const first = await exportSkillUsage(directory, now);
     const second = await exportSkillUsage(directory, now);
@@ -42,7 +53,11 @@ test("exports immutable unique timestamped reports beneath the configured agent 
     assert.deepEqual(JSON.parse(await readFile(first.path, "utf8")), first.report);
     assert.match(first.path, /skill-usage\/2026-01-02T03-04-05\.000Z-.*\.json$/);
     assert.equal((await readdir(join(directory, "skill-usage"))).length, 3);
-    assert.ok(notifications[0]![0].includes(join(directory, "skill-usage")));
+    assert.ok(
+      (notifications[0] ?? assert.fail("no notification"))[0].includes(
+        join(directory, "skill-usage"),
+      ),
+    );
     const rejected: Array<[string, string]> = [];
     await handler("extra", {
       hasUI: true,
