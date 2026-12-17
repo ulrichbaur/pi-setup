@@ -32,7 +32,7 @@ async function loadSessions(directory: string, sessionsDirectory: string): Promi
   }
   const loaded = await Promise.all(
     children
-      .toSorted((a, b) => a.name.localeCompare(b.name))
+      .toSorted((left, right) => left.name.localeCompare(right.name))
       .map(async (child): Promise<Loaded[]> => {
         const path = resolve(directory, child.name);
         if (child.isDirectory()) {
@@ -108,9 +108,9 @@ export async function collectSkillUsage(
   result.events = [...unique.values()]
     .map(({ event }) => event)
     .toSorted(
-      (a, b) =>
-        a.timestamp.localeCompare(b.timestamp) ||
-        JSON.stringify(a).localeCompare(JSON.stringify(b)),
+      (left, right) =>
+        left.timestamp.localeCompare(right.timestamp) ||
+        JSON.stringify(left).localeCompare(JSON.stringify(right)),
     );
   return result;
 }

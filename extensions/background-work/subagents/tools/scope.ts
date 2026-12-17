@@ -18,11 +18,11 @@ export function inScope(path: string, paths: readonly string[]): boolean {
  * contains the other; undefined when the scopes are separate.
  */
 export function scopeOverlap(
-  a: readonly string[],
-  b: readonly string[],
+  first: readonly string[],
+  second: readonly string[],
 ): [string, string] | undefined {
-  for (const left of a) {
-    for (const right of b) {
+  for (const left of first) {
+    for (const right of second) {
       if (inScope(left, [right]) || inScope(right, [left])) {
         return [left, right];
       }

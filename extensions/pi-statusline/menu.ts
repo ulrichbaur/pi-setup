@@ -67,7 +67,7 @@ async function showTopMenu(config: StatuslineConfig, ctx: ExtensionContext): Pro
     ];
 
     const container = new Container();
-    container.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
+    container.addChild(new DynamicBorder((text) => theme.fg("accent", text)));
     container.addChild(new Text(theme.fg("accent", theme.bold("Statusline settings")), 1, 0));
     container.addChild(
       new Text(theme.fg("dim", "↑↓ navigate • enter select • esc discards"), 1, 0),
@@ -83,7 +83,7 @@ async function showTopMenu(config: StatuslineConfig, ctx: ExtensionContext): Pro
     list.onSelect = (item) => done(actionFor(item.value));
     list.onCancel = () => done({ kind: "discard" });
     container.addChild(list);
-    container.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
+    container.addChild(new DynamicBorder((text) => theme.fg("accent", text)));
 
     return {
       render: (width) => container.render(width),
@@ -148,7 +148,7 @@ async function showQuotasMenu(
     ];
 
     const container = new Container();
-    container.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
+    container.addChild(new DynamicBorder((text) => theme.fg("accent", text)));
     container.addChild(new Text(theme.fg("accent", theme.bold("Quotas")), 1, 0));
 
     const list = new SettingsList(
@@ -174,7 +174,7 @@ async function showQuotasMenu(
     );
     container.addChild(list);
     container.addChild(new Text(theme.fg("dim", "←/→/space toggle • esc done"), 1, 0));
-    container.addChild(new DynamicBorder((s) => theme.fg("accent", s)));
+    container.addChild(new DynamicBorder((text) => theme.fg("accent", text)));
 
     return {
       render: (width) => container.render(width),

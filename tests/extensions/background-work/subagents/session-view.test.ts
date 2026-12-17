@@ -37,7 +37,7 @@ function view(registry: RunRegistry, rows: number): BackgroundView {
   );
 }
 
-function fixture() {
+function createFixture() {
   const directory = mkdtempSync(join(tmpdir(), "session-view-"));
   const path = join(directory, "session.jsonl");
   const earlier = [
@@ -98,30 +98,30 @@ function continuous(text: string) {
 }
 
 test("a continued session stays one row, live while running and whole once finished", () => {
-  const f = fixture();
+  const fixture = createFixture();
   try {
     const registry = new RunRegistry();
-    registry.add(f.first);
+    registry.add(fixture.first);
     const overlay = view(registry, 100);
     const screen = () => overlay.render(120).join("\n");
     screen();
     overlay.handleInput("\r");
-    registry.add(f.resumed);
-    const live = f.resumed.result.live ?? assert.fail("no live transcript");
-    live.messages.push(f.answer);
-    live.streaming = f.newest;
+    registry.add(fixture.resumed);
+    const live = fixture.resumed.result.live ?? assert.fail("no live transcript");
+    live.messages.push(fixture.answer);
+    live.streaming = fixture.newest;
     // The file already holds messages the live events also report.
-    f.save([...f.earlier, f.answer, f.newest]);
+    fixture.save([...fixture.earlier, fixture.answer, fixture.newest]);
     // While running, the transcript is the run's live events only.
     const running = screen();
     assert.match(running, /Parent answer: blue/u);
     assert.equal(running.match(/Newest response/gu)?.length, 1);
     assert.doesNotMatch(running, /Original task/u);
     overlay.handleInput("x");
-    assert.equal(f.resumed.stop.signal.aborted, true);
-    assert.equal(f.first.stop.signal.aborted, false);
-    f.resumed.result.live = undefined;
-    f.resumed.result.progress.status = "completed";
+    assert.equal(fixture.resumed.stop.signal.aborted, true);
+    assert.equal(fixture.first.stop.signal.aborted, false);
+    fixture.resumed.result.live = undefined;
+    fixture.resumed.result.progress.status = "completed";
     // Once finished, the transcript is the whole session file.
     continuous(screen());
     // The pane's header sums the session's runs.
@@ -132,7 +132,7 @@ test("a continued session stays one row, live while running and whole once finis
     assert.equal(screen().match(/agent {2}scout-12345678/gu)?.length, 1);
     assert.doesNotMatch(screen(), /asks the parent/u);
     assert.equal(registry.list().length, 2);
-    const entries = [f.first, f.resumed].map((run) => ({
+    const entries = [fixture.first, fixture.resumed].map((run) => ({
       type: "message",
       message: {
         role: "toolResult",
@@ -150,41 +150,41 @@ test("a continued session stays one row, live while running and whole once finis
     );
     // An expanded result of either run shows the whole session too.
     continuous(
-      (transcriptView(f.first.result, display) ?? assert.fail("no transcript view"))
+      (transcriptView(fixture.first.result, display) ?? assert.fail("no transcript view"))
         .render(120)
         .join("\n"),
     );
   } finally {
-    rmSync(f.directory, { recursive: true, force: true });
+    rmSync(fixture.directory, { recursive: true, force: true });
   }
 });
 
 test("session rows deduplicate saved results of the same run", () => {
-  const a = fakeRun("scout-12345678", "completed");
-  a.result.id = "run-a";
-  a.result.usage.cost = 0.02;
-  const duplicate = { ...a, result: { ...a.result } };
-  const rows = sessionRows([a, duplicate, fakeRun("scout-87654321")]);
+  const original = fakeRun("scout-12345678", "completed");
+  original.result.id = "run-original";
+  original.result.usage.cost = 0.02;
+  const duplicate = { ...original, result: { ...original.result } };
+  const rows = sessionRows([original, duplicate, fakeRun("scout-87654321")]);
   assert.equal(rows.length, 2);
   assert.equal(rows[0].result.usage.cost, 0.02);
-  assert.equal(a.result.usage.cost, 0.02);
+  assert.equal(original.result.usage.cost, 0.02);
 });
 
 test("unreadable and oversized history shows a visible warning", () => {
-  const f = fixture();
+  const fixture = createFixture();
   try {
     const registry = new RunRegistry();
-    registry.add(f.first);
+    registry.add(fixture.first);
     const overlay = view(registry, 40);
     overlay.handleInput("\r");
-    writeFileSync(f.path, " ".repeat(10 * 1024 * 1024 + 1));
+    writeFileSync(fixture.path, " ".repeat(10 * 1024 * 1024 + 1));
     assert.match(overlay.render(200).join("\n"), /Transcript unavailable: .*exceeds 10 MiB/u);
-    rmSync(f.path);
+    rmSync(fixture.path);
     assert.match(
       overlay.render(200).join("\n"),
       /Transcript unavailable: .*session file no longer exists/u,
     );
   } finally {
-    rmSync(f.directory, { recursive: true, force: true });
+    rmSync(fixture.directory, { recursive: true, force: true });
   }
 });

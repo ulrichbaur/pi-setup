@@ -18,7 +18,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 test("the limiter admits tasks in order once a slot frees", async () => {
   const limiter = new Limiter(2);
   const started: string[] = [];
-  const gates = { a: gate(), b: gate(), c: gate() };
+  const gates = { first: gate(), second: gate(), third: gate() };
   const task = (name: keyof typeof gates) =>
     limiter.run(async () => {
       started.push(name);
@@ -26,15 +26,15 @@ test("the limiter admits tasks in order once a slot frees", async () => {
       return name;
     });
 
-  const runs = [task("a"), task("b"), task("c")];
+  const runs = [task("first"), task("second"), task("third")];
   await tick();
-  assert.deepEqual(started, ["a", "b"]);
-  gates.b.open();
+  assert.deepEqual(started, ["first", "second"]);
+  gates.second.open();
   await tick();
-  assert.deepEqual(started, ["a", "b", "c"]);
-  gates.a.open();
-  gates.c.open();
-  assert.deepEqual(await Promise.all(runs), ["a", "b", "c"]);
+  assert.deepEqual(started, ["first", "second", "third"]);
+  gates.first.open();
+  gates.third.open();
+  assert.deepEqual(await Promise.all(runs), ["first", "second", "third"]);
 });
 
 test("an abort while waiting leaves the queue without a slot", async () => {

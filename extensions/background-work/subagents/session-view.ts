@@ -39,6 +39,6 @@ export function sessionRows(runs: SubagentRun[]): SubagentRun[] {
   });
 }
 
-export function sameSession(a: SubagentRun, b: SubagentRun): boolean {
-  return a.result.sessionId === b.result.sessionId;
+export function sameSession(first: SubagentRun, second: SubagentRun): boolean {
+  return first.result.sessionId === second.result.sessionId;
 }

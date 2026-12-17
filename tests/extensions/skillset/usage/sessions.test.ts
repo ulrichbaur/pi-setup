@@ -169,10 +169,10 @@ test(
   async () => {
     const directory = await mkdtemp(join(tmpdir(), "skill-cycle-"));
     try {
-      const a = join(directory, "a.jsonl");
-      const b = join(directory, "b.jsonl");
-      await saveSession(a, "a", [invocation], b);
-      await saveSession(b, "b", [invocation], a);
+      const firstFile = join(directory, "a.jsonl");
+      const secondFile = join(directory, "b.jsonl");
+      await saveSession(firstFile, "a", [invocation], secondFile);
+      await saveSession(secondFile, "b", [invocation], firstFile);
       const result = await collectSkillUsage(directory);
       assert.equal(result.sessionsAnalyzed, 2);
       assert.deepEqual(result.errors, []);

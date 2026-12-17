@@ -46,10 +46,12 @@ export async function sessionTasks(root: string, sessionId: string): Promise<Sna
       }),
   );
   rows.sort(
-    (a, b) =>
-      Number(active(b)) - Number(active(a)) ||
-      (b.job.finishedAt ?? b.job.createdAt).localeCompare(a.job.finishedAt ?? a.job.createdAt) ||
-      a.job.id.localeCompare(b.job.id),
+    (left, right) =>
+      Number(active(right)) - Number(active(left)) ||
+      (right.job.finishedAt ?? right.job.createdAt).localeCompare(
+        left.job.finishedAt ?? left.job.createdAt,
+      ) ||
+      left.job.id.localeCompare(right.job.id),
   );
   return { rows, errors: errors.toSorted() };
 }

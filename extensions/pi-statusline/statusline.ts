@@ -99,7 +99,7 @@ export function createStatuslineRuntime(
             lines.push(pad + quota);
           }
           const statuses = [...footerData.getExtensionStatuses()]
-            .toSorted(([a], [b]) => a.localeCompare(b))
+            .toSorted(([left], [right]) => left.localeCompare(right))
             .map(([, text]) => text.replaceAll(/\s+/gu, " ").trim())
             .filter(Boolean)
             // Statuses use "·" inside, so a different mark separates them.

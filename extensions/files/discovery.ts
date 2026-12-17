@@ -108,8 +108,8 @@ export async function discoverFiles(
       };
     });
   return files.toSorted(
-    (a, b) =>
-      Number(Boolean(b.status)) - Number(Boolean(a.status)) ||
-      a.displayPath.localeCompare(b.displayPath),
+    (left, right) =>
+      Number(Boolean(right.status)) - Number(Boolean(left.status)) ||
+      left.displayPath.localeCompare(right.displayPath),
   );
 }

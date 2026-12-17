@@ -71,7 +71,7 @@ export function buildSections(
   return {
     active: [...tasks, ...agents]
       .filter((item) => itemActive(item))
-      .toSorted((a, b) => startTime(b) - startTime(a)),
+      .toSorted((left, right) => startTime(right) - startTime(left)),
     shellHistory: tasks.filter((item) => !itemActive(item)),
     subagentHistory: agents.filter((item) => !itemActive(item)),
   };

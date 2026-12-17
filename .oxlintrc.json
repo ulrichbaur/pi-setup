@@ -48,6 +48,12 @@
     "curly": "error",
     "unicorn/no-await-expression-member": "error",
     "no-duplicate-imports": "error",
-    "prefer-destructuring": "error"
+    "prefer-destructuring": "error",
+    "id-length": [
+      "error",
+      {
+        "exceptions": ["_", "T", "i", "j", "m", "n", "t"]
+      }
+    ]
   }
 }

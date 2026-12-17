@@ -16,7 +16,9 @@ import { fakeTui, KEYS, plainTheme, QUESTIONS } from "../fakes.ts";
 function open() {
   const results: FormResult[] = [];
   const tui = fakeTui();
-  const form = new AskForm(tui, plainTheme, QUESTIONS, process.cwd(), (r) => results.push(r));
+  const form = new AskForm(tui, plainTheme, QUESTIONS, process.cwd(), (result) =>
+    results.push(result),
+  );
   form.focused = true;
   const press = (...keys: string[]) => {
     for (const key of keys) {

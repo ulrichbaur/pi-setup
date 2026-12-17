@@ -50,9 +50,11 @@ function increment(map: Map<number, number>, key: number): void {
 function callFormat(args: unknown): Format {
   const questions = isRecord(args) ? asArray(args.questions) : [];
   const old = questions.some(
-    (q) =>
-      isRecord(q) &&
-      ("id" in q || "prompt" in q || asArray(q.options).some((o) => isRecord(o) && "value" in o)),
+    (question) =>
+      isRecord(question) &&
+      ("id" in question ||
+        "prompt" in question ||
+        asArray(question.options).some((option) => isRecord(option) && "value" in option)),
   );
   return old ? "pi-ask" : "current";
 }
@@ -60,22 +62,22 @@ function callFormat(args: unknown): Format {
 function hasComment(format: Format, details: Record<string, unknown>): boolean {
   if (format === "current") {
     return asArray(details.answers).some(
-      (a) => isRecord(a) && typeof a.comment === "string" && a.comment !== "",
+      (answer) => isRecord(answer) && typeof answer.comment === "string" && answer.comment !== "",
     );
   }
   const answers = isRecord(details.answers) ? Object.values(details.answers) : [];
   return answers.some(
-    (a) =>
-      isRecord(a) &&
-      (Boolean(a.customText) ||
-        Boolean(a.note) ||
-        (isRecord(a.optionNotes) && Object.keys(a.optionNotes).length > 0)),
+    (answer) =>
+      isRecord(answer) &&
+      (Boolean(answer.customText) ||
+        Boolean(answer.note) ||
+        (isRecord(answer.optionNotes) && Object.keys(answer.optionNotes).length > 0)),
   );
 }
 
 function resultText(message: Record<string, unknown>): string {
   return asArray(message.content)
-    .map((c) => (isRecord(c) && typeof c.text === "string" ? c.text : ""))
+    .map((part) => (isRecord(part) && typeof part.text === "string" ? part.text : ""))
     .join("\n");
 }
 
@@ -130,12 +132,15 @@ async function collect(dir: string, since: string | undefined): Promise<Record<F
           }
           const format = callFormat(part.arguments);
           callFormats.set(String(part.id), format);
-          const c = counts[format];
+          const formatCounts = counts[format];
           const questions = isRecord(part.arguments) ? asArray(part.arguments.questions) : [];
-          c.forms++;
-          increment(c.questionsPerForm, questions.length);
-          for (const q of questions) {
-            increment(c.optionsPerQuestion, isRecord(q) ? asArray(q.options).length : 0);
+          formatCounts.forms++;
+          increment(formatCounts.questionsPerForm, questions.length);
+          for (const question of questions) {
+            increment(
+              formatCounts.optionsPerQuestion,
+              isRecord(question) ? asArray(question.options).length : 0,
+            );
           }
         }
       }
@@ -145,20 +150,20 @@ async function collect(dir: string, since: string | undefined): Promise<Record<F
         if (!format) {
           continue;
         }
-        const c = counts[format];
+        const formatCounts = counts[format];
         const details = isRecord(message.details) ? message.details : {};
         if (message.isError === true) {
           if (resultText(message).startsWith("No form shown")) {
-            c.blocked++;
+            formatCounts.blocked++;
           } else {
-            c.otherErrors++;
+            formatCounts.otherErrors++;
           }
         } else if (details.cancelled === true) {
-          c.cancelled++;
+          formatCounts.cancelled++;
         } else {
-          c.submitted++;
+          formatCounts.submitted++;
           if (hasComment(format, details)) {
-            c.withComment++;
+            formatCounts.withComment++;
           }
         }
       }
@@ -169,7 +174,7 @@ async function collect(dir: string, since: string | undefined): Promise<Record<F
 
 function distribution(map: Map<number, number>): string {
   return [...map.entries()]
-    .toSorted(([a], [b]) => a - b)
+    .toSorted(([left], [right]) => left - right)
     .map(([key, value]) => `${key}: ${value}`)
     .join(", ");
 }
@@ -178,21 +183,21 @@ function percent(part: number, whole: number): string {
   return whole === 0 ? "n/a" : `${Math.round((part / whole) * 100)}%`;
 }
 
-function report(format: Format, c: Counts): void {
+function report(format: Format, counts: Counts): void {
   console.log(`${format} format`);
-  if (c.forms === 0) {
+  if (counts.forms === 0) {
     console.log("  no calls\n");
     return;
   }
-  const single = c.questionsPerForm.get(1) ?? 0;
-  console.log(`  calls: ${c.forms}`);
-  console.log(`  forms with one question: ${single} (${percent(single, c.forms)})`);
-  console.log(`  questions per form: ${distribution(c.questionsPerForm)}`);
-  console.log(`  options per question: ${distribution(c.optionsPerQuestion)}`);
+  const single = counts.questionsPerForm.get(1) ?? 0;
+  console.log(`  calls: ${counts.forms}`);
+  console.log(`  forms with one question: ${single} (${percent(single, counts.forms)})`);
+  console.log(`  questions per form: ${distribution(counts.questionsPerForm)}`);
+  console.log(`  options per question: ${distribution(counts.optionsPerQuestion)}`);
   console.log(
-    `  submitted: ${c.submitted}, with a comment: ${c.withComment}, cancelled: ${c.cancelled}`,
+    `  submitted: ${counts.submitted}, with a comment: ${counts.withComment}, cancelled: ${counts.cancelled}`,
   );
-  console.log(`  blocked: ${c.blocked}, other errors: ${c.otherErrors}\n`);
+  console.log(`  blocked: ${counts.blocked}, other errors: ${counts.otherErrors}\n`);
 }
 
 const { values, positionals } = parseArgs({

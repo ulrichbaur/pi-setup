@@ -23,14 +23,14 @@ const entry = (data: unknown, customType = USAGE_ENTRY_TYPE) => ({
 
 test("a branch gives each run's newest recorded usage", () => {
   const usages = branchUsage([
-    entry({ id: "a", usage: usage(0.01, 1) }),
+    entry({ id: "run-a", usage: usage(0.01, 1) }),
     { type: "message", message: { role: "user", content: "go" } },
-    entry({ id: "b", usage: usage(0.5, 1) }),
-    entry({ id: "a", usage: usage(0.03, 2) }),
+    entry({ id: "run-b", usage: usage(0.5, 1) }),
+    entry({ id: "run-a", usage: usage(0.03, 2) }),
   ]);
   assert.deepEqual(Object.fromEntries(usages), {
-    a: usage(0.03, 2),
-    b: usage(0.5, 1),
+    "run-a": usage(0.03, 2),
+    "run-b": usage(0.5, 1),
   });
 });
 
