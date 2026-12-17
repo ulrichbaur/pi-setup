@@ -33,6 +33,11 @@ import { applyTranscriptEvent, contentText, emptyTranscript } from "./transcript
 import type { AgentDefinition, AgentResult, ToolEvent } from "./types.ts";
 import { addUsage, emptyUsage } from "./usage.ts";
 
+const MAX_ARGS_CHARS = 100;
+const MAX_RECENT_TOOLS = 20;
+/** How much of a run's latest message, output, or error a preview keeps. */
+export const PREVIEW_CHARS = 240;
+
 function resolvePiInvocation(args: string[]): {
   command: string;
   args: string[];
@@ -78,10 +83,10 @@ function toolArgsPreview(args: unknown): string {
   }
   for (const key of ["command", "path", "query", "url", "pattern"]) {
     if (typeof args[key] === "string") {
-      return String(args[key]).slice(0, 100);
+      return String(args[key]).slice(0, MAX_ARGS_CHARS);
     }
   }
-  return JSON.stringify(args).slice(0, 100);
+  return JSON.stringify(args).slice(0, MAX_ARGS_CHARS);
 }
 
 // By call id: a model can run several tools at once.
@@ -115,7 +120,7 @@ export function applyEvent(result: AgentResult, event: RpcRecord): void {
     if (tool) {
       running?.delete(callId);
       result.progress.recentTools.push(tool);
-      result.progress.recentTools = result.progress.recentTools.slice(-20);
+      result.progress.recentTools = result.progress.recentTools.slice(-MAX_RECENT_TOOLS);
     }
     if (
       event.toolName === "ask_parent" &&
@@ -162,7 +167,7 @@ export function applyEvent(result: AgentResult, event: RpcRecord): void {
       .replaceAll(/```[\s\S]*?```/gu, "")
       .replaceAll(/\s+/gu, " ")
       .trim()
-      .slice(0, 240);
+      .slice(0, PREVIEW_CHARS);
   }
 }
 

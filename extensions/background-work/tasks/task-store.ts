@@ -3,7 +3,12 @@ import { type FileHandle, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
+import { BYTES_PER_KIB } from "../../../lib/units.ts";
 import { isJobId, type Job, type JobState, readJob, saveJob, sessionDir } from "./runner.ts";
+
+/** The byte value of "\n". */
+export const NEWLINE = 10;
+const LOG_PAGE_KIB = 64;
 
 export interface TaskRow {
   job: Job;
@@ -162,7 +167,7 @@ export function terminalText(text: string): string {
   );
 }
 
-export const LOG_PAGE_BYTES = 64 * 1024;
+export const LOG_PAGE_BYTES = LOG_PAGE_KIB * BYTES_PER_KIB;
 export type LogPage = {
   start: number;
   end: number;
@@ -212,7 +217,7 @@ export class LogLineIndex {
       }
       let { newlines } = point;
       for (let i = 0; i < bytesRead; i++) {
-        if (bytes[i] === 10) {
+        if (bytes[i] === NEWLINE) {
           newlines++;
         }
       }
@@ -266,13 +271,13 @@ export async function readLogPage(
     bytes = bytes.subarray(0, bytesRead);
     let end = start + bytesRead;
     if (forward && end < size) {
-      const newline = bytes.lastIndexOf(10);
+      const newline = bytes.lastIndexOf(NEWLINE);
       if (newline !== -1) {
         bytes = bytes.subarray(0, newline + 1);
         end = start + bytes.length;
       }
     } else if (!forward && start > 0) {
-      const newline = bytes.indexOf(10);
+      const newline = bytes.indexOf(NEWLINE);
       if (newline !== -1 && newline + 1 < bytes.length) {
         start += newline + 1;
         bytes = bytes.subarray(newline + 1);
@@ -289,7 +294,7 @@ export async function readLogPage(
     const checkpoint = await index.countTo(file, start);
     const firstLine = checkpoint.newlines + 1;
     const tail = await index.countTo(file, size);
-    const totalLines = tail.newlines + (tail.offset && tail.lastByte !== 10 ? 1 : 0);
+    const totalLines = tail.newlines + (tail.offset && tail.lastByte !== NEWLINE ? 1 : 0);
     return { start, end, size, firstLine, totalLines, lines };
   } finally {
     await file.close();

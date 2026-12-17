@@ -17,6 +17,14 @@ import {
   terminalText,
 } from "./task-store.ts";
 
+// The layout until the first render.
+const INITIAL_LOG_ROWS = 12;
+const INITIAL_HEIGHT = 19;
+const LINES_BESIDES_COMMAND = 5;
+const LINES_BESIDES_LOG = 6;
+/** The border and padding on both sides of the pane. */
+const FRAME_WIDTH = 4;
+
 export function taskStatusLabel({ state, job }: TaskRow): string {
   const result = exitResult(job);
   switch (state) {
@@ -72,7 +80,7 @@ export class TaskDetail implements DetailPane {
   private row: TaskRow;
   private commandOffset?: number;
   private commandScroll = 0;
-  private logRows = 12;
+  private logRows = INITIAL_LOG_ROWS;
   private readonly viewport = new LogViewport((text, query) => this.highlight(text, query));
   private searchInput?: Input;
   private searchDirection: 1 | -1 = 1;
@@ -86,7 +94,7 @@ export class TaskDetail implements DetailPane {
   private logBusy = false;
   private stopBusy = false;
   private closed = false;
-  private height = 19;
+  private height = INITIAL_HEIGHT;
   private readonly tui: TUI;
   private readonly theme: Theme;
   private readonly keys: KeybindingsManager;
@@ -219,8 +227,12 @@ export class TaskDetail implements DetailPane {
     return line.split(query).join(this.theme.inverse(query));
   }
 
+  private searchPrompt(): string {
+    return this.searchDirection === 1 ? "Search: " : "Search backward: ";
+  }
+
   private commandHeight(): number {
-    return Math.max(1, this.height - 5);
+    return Math.max(1, this.height - LINES_BESIDES_COMMAND);
   }
 
   handleInput(data: string): "back" | "handled" {
@@ -318,7 +330,7 @@ export class TaskDetail implements DetailPane {
             .split("\n")
             .map((line) => terminalText(line))
             .join("\n")}`,
-          Math.max(1, width - 4),
+          Math.max(1, width - FRAME_WIDTH),
         )
       : [`Command: ${terminalText(job.command)}`];
     const commandHeight = this.commandHeight();
@@ -331,8 +343,8 @@ export class TaskDetail implements DetailPane {
       ...command.slice(commandOffset, commandOffset + commandHeight),
       `Log: …/${terminalText(join(basename(dirname(row.dir)), job.id, "output.log"))}`,
     );
-    this.logRows = Math.max(0, height - 6 - command.length);
-    this.viewport.layout(width - 4, this.logRows, this.logQuery());
+    this.logRows = Math.max(0, height - LINES_BESIDES_LOG - command.length);
+    this.viewport.layout(width - FRAME_WIDTH, this.logRows, this.logQuery());
     const { page } = this.viewport;
     const position = this.viewport.following ? "following" : "paused";
     const searchStatus = this.searchStatus && !this.searchInput ? ` · ${this.searchStatus}` : "";
@@ -367,7 +379,7 @@ export class TaskDetail implements DetailPane {
     return view(
       lines,
       this.searchInput
-        ? `${this.searchDirection === 1 ? "Search: " : "Search backward: "}${this.searchInput.render(Math.max(1, width - (this.searchDirection === 1 ? 12 : 21)))[0] ?? ""}`
+        ? `${this.searchPrompt()}${this.searchInput.render(Math.max(1, width - FRAME_WIDTH - this.searchPrompt().length))[0] ?? ""}`
         : this.theme.fg(
             "dim",
             `${expanded ? "c collapse command" : "c full command"} · ${this.viewport.wrapping ? "w unwrap" : "w wrap"} · /? search${this.searchQuery ? " · n/N match" : ""} · ↑↓ scroll · End follow${stop} · Esc back`,

@@ -5,6 +5,8 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { readJob, saveJob } from "./runner.ts";
 
+const OWNER_READ_WRITE = 0o600;
+
 export type WorkerEvent =
   | { type: "started" }
   | { type: "exited"; exitCode: number | null; signal: NodeJS.Signals | null }
@@ -135,7 +137,7 @@ function run(dir: string, graceMs: number): void {
   });
 
   try {
-    const output = openSync(join(dir, "output.log"), "a", 0o600);
+    const output = openSync(join(dir, "output.log"), "a", OWNER_READ_WRITE);
     try {
       const shell = spawn("/bin/sh", ["-c", job.command], {
         cwd: job.cwd,
@@ -167,4 +169,5 @@ function graceArgument(value: string | undefined): number {
     : DEFAULT_STOP_GRACE_MS;
 }
 
-run(process.argv[2], graceArgument(process.argv[3]));
+const [, , dirArgument, graceText] = process.argv;
+run(dirArgument, graceArgument(graceText));

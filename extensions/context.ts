@@ -6,6 +6,24 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
+/**
+ * A rough estimate that splits the context into categories.
+ * Pi's token count, when it has one, sets the total.
+ */
+const CHARS_PER_TOKEN = 4;
+const MIN_GRID_ROWS = 6;
+const MAX_GRID_ROWS = 10;
+const WIDTH_PER_GRID_ROW = 10;
+const MIN_OVERLAY_WIDTH = 4;
+const MIN_TWO_COLUMN_WIDTH = 72;
+/** The space between the two legend columns. */
+const COLUMN_GAP = "  ";
+const COST_DECIMALS = 4;
+const COMPACT_PERCENT = 80;
+const URGENT_COMPACT_PERCENT = 95;
+/** A tool whose output fills this share of the window gets its own suggestion. */
+const LARGE_TOOL_SHARE = 0.2;
+
 const IMAGE_TOKEN_ESTIMATE = 1600;
 const TOOL_COLORS: ThemeColor[] = [
   "syntaxFunction",
@@ -42,7 +60,7 @@ export interface ContextBreakdown {
 }
 
 function estimateStringTokens(text: string): number {
-  return Math.ceil(text.length / 4);
+  return Math.ceil(text.length / CHARS_PER_TOKEN);
 }
 
 function estimateContentTokens(content: string | { type: string; text?: string }[]): number {
@@ -236,7 +254,10 @@ function contextCell(category: ContextCategory, theme: Theme): string {
 
 function renderGrid(breakdown: ContextBreakdown, width: number, theme: Theme): string[] {
   const columns = Math.max(1, Math.floor(width / 2));
-  const rows = Math.min(10, Math.max(6, Math.floor(width / 10)));
+  const rows = Math.min(
+    MAX_GRID_ROWS,
+    Math.max(MIN_GRID_ROWS, Math.floor(width / WIDTH_PER_GRID_ROW)),
+  );
   const cellCount = columns * rows;
   const tokenTotal = Math.max(1, breakdown.contextWindow);
   const cells: string[] = [];
@@ -275,7 +296,7 @@ export function renderContextOverlay(
   theme: Theme,
   width: number,
 ): string[] {
-  if (width < 4) {
+  if (width < MIN_OVERLAY_WIDTH) {
     return [truncateToWidth("Context", width, "")];
   }
   const innerWidth = width - 2;
@@ -306,8 +327,10 @@ export function renderContextOverlay(
   lines.push(row(), rule(), row());
 
   const legend = breakdown.categories.filter((category) => category.tokens > 0);
-  const twoColumns = innerWidth >= 72;
-  const columnWidth = twoColumns ? Math.floor((innerWidth - 3) / 2) : innerWidth - 1;
+  const twoColumns = innerWidth >= MIN_TWO_COLUMN_WIDTH;
+  const columnWidth = twoColumns
+    ? Math.floor((innerWidth - 1 - COLUMN_GAP.length) / 2)
+    : innerWidth - 1;
   const legendEntry = (category: ContextCategory): string => {
     const percentage = ((category.tokens / breakdown.contextWindow) * 100).toFixed(1);
     const text = `${contextCell(category, theme)} ${theme.fg(category.color, category.label)} ${theme.fg("dim", `${formatTokens(category.tokens)} (${percentage}%)`)}`;
@@ -317,7 +340,7 @@ export function renderContextOverlay(
   for (let index = 0; index < legend.length; index += twoColumns ? 2 : 1) {
     const left = legendEntry(legend[index]);
     const right = twoColumns && legend[index + 1] ? legendEntry(legend[index + 1]) : "";
-    lines.push(row(`${left}${twoColumns ? `  ${right}` : ""}`));
+    lines.push(row(`${left}${twoColumns ? `${COLUMN_GAP}${right}` : ""}`));
   }
 
   lines.push(row(), rule(), row(), row(theme.bold(theme.fg("accent", "Session Stats"))));
@@ -327,7 +350,7 @@ export function renderContextOverlay(
     `Messages: ${breakdown.messageCount}`,
     `Cache read: ${formatTokens(breakdown.cacheRead)}`,
     `Cache write: ${formatTokens(breakdown.cacheWrite)}`,
-    `Cost: $${breakdown.totalCost.toFixed(4)}`,
+    `Cost: $${breakdown.totalCost.toFixed(COST_DECIMALS)}`,
   ];
   let current = "";
   for (const stat of stats) {
@@ -344,16 +367,16 @@ export function renderContextOverlay(
   }
 
   const suggestions: string[] = [];
-  if (breakdown.percent !== null && breakdown.percent > 80) {
+  if (breakdown.percent !== null && breakdown.percent > COMPACT_PERCENT) {
     suggestions.push("Context usage is above 80%. Consider /compact.");
   }
-  if (breakdown.percent !== null && breakdown.percent > 95) {
+  if (breakdown.percent !== null && breakdown.percent > URGENT_COMPACT_PERCENT) {
     suggestions.push("Context is near its limit. Compaction is strongly recommended.");
   }
   const [biggestTool] = breakdown.categories
     .filter((category) => category.key.startsWith("tool:"))
     .toSorted((left, right) => right.tokens - left.tokens);
-  if (biggestTool && biggestTool.tokens > breakdown.contextWindow * 0.2) {
+  if (biggestTool && biggestTool.tokens > breakdown.contextWindow * LARGE_TOOL_SHARE) {
     const percentage = ((biggestTool.tokens / breakdown.contextWindow) * 100).toFixed(0);
     suggestions.push(
       `${biggestTool.label} uses ${percentage}% of context. Consider summarizing large outputs.`,

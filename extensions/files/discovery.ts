@@ -6,6 +6,9 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { PickerFile } from "./picker.ts";
 import { formatDisplayPath, parseGitStatusOutput } from "./utils.ts";
 
+/** Git exits with this code on fatal errors, such as a directory outside a repository. */
+const GIT_FATAL_EXIT = 128;
+
 /** Includes file symlinks by their own path, without traversing directory links. */
 async function isFile(file: string, deleted = false): Promise<boolean> {
   try {
@@ -87,7 +90,7 @@ export async function discoverFiles(
       ]),
     ];
   } else {
-    if (root.code !== 128 || !/not a git repository/iu.test(root.stderr)) {
+    if (root.code !== GIT_FATAL_EXIT || !/not a git repository/iu.test(root.stderr)) {
       throw new Error(
         `Git discovery failed in ${cwd}: ${root.stderr.trim() || `exit ${root.code}`}`,
       );

@@ -6,6 +6,10 @@ import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
 import { isRecord } from "../../../lib/is-record.ts";
+import { MS_PER_DAY } from "../../../lib/units.ts";
+
+/** Four random bytes give the eight hex digits of a session ID. */
+const ID_BYTES = 4;
 
 // Kept apart from Pi's default session directory, so subagent sessions stay
 // out of /resume and out of the skillset history.
@@ -14,7 +18,6 @@ export const SESSIONS_DIR = join(getAgentDir(), "subagents", "sessions");
 export const AGENT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/u;
 const SESSION_ID_PATTERN = /^([A-Za-z0-9][A-Za-z0-9_-]*)-[0-9a-f]{8}$/u;
 const NAME_TASK_LENGTH = 60;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SessionTarget =
   | { kind: "new"; id: string; name: string }
@@ -22,7 +25,7 @@ export type SessionTarget =
 
 export function newSessionId(
   agent: string,
-  random: () => string = () => randomBytes(4).toString("hex"),
+  random: () => string = () => randomBytes(ID_BYTES).toString("hex"),
 ): string {
   return `${agent}-${random()}`;
 }
@@ -94,7 +97,7 @@ export async function pruneSessions(
       .map(async (name) => {
         const path = join(directory, name);
         const { mtimeMs } = await stat(path);
-        if (now - mtimeMs <= maxAgeDays * DAY_MS) {
+        if (now - mtimeMs <= maxAgeDays * MS_PER_DAY) {
           return false;
         }
         await rm(path, { force: true });

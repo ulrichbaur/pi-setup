@@ -2,17 +2,21 @@ import { type ExtensionContext, getMarkdownTheme } from "@earendil-works/pi-codi
 import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 
 import { formatCost } from "../../../lib/subagent-cost.ts";
+import { MS_PER_MINUTE, MS_PER_SECOND } from "../../../lib/units.ts";
 import { type TranscriptDisplay, transcriptView } from "./transcript-view.ts";
 import type { AgentResult, SubagentDetails } from "./types.ts";
+
+const TASK_PREVIEW_CHARS = 160;
+const RECENT_TOOLS_SHOWN = 5;
 
 function formatTokens(value: number): string {
   return value < 1000 ? String(value) : `${(value / 1000).toFixed(1)}k`;
 }
 
 function formatDuration(milliseconds: number): string {
-  return milliseconds < 60_000
-    ? `${(milliseconds / 1000).toFixed(1)}s`
-    : `${Math.floor(milliseconds / 60_000)}m ${Math.floor((milliseconds % 60_000) / 1000)}s`;
+  return milliseconds < MS_PER_MINUTE
+    ? `${(milliseconds / MS_PER_SECOND).toFixed(1)}s`
+    : `${Math.floor(milliseconds / MS_PER_MINUTE)}m ${Math.floor((milliseconds % MS_PER_MINUTE) / MS_PER_SECOND)}s`;
 }
 
 export type Theme = ExtensionContext["ui"]["theme"];
@@ -70,7 +74,9 @@ function renderAgent(
       0,
     ),
   );
-  const task = expanded ? result.task : result.task.replaceAll(/\s+/gu, " ").slice(0, 160);
+  const task = expanded
+    ? result.task
+    : result.task.replaceAll(/\s+/gu, " ").slice(0, TASK_PREVIEW_CHARS);
 
   if (expanded) {
     let transcript: Container | undefined;
@@ -94,7 +100,9 @@ function renderAgent(
   }
   container.addChild(new Text(theme.fg("dim", `Task: ${task}`), 0, 0));
 
-  const tools = expanded ? result.progress.recentTools : result.progress.recentTools.slice(-5);
+  const tools = expanded
+    ? result.progress.recentTools
+    : result.progress.recentTools.slice(-RECENT_TOOLS_SHOWN);
   for (const tool of tools) {
     container.addChild(new Text(theme.fg("muted", `  ${tool.tool}: ${tool.args}`), 0, 0));
   }
@@ -226,7 +234,10 @@ export function renderDetails(
       );
       container.addChild(
         new Text(
-          theme.fg("dim", `Task: ${result.task.replaceAll(/\s+/gu, " ").slice(0, 160)}`),
+          theme.fg(
+            "dim",
+            `Task: ${result.task.replaceAll(/\s+/gu, " ").slice(0, TASK_PREVIEW_CHARS)}`,
+          ),
           0,
           0,
         ),

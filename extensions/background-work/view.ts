@@ -19,6 +19,15 @@ import type { JobRegistry } from "./tasks/registry.ts";
 import { canStop, requestStop, TaskDetail } from "./tasks/task-detail.ts";
 import { displayJobId, terminalText } from "./tasks/task-store.ts";
 
+const MIN_HEIGHT = 6;
+const PAGE_STEP = 8;
+/** The longer of the item kinds, "agent" and "task". */
+const KIND_WIDTH = "agent".length;
+const MAX_ID_WIDTH = 24;
+const MAX_STATUS_WIDTH = 32;
+/** The border and padding on both sides of the pane. */
+const FRAME_WIDTH = 4;
+
 const HEIGHT_FRACTION = 0.85;
 const TICK_MS = 600;
 
@@ -187,7 +196,7 @@ export class BackgroundView {
   }
 
   private height(): number {
-    return Math.max(6, Math.floor(this.tui.terminal.rows * HEIGHT_FRACTION));
+    return Math.max(MIN_HEIGHT, Math.floor(this.tui.terminal.rows * HEIGHT_FRACTION));
   }
 
   handleInput(data: string): void {
@@ -218,9 +227,9 @@ export class BackgroundView {
     } else if (up || down || pageUp || pageDown) {
       let step = 1;
       if (pageUp) {
-        step = -8;
+        step = -PAGE_STEP;
       } else if (pageDown) {
-        step = 8;
+        step = PAGE_STEP;
       } else if (up) {
         step = -1;
       }
@@ -236,7 +245,7 @@ export class BackgroundView {
     const accent = (text: string) => (selected ? this.theme.fg("accent", text) : text);
     const statusText = status.text.padEnd(widths.status);
     return [
-      accent(`${selected ? ">" : " "} ${item.kind.padEnd(5)}`),
+      accent(`${selected ? ">" : " "} ${item.kind.padEnd(KIND_WIDTH)}`),
       accent(item.shortId.padEnd(widths.id)),
       this.theme.fg(status.tone, statusText),
       accent(itemTitle(item)),
@@ -250,8 +259,11 @@ export class BackgroundView {
       this.selected = items[0]?.key;
     }
     const widths = {
-      id: Math.min(24, Math.max(0, ...items.map((item) => item.shortId.length))),
-      status: Math.min(32, Math.max(0, ...items.map((item) => itemStatus(item).text.length))),
+      id: Math.min(MAX_ID_WIDTH, Math.max(0, ...items.map((item) => item.shortId.length))),
+      status: Math.min(
+        MAX_STATUS_WIDTH,
+        Math.max(0, ...items.map((item) => itemStatus(item).text.length)),
+      ),
     };
     const body: string[] = [];
     let selectedLine = 0;
@@ -306,7 +318,7 @@ export class BackgroundView {
     } else if (!notice && unreadable) {
       notice = { text: unreadable, error: true };
     }
-    if (width < 5) {
+    if (width <= FRAME_WIDTH) {
       return [...lines, hint].slice(0, height).map((line) => truncateToWidth(line, width));
     }
     const footer = notice
@@ -317,7 +329,7 @@ export class BackgroundView {
     while (content.length < bodyHeight) {
       content.push("");
     }
-    const innerWidth = width - 4;
+    const innerWidth = width - FRAME_WIDTH;
     const border = (text: string) => this.theme.fg("borderMuted", text);
     const horizontal = "─".repeat(width - 2);
     return [

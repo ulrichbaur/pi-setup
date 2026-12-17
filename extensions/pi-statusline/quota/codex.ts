@@ -1,7 +1,17 @@
 /** Fetches Codex usage with Pi credentials and normalizes its rate-limit response. */
 
 import { isRecord } from "../../../lib/is-record.ts";
+import {
+  MS_PER_SECOND,
+  SECONDS_PER_DAY,
+  SECONDS_PER_HOUR,
+  SECONDS_PER_MINUTE,
+} from "../../../lib/units.ts";
 import type { QuotaAdapter, QuotaStatus, QuotaWindow } from "./types.ts";
+
+const HTTP_UNAUTHORIZED = 401;
+/** Epoch seconds stay below this until the year 5138; epoch milliseconds passed it in 1973. */
+const EPOCH_MS_THRESHOLD = 100_000_000_000;
 
 // Codex has used both paths; try each so a backend migration does not remove the quota line.
 const CODEX_USAGE_URLS = [
@@ -59,7 +69,7 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
         const response = await fetch(url, { headers, signal: ctx.signal });
         if (!response.ok) {
           lastStatus = response.status;
-          rejected ||= response.status === 401;
+          rejected ||= response.status === HTTP_UNAUTHORIZED;
           continue;
         }
         // A parse error quotes the body, so replace it with a fixed message.
@@ -124,7 +134,8 @@ function normalizeWindow(
     label,
     percentRemaining,
     precision,
-    resetsAt: resetSeconds === undefined ? undefined : new Date(Date.now() + resetSeconds * 1000),
+    resetsAt:
+      resetSeconds === undefined ? undefined : new Date(Date.now() + resetSeconds * MS_PER_SECOND),
   };
 }
 
@@ -135,13 +146,13 @@ function windowLabel(window: UsageWindow | null | undefined, fallback: "5h" | "7
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
     return fallback;
   }
-  if (seconds % 86_400 === 0) {
-    return `${seconds / 86_400}d`;
+  if (seconds % SECONDS_PER_DAY === 0) {
+    return `${seconds / SECONDS_PER_DAY}d`;
   }
-  if (seconds % 3600 === 0) {
-    return `${seconds / 3600}h`;
+  if (seconds % SECONDS_PER_HOUR === 0) {
+    return `${seconds / SECONDS_PER_HOUR}h`;
   }
-  return `${Math.round(seconds / 60)}m`;
+  return `${Math.round(seconds / SECONDS_PER_MINUTE)}m`;
 }
 
 function decimalPlacesOf(value: number): number {
@@ -161,8 +172,8 @@ function getResetSeconds(window: UsageWindow | null | undefined): number | undef
   }
   // The endpoint has returned both epoch seconds and milliseconds.
   const resetAtSeconds =
-    window.reset_at > 100_000_000_000 ? window.reset_at / 1000 : window.reset_at;
-  return Math.max(0, resetAtSeconds - Date.now() / 1000);
+    window.reset_at > EPOCH_MS_THRESHOLD ? window.reset_at / MS_PER_SECOND : window.reset_at;
+  return Math.max(0, resetAtSeconds - Date.now() / MS_PER_SECOND);
 }
 
 // The Codex API requires the ChatGPT account ID, which the registry token embeds in its JWT payload.

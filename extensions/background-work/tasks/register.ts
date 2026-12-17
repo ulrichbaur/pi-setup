@@ -3,6 +3,7 @@ import { join, resolve, sep } from "node:path";
 import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
+import { MS_PER_SECOND } from "../../../lib/units.ts";
 import { watchTaskFooter } from "./footer.ts";
 import { sendTaskNotice } from "./notices.ts";
 import { handOver, type JobRegistry, takeOver } from "./registry.ts";
@@ -112,7 +113,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   pi.registerTool({
     name: "task_stop",
     label: "Stop background task",
-    description: `Stop a background job of this session by job ID or unique prefix. Waits up to ${STOP_WAIT_MS / 1000} seconds for the job to end and reports its final state.`,
+    description: `Stop a background job of this session by job ID or unique prefix. Waits up to ${STOP_WAIT_MS / MS_PER_SECOND} seconds for the job to end and reports its final state.`,
     promptSnippet: "Stop a background shell command started with task_start",
     parameters: Type.Object(
       {

@@ -6,6 +6,8 @@ import type { RpcCommand } from "@earendil-works/pi-coding-agent";
 
 import { isRecord } from "../../../lib/is-record.ts";
 
+const DEFAULT_GRACE_MS = 3000;
+
 /** A stdout record other than a command response. */
 export type RpcRecord = Record<string, unknown>;
 
@@ -116,7 +118,7 @@ export class RpcChild {
     });
   }
 
-  async abort(graceMs = 3000): Promise<number> {
+  async abort(graceMs = DEFAULT_GRACE_MS): Promise<number> {
     await Promise.race([
       this.send({ type: "abort" }).catch(() => undefined),
       this.exited,
@@ -129,7 +131,7 @@ export class RpcChild {
    * Closes stdin so Pi shuts down and saves its session. Sends SIGTERM after
    * the grace period and SIGKILL after twice that.
    */
-  async close(graceMs = 3000): Promise<number> {
+  async close(graceMs = DEFAULT_GRACE_MS): Promise<number> {
     this.child.stdin.end();
     const force = (signal: NodeJS.Signals) => {
       this.forcedSignal = signal;

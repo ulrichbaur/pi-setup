@@ -5,6 +5,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { exitResult } from "./status.ts";
 import { type TaskRow, terminalText } from "./task-store.ts";
 
+const MAX_LABEL_CHARS = 120;
+
 export const NOTICE_TYPE = "background-task-completion";
 
 function outcome({ job, state }: TaskRow): string {
@@ -30,7 +32,7 @@ function outcome({ job, state }: TaskRow): string {
 /** The notice for one job, ending with the tail of its log. */
 export function noticeText(row: TaskRow, shortId: string, tail: string): string {
   const { job, dir } = row;
-  const label = job.label && terminalText(job.label).trim().slice(0, 120);
+  const label = job.label && terminalText(job.label).trim().slice(0, MAX_LABEL_CHARS);
   const exit = exitResult(job);
   return [
     `Background task${label ? ` (${label})` : ""} ${outcome(row)}${exit ? ` · ${exit}` : ""}.`,

@@ -1,7 +1,16 @@
 /** Converts session and quota data into the ANSI-styled statusline footer. */
 
 import { formatCost } from "../../lib/subagent-cost.ts";
+import {
+  MS_PER_SECOND,
+  SECONDS_PER_DAY,
+  SECONDS_PER_HOUR,
+  SECONDS_PER_MINUTE,
+} from "../../lib/units.ts";
 import type { QuotaStatus, QuotaWindow } from "./quota/types.ts";
+
+const WARNING_PERCENT = 60;
+const ERROR_PERCENT = 85;
 
 // ─── styling ────────────────────────────────────────────────────────────────
 
@@ -15,10 +24,10 @@ export type StatuslineStyles = {
 
 // Reserve warning colors for the final 40% and 15% of available capacity.
 function fillStyle(percent: number, styles: StatuslineStyles) {
-  if (percent < 60) {
+  if (percent < WARNING_PERCENT) {
     return styles.success;
   }
-  if (percent < 85) {
+  if (percent < ERROR_PERCENT) {
     return styles.warning;
   }
   return styles.error;
@@ -133,11 +142,11 @@ function formatQuotaWindow(window: QuotaWindow, styles: StatuslineStyles): strin
 
 // Round to seconds so countdowns do not imply sub-second precision.
 function formatResetCountdown(resetsAt: Date): string {
-  const totalSeconds = Math.max(0, Math.round((resetsAt.getTime() - Date.now()) / 1000));
-  const days = Math.floor(totalSeconds / 86_400);
-  const hours = Math.floor((totalSeconds % 86_400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
+  const totalSeconds = Math.max(0, Math.round((resetsAt.getTime() - Date.now()) / MS_PER_SECOND));
+  const days = Math.floor(totalSeconds / SECONDS_PER_DAY);
+  const hours = Math.floor((totalSeconds % SECONDS_PER_DAY) / SECONDS_PER_HOUR);
+  const minutes = Math.floor((totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE);
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
   if (days > 0) {
     return `${days}d${hours}h`;
   }

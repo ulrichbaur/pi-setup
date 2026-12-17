@@ -1,6 +1,8 @@
 import { DynamicBorder, type ExtensionContext, type Skill } from "@earendil-works/pi-coding-agent";
 import { Container, Input, type SelectItem, SelectList, Text } from "@earendil-works/pi-tui";
 
+const MAX_VISIBLE_ITEMS = 12;
+
 /** Shows Pi's effective skill list and returns the selected skill. */
 export async function showSkillPalette(
   skills: Skill[],
@@ -25,13 +27,17 @@ export async function showSkillPalette(
     container.addChild(search);
 
     const createList = (visibleItems: SelectItem[]) => {
-      const nextList = new SelectList(visibleItems, Math.min(visibleItems.length, 12), {
-        selectedPrefix: (text) => theme.fg("accent", text),
-        selectedText: (text) => theme.fg("accent", text),
-        description: (text) => theme.fg("muted", text),
-        scrollInfo: (text) => theme.fg("dim", text),
-        noMatch: (text) => theme.fg("warning", text),
-      });
+      const nextList = new SelectList(
+        visibleItems,
+        Math.min(visibleItems.length, MAX_VISIBLE_ITEMS),
+        {
+          selectedPrefix: (text) => theme.fg("accent", text),
+          selectedText: (text) => theme.fg("accent", text),
+          description: (text) => theme.fg("muted", text),
+          scrollInfo: (text) => theme.fg("dim", text),
+          noMatch: (text) => theme.fg("warning", text),
+        },
+      );
       nextList.onSelect = (item) => done(byName.get(item.value));
       nextList.onCancel = () => done(undefined);
       return nextList;

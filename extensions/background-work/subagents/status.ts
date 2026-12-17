@@ -1,6 +1,7 @@
 import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
+import { PREVIEW_CHARS } from "./run.ts";
 import type { RunLookup, RunRegistry, SubagentRun } from "./runs.ts";
 
 /** The parameters that name one background run, shared by the run tools. */
@@ -18,7 +19,8 @@ function describe({ result, startedAt }: SubagentRun, now: number) {
   const { status, durationMs, error, lastMessage } = result.progress;
   const finished = status !== "pending" && status !== "running";
   const preview =
-    (result.output || lastMessage).replaceAll(/\s+/gu, " ").trim().slice(0, 240) || undefined;
+    (result.output || lastMessage).replaceAll(/\s+/gu, " ").trim().slice(0, PREVIEW_CHARS) ||
+    undefined;
   return {
     runId: result.runId,
     sessionId: result.sessionId,
@@ -27,7 +29,7 @@ function describe({ result, startedAt }: SubagentRun, now: number) {
     elapsedMs:
       status === "running" && startedAt !== undefined ? Math.max(0, now - startedAt) : durationMs,
     ...(finished && {
-      error: error?.slice(0, 240),
+      error: error?.slice(0, PREVIEW_CHARS),
       ...(status === "timed_out" ? { partialOutput: preview } : { result: preview }),
     }),
   };

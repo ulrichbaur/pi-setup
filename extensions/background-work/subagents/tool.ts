@@ -4,6 +4,7 @@ import { relative } from "node:path";
 import { Text } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
 
+import { MS_PER_MINUTE } from "../../../lib/units.ts";
 import { MAX_TIMER_MS } from "../timeout.ts";
 import { isAvailable } from "./agents.ts";
 import type { SubagentConfig } from "./config.ts";
@@ -30,7 +31,8 @@ import type { AgentDefinition, AgentResult, Delivery, SubagentDetails } from "./
  * A background run gets a notice at its budget and stops at twice the
  * budget, so the default keeps runs within 30 minutes.
  */
-const DEFAULT_BUDGET_MS = 15 * 60_000;
+const DEFAULT_BUDGET_MINUTES = 15;
+const DEFAULT_BUDGET_MS = DEFAULT_BUDGET_MINUTES * MS_PER_MINUTE;
 
 const SESSION_DESCRIPTION =
   "Session id of an earlier subagent run to continue; task is then the follow-up message";

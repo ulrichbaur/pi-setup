@@ -1,5 +1,9 @@
 import { isRecord } from "./is-record.ts";
 
+const CENT = 0.01;
+const DECIMALS = 3;
+const DECIMALS_BELOW_CENT = 4;
+
 export const SUBAGENT_COST_CHANNEL = "subagents:cost";
 
 /**
@@ -20,5 +24,5 @@ export function isSubagentCostEvent(value: unknown): value is SubagentCostEvent 
 }
 
 export function formatCost(cost: number): string {
-  return `$${cost.toFixed(cost < 0.01 ? 4 : 3)}`;
+  return `$${cost.toFixed(cost < CENT ? DECIMALS_BELOW_CENT : DECIMALS)}`;
 }

@@ -22,6 +22,8 @@ import {
 
 import type { StatuslineConfig } from "./config.ts";
 
+const MAX_VISIBLE_ITEMS = 10;
+
 type TopAction = { kind: "edit-quotas" } | { kind: "save" } | { kind: "discard" };
 
 // Resolves with the edited config on "save", or null on "discard".
@@ -73,7 +75,7 @@ async function showTopMenu(config: StatuslineConfig, ctx: ExtensionContext): Pro
       new Text(theme.fg("dim", "↑↓ navigate • enter select • esc discards"), 1, 0),
     );
 
-    const list = new SelectList(items, Math.min(items.length, 10), {
+    const list = new SelectList(items, Math.min(items.length, MAX_VISIBLE_ITEMS), {
       selectedPrefix: (t) => theme.fg("accent", t),
       selectedText: (t) => theme.fg("accent", t),
       description: (t) => theme.fg("muted", t),
@@ -153,7 +155,7 @@ async function showQuotasMenu(
 
     const list = new SettingsList(
       items,
-      Math.min(items.length, 10),
+      Math.min(items.length, MAX_VISIBLE_ITEMS),
       getSettingsListTheme(),
       (id, newValue) => {
         const enabled = newValue === "enabled";

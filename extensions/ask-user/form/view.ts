@@ -3,6 +3,9 @@ import { truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 
 import { answers, type FormState, isAnswered, onCommentRow, onReviewTab } from "./state.ts";
 
+const MIN_DESCRIPTION_WIDTH = 10;
+const LEFT_COLUMN_SHARE = 0.45;
+
 /** Below this width, the preview pane moves under the options. */
 export const SIDE_BY_SIDE_WIDTH = 90;
 const PREVIEW_MAX_LINES = 24;
@@ -35,7 +38,7 @@ function optionLines(state: FormState, theme: Theme, width: number): string[] {
     const marker = option.recommended ? ` ${theme.fg("warning", "(recommended)")}` : "";
     lines.push(...wrap(`${pointer} ${box} ${index + 1}. ${label}${marker}`, width));
     if (option.description) {
-      const descriptionWidth = Math.max(width - DESCRIPTION_INDENT.length, 10);
+      const descriptionWidth = Math.max(width - DESCRIPTION_INDENT.length, MIN_DESCRIPTION_WIDTH);
       for (const line of wrap(option.description, descriptionWidth)) {
         lines.push(DESCRIPTION_INDENT + theme.fg("muted", line));
       }
@@ -83,7 +86,7 @@ function questionLines(
 
   if (question.options.some((option) => option.preview)) {
     if (width >= SIDE_BY_SIDE_WIDTH) {
-      const leftWidth = Math.floor(width * 0.45);
+      const leftWidth = Math.floor(width * LEFT_COLUMN_SHARE);
       const rightWidth = width - leftWidth - SEPARATOR.length;
       lines.push(
         ...sideBySide(

@@ -2,6 +2,10 @@ import { wrapTextWithAnsi } from "@earendil-works/pi-tui";
 
 import type { LogAnchor, LogPage } from "./task-store.ts";
 
+// The size until the first layout call.
+const INITIAL_WIDTH = 80;
+const INITIAL_HEIGHT = 12;
+
 type LogRow = { line: number; text: string; continuation: boolean };
 type Navigation = { anchor?: LogAnchor; atBottom: boolean };
 
@@ -11,8 +15,8 @@ export class LogViewport {
   following = true;
   wrapping = false;
   private offset = 0;
-  private width = 80;
-  private height = 12;
+  private width = INITIAL_WIDTH;
+  private height = INITIAL_HEIGHT;
   private query = "";
   private rowsCache?: { page: LogPage; rows: LogRow[] };
   private readonly highlight: (text: string, query: string) => string;

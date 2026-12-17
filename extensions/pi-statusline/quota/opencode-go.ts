@@ -3,6 +3,10 @@
 import { isRecord } from "../../../lib/is-record.ts";
 import type { QuotaAdapter, QuotaAdapterContext, QuotaStatus, QuotaWindow } from "./types.ts";
 
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
+const ERROR_BODY_CHARS = 200;
+
 const USAGE_URL = "https://opencode.ai/inference/go/v1/usage";
 const USAGE_ORIGIN = new URL(USAGE_URL).origin;
 
@@ -74,7 +78,7 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
           signal: ctx.signal,
         });
 
-        if (response.status === 401) {
+        if (response.status === HTTP_UNAUTHORIZED) {
           return {
             windows: [],
             error: "opencode-go: API key rejected or expired",
@@ -84,7 +88,7 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
           const type = await errorType(response);
           // A typed 403 is OpenCode's own refusal; a retry will not change it.
           // An untyped one may come from a proxy and pass.
-          if (response.status === 403 && type) {
+          if (response.status === HTTP_FORBIDDEN && type) {
             return {
               windows: [],
               error:
@@ -126,7 +130,7 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
           throw error;
         }
         const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`OpenCode Go quota fetch failed: ${message.slice(0, 200)}`, {
+        throw new Error(`OpenCode Go quota fetch failed: ${message.slice(0, ERROR_BODY_CHARS)}`, {
           cause: error,
         });
       }

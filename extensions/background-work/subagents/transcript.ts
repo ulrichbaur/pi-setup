@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 
 import { isRecord } from "../../../lib/is-record.ts";
+import { BYTES_PER_MIB } from "../../../lib/units.ts";
 import type { RpcRecord } from "./rpc.ts";
 
 export type TranscriptMessage = Record<string, unknown> & { role: string };
@@ -185,7 +186,8 @@ function parseMessageEntries(text: string): unknown[] {
   return messages;
 }
 
-const MAX_TRANSCRIPT_BYTES = 10 * 1024 * 1024;
+const MAX_TRANSCRIPT_MIB = 10;
+const MAX_TRANSCRIPT_BYTES = MAX_TRANSCRIPT_MIB * BYTES_PER_MIB;
 
 const fileCache = new Map<string, { mtimeMs: number; size: number; messages: unknown[] }>();
 

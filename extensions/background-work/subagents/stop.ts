@@ -1,5 +1,6 @@
 import { Type } from "typebox";
 
+import { MS_PER_SECOND } from "../../../lib/units.ts";
 import { isActive, type RunLookup, type RunRegistry, type SubagentRun } from "./runs.ts";
 import { runLookupFields } from "./status.ts";
 
@@ -37,7 +38,7 @@ export function stopTool(registry: RunRegistry, waitMs = STOP_WAIT_MS) {
   return {
     name: "subagent_stop",
     label: "Stop subagent",
-    description: `Stop a background subagent run by run ID or session ID. Waits up to ${waitMs / 1000} seconds for the run to end and reports its final status. The run's result message follows without starting a new turn.`,
+    description: `Stop a background subagent run by run ID or session ID. Waits up to ${waitMs / MS_PER_SECOND} seconds for the run to end and reports its final status. The run's result message follows without starting a new turn.`,
     parameters: Type.Object(runLookupFields, { additionalProperties: false }),
     async execute(_id: string, lookup: RunLookup, signal?: AbortSignal) {
       // oxlint-disable-next-line unicorn/no-array-callback-reference -- RunRegistry.find takes a lookup, not a callback.

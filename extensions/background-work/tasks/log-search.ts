@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { join } from "node:path";
 
-import { terminalText } from "./task-store.ts";
+import { NEWLINE, terminalText } from "./task-store.ts";
 
 type Match = { line: number; offset: number };
 
@@ -51,7 +51,7 @@ export async function findLogMatch(
     for await (const chunk of stream) {
       const bytes = chunk as Buffer;
       let from = 0;
-      for (let end = bytes.indexOf(10); end !== -1; end = bytes.indexOf(10, from)) {
+      for (let end = bytes.indexOf(NEWLINE); end !== -1; end = bytes.indexOf(NEWLINE, from)) {
         parts.push(bytes.subarray(from, end));
         length += end - from;
         const found = consume(true);
