@@ -3,8 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 
 import { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "../timeout.ts";
-
-export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS };
+export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "../timeout.ts";
 
 export type JobState =
   | "starting"
@@ -61,7 +60,9 @@ export function saveJob(dir: string, job: Job): void {
 const SESSION_ID = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/u;
 
 export function sessionDir(root: string, sessionId: string): string {
-  if (!SESSION_ID.test(sessionId)) throw new Error("Invalid Pi session ID");
+  if (!SESSION_ID.test(sessionId)) {
+    throw new Error("Invalid Pi session ID");
+  }
   return resolve(root, sessionId);
 }
 
@@ -70,7 +71,9 @@ export function isJobId(id: string): boolean {
 }
 
 export function jobDir(root: string, sessionId: string, id: string): string {
-  if (!isJobId(id)) throw new Error("Invalid background job ID");
+  if (!isJobId(id)) {
+    throw new Error("Invalid background job ID");
+  }
   return join(sessionDir(root, sessionId), id);
 }
 
@@ -80,7 +83,9 @@ export function createJob(
   sessionId: string,
   spec: JobSpec,
 ): { job: Job; dir: string } {
-  if (process.platform === "win32") throw new Error("Background jobs require a Unix-like OS");
+  if (process.platform === "win32") {
+    throw new Error("Background jobs require a Unix-like OS");
+  }
   if (!sessionId || !spec.command.trim() || !isAbsolute(spec.cwd)) {
     throw new Error("Background jobs require a session ID, a command, and an absolute cwd");
   }

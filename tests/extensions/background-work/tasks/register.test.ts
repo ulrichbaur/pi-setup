@@ -45,7 +45,7 @@ test(
           return {
             tool: "task_start",
             args: {
-              command: "echo $$ > job.pid; printf 'job output\\n'; sleep 30",
+              command: String.raw`echo $$ > job.pid; printf 'job output\n'; sleep 30`,
               label: "Test job",
             },
           };
@@ -54,7 +54,7 @@ test(
           logPath = text(last.content).match(/^Output log: (.+)$/mu)?.[1];
           // Pi exits after this reply, so the reply waits until the job runs.
           return waitUntil(() => existsSync(join(cwd, "job.pid")), {
-            timeoutMs: 5_000,
+            timeoutMs: 5000,
             describe: () => "the job to start",
           }).then(() => ({ text: "Job submitted" }));
         }
@@ -111,7 +111,7 @@ test(
           const rpc = spawn(process.execPath, [...piArgs, "--mode", "rpc", ...args], {
             cwd,
             env,
-            timeout: 7_000,
+            timeout: 7000,
           });
           let output = "";
           rpc.stdout.setEncoding("utf8").on("data", (chunk: string) => {
@@ -129,7 +129,8 @@ test(
         const files = await readdir(sessions);
         assert.equal(files.length, 1);
         const sessionFile = join(sessions, files[0]);
-        const { id: sessionId } = JSON.parse((await readFile(sessionFile, "utf8")).split("\n")[0]);
+        const saved = await readFile(sessionFile, "utf8");
+        const { id: sessionId } = JSON.parse(saved.split("\n")[0]);
         const dir = dirname(logPath);
         const initialJob = readJob(dir);
         assert.equal(dir, jobDir(join(agentDir, "background-tasks"), sessionId, initialJob.id));
@@ -147,7 +148,7 @@ test(
           }
         };
         await waitUntil(() => readJob(dir).state === "interrupted" && !alive(), {
-          timeoutMs: 8_000,
+          timeoutMs: 8000,
           describe: () => `an interrupted job (${readJob(dir).state}, shell alive: ${alive()})`,
         });
         assert.match(await runPi(resumePrompt, "--session", sessionFile), /job output/u);
@@ -173,7 +174,7 @@ async function withFeature(
     handlers: Record<string, (event: unknown, ctx?: unknown) => void>;
     tools: Record<string, ToolDefinition>;
     active: () => string[];
-    sent: Array<[unknown, unknown]>;
+    sent: [unknown, unknown][];
     close: () => void;
   }) => Promise<void>,
 ): Promise<void> {
@@ -183,10 +184,12 @@ async function withFeature(
     try {
       let closed = false;
       const stale = () => {
-        if (closed) throw new Error("This extension ctx is stale");
+        if (closed) {
+          throw new Error("This extension ctx is stale");
+        }
       };
       const handlers: Record<string, (event: unknown, ctx?: unknown) => void> = {};
-      const sent: Array<[unknown, unknown]> = [];
+      const sent: [unknown, unknown][] = [];
       const tools: Record<string, ToolDefinition> = {};
       let active = ["read", "task_start", "task_stop", "task_status", "bash"];
       const pi = {
@@ -229,8 +232,11 @@ async function withFeature(
         },
       });
     } finally {
-      if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
-      else process.env.PI_CODING_AGENT_DIR = previous;
+      if (previous === undefined) {
+        delete process.env.PI_CODING_AGENT_DIR;
+      } else {
+        process.env.PI_CODING_AGENT_DIR = previous;
+      }
     }
   });
 }
@@ -394,7 +400,7 @@ test("the task tools are offered only where a notice reports a job's end", unix,
         return;
       }
       const started = await call("task_start", { command: "true" });
-      const [content] = started.content as Array<{ text: string }>;
+      const [content] = started.content as { text: string }[];
       assert.match(content.text, /end your turn without a tool call\.$/u);
       const { logPath } = started.details as { logPath: string };
       await waitUntil(() => readJob(dirname(logPath)).finishedAt !== undefined);
@@ -415,7 +421,9 @@ test("a quit leaves jobs to their workers, other shutdowns stop them", unix, asy
       // On quit, Pi's exit closes the worker's channel, and the worker
       // records the end. This test process stays, so it stops the job.
       assert.equal(readJob(dir).state, reason === "quit" ? "running" : "stopping", reason);
-      if (reason === "quit") registry.stop(job.id);
+      if (reason === "quit") {
+        registry.stop(job.id);
+      }
       await waitUntil(() => readJob(dir).finishedAt !== undefined);
     });
   }

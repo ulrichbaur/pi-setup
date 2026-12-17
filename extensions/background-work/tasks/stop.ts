@@ -4,7 +4,7 @@ import { exitText } from "./status.ts";
 import { findTask, sessionTasks } from "./task-store.ts";
 
 /** Covers the worker's grace period before it sends SIGKILL, plus a margin. */
-export const STOP_WAIT_MS = 7_000;
+export const STOP_WAIT_MS = 7000;
 
 interface StopOutcome {
   job: Job;
@@ -13,11 +13,15 @@ interface StopOutcome {
 }
 
 export function stopText({ job, alreadyEnded }: StopOutcome): string {
-  if (alreadyEnded)
+  if (alreadyEnded) {
     return `Background job ${job.id} had already ended: ${job.state}${exitText(job)}.`;
-  if (!job.finishedAt)
+  }
+  if (!job.finishedAt) {
     return `Stop requested for background job ${job.id}. It is still stopping. A notice follows when it ends.`;
-  if (job.state === "stopped") return `Stopped background job ${job.id}${exitText(job)}.`;
+  }
+  if (job.state === "stopped") {
+    return `Stopped background job ${job.id}${exitText(job)}.`;
+  }
   return `Background job ${job.id} ended before the stop took effect: ${job.state}${exitText(job)}.`;
 }
 
@@ -33,12 +37,16 @@ export async function stopTask(
   { signal, waitMs = STOP_WAIT_MS }: { signal?: AbortSignal; waitMs?: number },
 ): Promise<StopOutcome> {
   const row = findTask(await sessionTasks(root, sessionId), jobId);
-  if (row.job.finishedAt) return { job: row.job, alreadyEnded: true };
+  if (row.job.finishedAt) {
+    return { job: row.job, alreadyEnded: true };
+  }
   const { id } = row.job;
   const ended = registry.waitForEnd(id, waitMs, signal);
   if (!registry.stop(id)) {
     const job = readJob(row.dir);
-    if (job.finishedAt) return { job, alreadyEnded: false };
+    if (job.finishedAt) {
+      return { job, alreadyEnded: false };
+    }
     throw new Error(
       `Background job ${id} is not running in this Pi process, so it cannot be stopped here.`,
     );

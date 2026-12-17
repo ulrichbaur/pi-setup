@@ -28,7 +28,9 @@ function waitFor(pattern: RegExp): Promise<string> {
 }
 
 before(async () => {
-  if (!hasTmux) return;
+  if (!hasTmux) {
+    return;
+  }
   root = mkdtempSync(join(tmpdir(), "pi-files-tui-"));
   socket = join(root, "tmux.sock");
   const agentDir = join(root, "agent");
@@ -93,9 +95,13 @@ before(async () => {
 });
 
 after(() => {
-  if (!hasTmux) return;
+  if (!hasTmux) {
+    return;
+  }
   spawnSync("tmux", ["-S", socket, "kill-server"]);
-  if (root) rmSync(root, { recursive: true, force: true });
+  if (root) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test(

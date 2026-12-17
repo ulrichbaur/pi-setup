@@ -13,7 +13,7 @@ const quota = (overrides: Partial<QuotaStatus> = {}): QuotaStatus => ({
 });
 
 test("quota cache reuses fresh values and deduplicates concurrent requests", async () => {
-  let now = 1_000;
+  let now = 1000;
   let calls = 0;
   let release: ((status: QuotaStatus) => void) | undefined;
   const pending = new Promise<QuotaStatus>((resolve) => (release = resolve));
@@ -33,7 +33,7 @@ test("quota cache reuses fresh values and deduplicates concurrent requests", asy
   release(quota());
   assert.equal(await first, await second);
 
-  now = 1_050;
+  now = 1050;
   await cached.getQuota({});
   assert.equal(calls, 1);
 });
@@ -46,7 +46,9 @@ test("quota cache serves stale data after repeated failures and recovers", async
     provider: "codex",
     async getQuota() {
       calls++;
-      if (fail) throw new Error("offline");
+      if (fail) {
+        throw new Error("offline");
+      }
       return quota();
     },
   };
@@ -67,7 +69,8 @@ test("quota cache serves stale data after repeated failures and recovers", async
   }
   fail = false;
   now += 2;
-  assert.equal((await cached.getQuota({}))?.stale, undefined);
+  const recovered = await cached.getQuota({});
+  assert.equal(recovered?.stale, undefined);
   assert.equal(calls, 5);
 });
 
@@ -86,13 +89,15 @@ test("quota cache reports a source that never answered", async () => {
   now += 2;
   assert.equal(await throwing.getQuota({}), undefined);
   now += 2;
-  assert.equal((await throwing.getQuota({}))?.error, "codex: usage request failed (404)");
+  const thrown = await throwing.getQuota({});
+  assert.equal(thrown?.error, "codex: usage request failed (404)");
 
   const silent = withQuotaCache(
     { provider: "opencode-go", getQuota: async () => undefined },
     { now: () => now, ttlOkMs: 1, ttlRetryMs: 1, staleFailureLimit: 1 },
   );
-  assert.equal((await silent.getQuota({}))?.error, "opencode-go: no usage returned");
+  const unanswered = await silent.getQuota({});
+  assert.equal(unanswered?.error, "opencode-go: no usage returned");
 });
 
 test("quota cache replaces a good reading with an error status at once", async () => {
@@ -110,7 +115,8 @@ test("quota cache replaces a good reading with an error status at once", async (
   };
   const cached = withQuotaCache(adapter, { now: () => now, ttlOkMs: 1 });
 
-  assert.equal((await cached.getQuota({}))?.windows.length, 1);
+  const fresh = await cached.getQuota({});
+  assert.equal(fresh?.windows.length, 1);
   rejected = true;
   now = 2;
   const status = await cached.getQuota({});
@@ -162,7 +168,7 @@ test("quota cache forwards Pi's abort signal to the adapter", async () => {
 });
 
 test("quota cache retries a failed source sooner than it refreshes a good one", async () => {
-  let now = 1_000;
+  let now = 1000;
   let fail = false;
   let calls = 0;
   const cached = withQuotaCache(
@@ -170,7 +176,9 @@ test("quota cache retries a failed source sooner than it refreshes a good one", 
       provider: "codex",
       async getQuota() {
         calls++;
-        if (fail) throw new Error("offline");
+        if (fail) {
+          throw new Error("offline");
+        }
         return quota();
       },
     },

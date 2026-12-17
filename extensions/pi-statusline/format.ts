@@ -6,17 +6,21 @@ import type { QuotaStatus, QuotaWindow } from "./quota/types.ts";
 // ─── styling ────────────────────────────────────────────────────────────────
 
 export type StatuslineStyles = {
-  dim(text: string): string;
-  accent(text: string): string;
-  success(text: string): string;
-  warning(text: string): string;
-  error(text: string): string;
+  dim: (text: string) => string;
+  accent: (text: string) => string;
+  success: (text: string) => string;
+  warning: (text: string) => string;
+  error: (text: string) => string;
 };
 
 // Reserve warning colors for the final 40% and 15% of available capacity.
 function fillStyle(percent: number, styles: StatuslineStyles) {
-  if (percent < 60) return styles.success;
-  if (percent < 85) return styles.warning;
+  if (percent < 60) {
+    return styles.success;
+  }
+  if (percent < 85) {
+    return styles.warning;
+  }
   return styles.error;
 }
 
@@ -46,9 +50,15 @@ export function formatStatusStats(snapshot: StatusSnapshot, styles: StatuslineSt
   }
 
   const tokenParts: string[] = [];
-  if (snapshot.inputTokens) tokenParts.push(`↑${formatNumber(snapshot.inputTokens)}`);
-  if (snapshot.outputTokens) tokenParts.push(`↓${formatNumber(snapshot.outputTokens)}`);
-  if (tokenParts.length > 0) parts.push(tokenParts.join(" "));
+  if (snapshot.inputTokens) {
+    tokenParts.push(`↑${formatNumber(snapshot.inputTokens)}`);
+  }
+  if (snapshot.outputTokens) {
+    tokenParts.push(`↓${formatNumber(snapshot.outputTokens)}`);
+  }
+  if (tokenParts.length > 0) {
+    parts.push(tokenParts.join(" "));
+  }
 
   if (typeof snapshot.cacheHitRate === "number" && !Number.isNaN(snapshot.cacheHitRate)) {
     parts.push(`CH${snapshot.cacheHitRate.toFixed(1)}%`);
@@ -66,12 +76,18 @@ export function formatStatusStats(snapshot: StatusSnapshot, styles: StatuslineSt
 
 export function formatModelStatus(snapshot: StatusSnapshot, styles: StatuslineStyles): string {
   const parts: string[] = [];
-  if (snapshot.provider) parts.push(styles.dim(`(${snapshot.provider})`));
+  if (snapshot.provider) {
+    parts.push(styles.dim(`(${snapshot.provider})`));
+  }
 
   // Provider APIs sometimes prefix IDs with this redundant registry namespace.
   const model = snapshot.model?.replace(/^models\//u, "");
-  if (model) parts.push(styles.accent(model));
-  if (parts.length === 0) return "";
+  if (model) {
+    parts.push(styles.accent(model));
+  }
+  if (parts.length === 0) {
+    return "";
+  }
 
   const thinking =
     !snapshot.thinkingLevel || snapshot.thinkingLevel === "off"
@@ -81,9 +97,13 @@ export function formatModelStatus(snapshot: StatusSnapshot, styles: StatuslineSt
 }
 
 export function formatQuotaLine(snapshot: StatusSnapshot, styles: StatuslineStyles): string {
-  const quota = snapshot.quota;
-  if (quota?.error) return styles.error(quota.error);
-  if (!quota?.windows.length) return "";
+  const { quota } = snapshot;
+  if (quota?.error) {
+    return styles.error(quota.error);
+  }
+  if (!quota?.windows.length) {
+    return "";
+  }
   const line = quota.windows
     .map((window) => formatQuotaWindow(window, styles))
     .join(` ${styles.dim("|")} `);
@@ -115,12 +135,18 @@ function formatQuotaWindow(window: QuotaWindow, styles: StatuslineStyles): strin
 function formatResetCountdown(resetsAt: Date): string {
   const totalSeconds = Math.max(0, Math.round((resetsAt.getTime() - Date.now()) / 1000));
   const days = Math.floor(totalSeconds / 86_400);
-  const hours = Math.floor((totalSeconds % 86_400) / 3_600);
-  const minutes = Math.floor((totalSeconds % 3_600) / 60);
+  const hours = Math.floor((totalSeconds % 86_400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  if (days > 0) return `${days}d${hours}h`;
-  if (hours > 0) return `${hours}h${minutes}m`;
-  if (minutes > 0) return `${minutes}m`;
+  if (days > 0) {
+    return `${days}d${hours}h`;
+  }
+  if (hours > 0) {
+    return `${hours}h${minutes}m`;
+  }
+  if (minutes > 0) {
+    return `${minutes}m`;
+  }
   return `${seconds}s`;
 }
 
@@ -129,8 +155,12 @@ function formatPercentValue(value: number): string {
 }
 
 function formatNumber(value: number): string {
-  if (value >= 1_000_000) return `${trimFixed(value / 1_000_000)}M`;
-  if (value >= 1_000) return `${trimFixed(value / 1_000)}k`;
+  if (value >= 1_000_000) {
+    return `${trimFixed(value / 1_000_000)}M`;
+  }
+  if (value >= 1000) {
+    return `${trimFixed(value / 1000)}k`;
+  }
   return String(Math.round(value));
 }
 

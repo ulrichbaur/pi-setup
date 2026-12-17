@@ -46,11 +46,15 @@ function isExecutable(path: string): boolean {
  */
 export function findFd(): string | null {
   const own = join(getAgentDir(), "bin", "fd");
-  if (isExecutable(own)) return own;
+  if (isExecutable(own)) {
+    return own;
+  }
   for (const directory of (process.env.PATH ?? "").split(delimiter)) {
     for (const name of ["fd", "fdfind"]) {
       const path = join(directory, name);
-      if (directory && isExecutable(path)) return path;
+      if (directory && isExecutable(path)) {
+        return path;
+      }
     }
   }
   return null;
@@ -127,7 +131,7 @@ export class AskForm implements Component, Focusable {
   }
 
   private handleKey(data: string): void {
-    const state = this.state;
+    const { state } = this;
     const editor = this.editors[state.tab];
     const editing = onCommentRow(state);
 
@@ -147,10 +151,13 @@ export class AskForm implements Component, Focusable {
     state.cancelArmed = false;
 
     if (onReviewTab(state)) {
-      if (matchesKey(data, "up")) moveCursor(state, -1);
-      else if (matchesKey(data, "down")) moveCursor(state, 1);
-      else if (isPrevious(data)) previousTab(state);
-      else if (matchesKey(data, "enter")) {
+      if (matchesKey(data, "up")) {
+        moveCursor(state, -1);
+      } else if (matchesKey(data, "down")) {
+        moveCursor(state, 1);
+      } else if (isPrevious(data)) {
+        previousTab(state);
+      } else if (matchesKey(data, "enter")) {
         this.done(
           state.reviewCursor === 0
             ? { kind: "submit", answers: answers(state) }
@@ -161,12 +168,18 @@ export class AskForm implements Component, Focusable {
     }
 
     if (editing) {
-      if (matchesKey(data, "enter")) nextTab(state);
-      else if (editor.getText() === "") {
-        if (matchesKey(data, "up")) moveCursor(state, -1);
-        else if (isNext(data)) nextTab(state);
-        else if (isPrevious(data)) previousTab(state);
-        else if (!matchesKey(data, "down")) editor.handleInput(data);
+      if (matchesKey(data, "enter")) {
+        nextTab(state);
+      } else if (editor.getText() === "") {
+        if (matchesKey(data, "up")) {
+          moveCursor(state, -1);
+        } else if (isNext(data)) {
+          nextTab(state);
+        } else if (isPrevious(data)) {
+          previousTab(state);
+        } else if (!matchesKey(data, "down")) {
+          editor.handleInput(data);
+        }
       } else if (matchesKey(data, "up") && editor.getCursor().line === 0) {
         moveCursor(state, -1);
       } else {
@@ -176,12 +189,19 @@ export class AskForm implements Component, Focusable {
     }
 
     const number = digit(data);
-    if (matchesKey(data, "up")) moveCursor(state, -1);
-    else if (matchesKey(data, "down")) moveCursor(state, 1);
-    else if (matchesKey(data, "space")) toggleOption(state, state.cursors[state.tab]);
-    else if (number !== undefined) toggleOption(state, number - 1);
-    else if (matchesKey(data, "enter") || isNext(data)) nextTab(state);
-    else if (isPrevious(data)) previousTab(state);
+    if (matchesKey(data, "up")) {
+      moveCursor(state, -1);
+    } else if (matchesKey(data, "down")) {
+      moveCursor(state, 1);
+    } else if (matchesKey(data, "space")) {
+      toggleOption(state, state.cursors[state.tab]);
+    } else if (number !== undefined) {
+      toggleOption(state, number - 1);
+    } else if (matchesKey(data, "enter") || isNext(data)) {
+      nextTab(state);
+    } else if (isPrevious(data)) {
+      previousTab(state);
+    }
   }
 
   render(width: number): string[] {
@@ -191,6 +211,8 @@ export class AskForm implements Component, Focusable {
   }
 
   invalidate(): void {
-    for (const editor of this.editors) editor.invalidate();
+    for (const editor of this.editors) {
+      editor.invalidate();
+    }
   }
 }

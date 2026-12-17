@@ -40,7 +40,9 @@ async function load() {
     setActiveTools: () => {},
     events: { emit: () => {}, on: () => () => {} },
     on: (event: string, handler: Handler) => {
-      if (event === "session_start") starts.push(handler);
+      if (event === "session_start") {
+        starts.push(handler);
+      }
     },
   } as unknown as ExtensionAPI;
   await backgroundWork(pi);
@@ -56,8 +58,10 @@ async function load() {
       setStatus: () => {},
     },
   };
-  // oxlint-disable-next-line no-await-in-loop -- Pi runs handlers in registration order.
-  for (const handler of starts) await handler({}, ctx);
+  for (const handler of starts) {
+    // oxlint-disable-next-line no-await-in-loop -- Pi runs handlers in registration order.
+    await handler({}, ctx);
+  }
   return { tools, notices, commands };
 }
 
@@ -97,7 +101,7 @@ test("/tasks opens when the job records cannot be read", async () => {
     sessionManager: { getSessionId: () => sessionId },
     ui: {
       notify: (message: string) => notices.push(message),
-      custom: async (factory: (...args: unknown[]) => { render(width: number): string[] }) => {
+      custom: async (factory: (...args: unknown[]) => { render: (width: number) => string[] }) => {
         const view = factory(
           { terminal: { rows: 30 }, requestRender: () => {} },
           {

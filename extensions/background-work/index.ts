@@ -120,10 +120,14 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
     async getArgumentCompletions(input) {
       const sessionId = completionSession;
       const prefix = input.trimStart();
-      if (!sessionId || (prefix && !ITEM_ID_PREFIX.test(prefix))) return null;
+      if (!sessionId || (prefix && !ITEM_ID_PREFIX.test(prefix))) {
+        return null;
+      }
       const view = sources(sessionId);
       const snapshot = await view.tasks?.load().catch(() => undefined);
-      if (completionSession !== sessionId) return null;
+      if (completionSession !== sessionId) {
+        return null;
+      }
       const items = completions(sectionsOf(view, snapshot), prefix);
       return items.length > 0 ? items : null;
     },

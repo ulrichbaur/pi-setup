@@ -63,7 +63,9 @@ interface CachedMessage {
 const cache = new WeakMap<TranscriptMessage, CachedMessage>();
 
 function toolCalls(message: TranscriptMessage): ToolCall[] {
-  if (!Array.isArray(message.content)) return [];
+  if (!Array.isArray(message.content)) {
+    return [];
+  }
   return message.content.filter(
     (block): block is ToolCall =>
       isRecord(block) &&
@@ -101,7 +103,7 @@ function cachedMessage(message: TranscriptMessage, options: TranscriptViewOption
 function toolComponent(entry: CachedMessage, call: ToolCall, cwd: string): ToolExecutionComponent {
   let component = entry.tools.get(call.id);
   if (!component) {
-    const redraw = entry.redraw;
+    const { redraw } = entry;
     // ToolExecutionComponent uses the TUI only to request redraws.
     const tui = { requestRender: () => redraw.invalidate() } as unknown as TUI;
     component = new ToolExecutionComponent(
@@ -137,15 +139,18 @@ function addToolCalls(
     } else if (pending) {
       component.markExecutionStarted();
       component.updateResult(pending as never, pending.partial);
-      if (pending.partial) entry.running.add(call.id);
-      else entry.running.delete(call.id);
+      if (pending.partial) {
+        entry.running.add(call.id);
+      } else {
+        entry.running.delete(call.id);
+      }
     } else if (failed) {
-      const reason =
-        message.stopReason === "aborted"
-          ? "Operation aborted"
-          : typeof message.errorMessage === "string"
-            ? message.errorMessage
-            : "Error";
+      let reason = "Error";
+      if (message.stopReason === "aborted") {
+        reason = "Operation aborted";
+      } else if (typeof message.errorMessage === "string") {
+        reason = message.errorMessage;
+      }
       component.updateResult({
         content: [{ type: "text", text: reason }],
         isError: true,
@@ -168,7 +173,9 @@ export function renderTranscript(
   }
 
   for (const message of messages) {
-    if (message.role !== "user" && message.role !== "assistant") continue;
+    if (message.role !== "user" && message.role !== "assistant") {
+      continue;
+    }
     const entry = cachedMessage(message, options);
     container.addChild(entry.component);
     if (message.role === "assistant") {
@@ -190,10 +197,12 @@ export function renderTranscript(
  * Gives every tool row still showing a partial result a final one, which
  * stops its redraw timer. Call it when the run behind a live transcript ends.
  */
-export function releaseTranscript(messages: Array<TranscriptMessage | undefined>): void {
+export function releaseTranscript(messages: (TranscriptMessage | undefined)[]): void {
   for (const message of messages) {
     const entry = message && cache.get(message);
-    if (!entry) continue;
+    if (!entry) {
+      continue;
+    }
     for (const id of entry.running) {
       entry.tools.get(id)?.updateResult({
         content: [{ type: "text", text: "Stopped" }],
@@ -222,7 +231,9 @@ export function transcriptView(
       ...display,
     });
   }
-  if (!result.sessionFile) return undefined;
+  if (!result.sessionFile) {
+    return undefined;
+  }
   return renderTranscript(loadTranscript(result.sessionFile), {
     cwd,
     ...display,

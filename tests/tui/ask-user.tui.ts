@@ -132,10 +132,14 @@ test(
       const { server, port } = await startFakeModel((messages) => {
         systemPrompt = text(messages[0]?.content);
         const last = messages.at(-1);
-        if (last?.role === "user") return { tool: "ask_user", args: FORM };
+        if (last?.role === "user") {
+          return { tool: "ask_user", args: FORM };
+        }
         if (last?.role === "tool") {
           toolResults.push(text(last.content));
-          if (toolResults.length === 1) return { tool: "ask_user", args: FORM };
+          if (toolResults.length === 1) {
+            return { tool: "ask_user", args: FORM };
+          }
           return { text: "Continuing in chat" };
         }
         return { text: "Unexpected model call" };

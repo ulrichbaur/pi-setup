@@ -49,7 +49,12 @@ export function installedUserPackage(source: string): string | undefined {
 }
 
 function parseTools(value: unknown): string[] {
-  const values = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  let values: unknown[] = [];
+  if (Array.isArray(value)) {
+    values = value;
+  } else if (typeof value === "string") {
+    values = value.split(",");
+  }
   return values
     .filter((tool): tool is string => typeof tool === "string")
     .map((tool) => tool.trim())
@@ -87,13 +92,17 @@ export function resolveTools(
       extensions.add(SCOPE_EXTENSION);
       continue;
     }
-    if (BUILTIN_TOOLS.has(tool)) continue;
+    if (BUILTIN_TOOLS.has(tool)) {
+      continue;
+    }
     const source = CUSTOM_TOOL_SOURCES[tool];
     if (!source) {
       throw new Error(`${fileName}: unsupported subagent tool ${tool}`);
     }
     if (source.startsWith("npm:")) {
-      if (!located.has(source)) located.set(source, locate(source));
+      if (!located.has(source)) {
+        located.set(source, locate(source));
+      }
       const packageDir = located.get(source);
       if (packageDir) {
         extensions.add(packageDir);
@@ -126,7 +135,9 @@ export function isAvailable(agent: AgentDefinition): boolean {
 
 /** Says why an agent cannot run and how to fix it, or undefined if it can. */
 export function unavailableReason(agent: AgentDefinition): string | undefined {
-  if (isAvailable(agent)) return undefined;
+  if (isAvailable(agent)) {
+    return undefined;
+  }
   const reasons = agent.missing.map(
     ({ source, tools }) =>
       `${tools.join(", ")} ${tools.length === 1 ? "needs" : "need"} the Pi package ${source}, which is not installed. Install it with: pi install ${source}`,
@@ -166,8 +177,11 @@ export function loadAgents(
     const tools = parseTools(frontmatter.tools);
     const { extensions, missing } = resolveTools(label, tools, locate);
     for (const { source, path } of listed) {
-      if (path) extensions.push(path);
-      else if (tools.includes("bash")) missing.push({ source, tools: ["bash"] });
+      if (path) {
+        extensions.push(path);
+      } else if (tools.includes("bash")) {
+        missing.push({ source, tools: ["bash"] });
+      }
     }
     return {
       name: assertAgentName(label, frontmatter.name),
@@ -203,6 +217,8 @@ export function findAgent(agents: AgentDefinition[], name: string): AgentDefinit
     );
   }
   const reason = unavailableReason(agent);
-  if (reason) throw new Error(reason);
+  if (reason) {
+    throw new Error(reason);
+  }
   return agent;
 }

@@ -10,7 +10,7 @@ export type SkillUsageEvent = {
 export type SkillUsageCollection = {
   events: SkillUsageEvent[];
   sessionsAnalyzed: number;
-  errors: Array<{ sessionFile: string; message: string }>;
+  errors: { sessionFile: string; message: string }[];
 };
 
 export type SkillUsageReport = {

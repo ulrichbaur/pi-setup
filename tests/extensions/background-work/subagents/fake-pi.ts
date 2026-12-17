@@ -22,8 +22,8 @@ const MODES = [
   "long",
 ];
 const STREAMED = "unfinished answer";
-const LINGER_MS = 1_200;
-const LONG_LINES = 2_500;
+const LINGER_MS = 1200;
+const LONG_LINES = 2500;
 
 // Tests that start the fake pass the mode as the first argument. The
 // extension starts it like Pi, with Pi's arguments; then FAKE_PI_MODE
@@ -31,14 +31,18 @@ const LONG_LINES = 2_500;
 function selectMode(args: string[]): string {
   if (args[0]?.startsWith("--")) {
     const rpc = args.findIndex((arg, i) => arg === "--mode" && args[i + 1] === "rpc");
-    if (rpc === -1) throw new Error(`fake-pi: not started in RPC mode: ${args.join(" ")}`);
+    if (rpc === -1) {
+      throw new Error(`fake-pi: not started in RPC mode: ${args.join(" ")}`);
+    }
     return process.env.FAKE_PI_MODE ?? "complete";
   }
   return args[0] ?? "complete";
 }
 
 const mode = selectMode(process.argv.slice(2));
-if (!MODES.includes(mode)) throw new Error(`fake-pi: unknown mode ${mode}`);
+if (!MODES.includes(mode)) {
+  throw new Error(`fake-pi: unknown mode ${mode}`);
+}
 const seen: string[] = [];
 const send = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
@@ -74,7 +78,9 @@ const splitter = createLineSplitter((line) => {
     send({ type: "agent_settled" });
     return;
   }
-  if (record.type !== "prompt") return;
+  if (record.type !== "prompt") {
+    return;
+  }
   if (mode === "crash") {
     process.stderr.write("boom\n");
     process.exit(3);
@@ -86,7 +92,9 @@ const splitter = createLineSplitter((line) => {
     success: true,
     data: { disposition: "started" },
   });
-  if (mode === "hang") return;
+  if (mode === "hang") {
+    return;
+  }
   if (mode === "exit-mid-run") {
     // Exit only once the accepted prompt has reached the parent.
     process.stderr.write("boom\n");
@@ -116,7 +124,7 @@ const splitter = createLineSplitter((line) => {
       content:
         mode === "long"
           ? Array.from({ length: LONG_LINES }, (_, i) => `line ${i}`).join("\n")
-          : "line same line",
+          : "line\u2028same line",
     },
   });
   send({
@@ -136,7 +144,7 @@ function finish(): void {
 
 process.stdin.on("end", () => {
   if (mode === "linger") {
-    setInterval(() => {}, 1_000);
+    setInterval(() => {}, 1000);
     return;
   }
   if (mode === "linger-briefly") {

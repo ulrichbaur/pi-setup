@@ -16,7 +16,7 @@ import { fakeTui, KEYS, plainTheme, QUESTIONS } from "./fakes.ts";
 const DEFAULT_PARAMS = { questions: QUESTIONS };
 
 type RunResult = {
-  content: Array<{ type: "text"; text: string }>;
+  content: { type: "text"; text: string }[];
   details: Details;
   isError?: boolean;
   terminate?: boolean;
@@ -52,7 +52,9 @@ function load() {
         new Promise((resolve) => {
           forms++;
           const form = factory(fakeTui(), plainTheme as never, {} as never, resolve) as AskForm;
-          for (const key of script) form.handleInput(key);
+          for (const key of script) {
+            form.handleInput(key);
+          }
         }),
     },
   });
@@ -137,14 +139,17 @@ test("a second form waits for a message the user wrote", async () => {
   assert.equal(forms(), 1);
 
   emit("input", { source: "extension", text: "notice" });
-  assert.equal((await run()).isError, true);
+  const fromExtension = await run();
+  assert.equal(fromExtension.isError, true);
 
   emit("input", { source: "interactive", text: "go on" });
-  assert.equal((await run()).isError, undefined);
+  const fromUser = await run();
+  assert.equal(fromUser.isError, undefined);
   assert.equal(forms(), 2);
 
   emit("input", { source: "rpc", text: "and on" });
-  assert.equal((await run()).isError, undefined);
+  const fromRpc = await run();
+  assert.equal(fromRpc.isError, undefined);
   assert.equal(forms(), 3);
 });
 
@@ -152,7 +157,8 @@ test("a cancelled form also uses up the message", async () => {
   const { run, setScript } = load();
   setScript([KEYS.escape]);
   await run();
-  assert.equal((await run()).content[0].text, BLOCKED_TEXT);
+  const second = await run();
+  assert.equal(second.content[0].text, BLOCKED_TEXT);
 });
 
 test("invalid params show no form and keep the limit free", async () => {
@@ -164,7 +170,8 @@ test("invalid params show no form and keep the limit free", async () => {
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /^No form shown\. Two questions use the header "Storage"/u);
   assert.equal(forms(), 0);
-  assert.equal((await run()).isError, undefined);
+  const valid = await run();
+  assert.equal(valid.isError, undefined);
 });
 
 test("outside the terminal the tool is hidden and refuses to run", async () => {
@@ -182,5 +189,6 @@ test("a new session resets the limit", async () => {
   const { run, emit } = load();
   await run();
   emit("session_start", { reason: "resume" });
-  assert.equal((await run()).isError, undefined);
+  const afterResume = await run();
+  assert.equal(afterResume.isError, undefined);
 });

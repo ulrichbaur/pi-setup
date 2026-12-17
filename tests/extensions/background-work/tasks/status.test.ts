@@ -75,7 +75,7 @@ test("one job shows the last 20 lines of its log, capped in size", async () => {
 
     writeFileSync(join(dir, "output.log"), "y".repeat(10_000));
     const [long] = await taskStatus(root, session, FINISHED);
-    assert.equal(long.outputTail, "y".repeat(4_000));
+    assert.equal(long.outputTail, "y".repeat(4000));
   });
 });
 
@@ -107,7 +107,7 @@ test(
       const dir = await running(
         new JobRegistry(),
         root,
-        "printf 'started\\n'; while [ ! -e done ]; do sleep 0.05; done",
+        String.raw`printf 'started\n'; while [ ! -e done ]; do sleep 0.05; done`,
       );
       const { id } = readJob(dir);
       const [first] = await taskStatus(root, session, id);

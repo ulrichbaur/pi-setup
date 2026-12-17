@@ -33,7 +33,9 @@ function task(id: string, fields: Partial<Job>): TaskRow {
 
 function agent(sessionId: string, status: Parameters<typeof fakeRun>[1], startedAt?: string) {
   const run = fakeRun(sessionId, status);
-  if (startedAt) run.startedAt = Date.parse(startedAt);
+  if (startedAt) {
+    run.startedAt = Date.parse(startedAt);
+  }
   return run;
 }
 

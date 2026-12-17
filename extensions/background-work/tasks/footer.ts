@@ -13,7 +13,9 @@ export function watchTaskFooter(
     // No status while no job runs.
     const running = registry.active().length;
     const text = running ? `Tasks: ${running} running` : undefined;
-    if (text === previous) return;
+    if (text === previous) {
+      return;
+    }
     previous = text;
     ui.setStatus(KEY, text);
   };
@@ -21,6 +23,8 @@ export function watchTaskFooter(
   refresh();
   return () => {
     unsubscribe();
-    if (previous !== undefined) ui.setStatus(KEY, undefined);
+    if (previous !== undefined) {
+      ui.setStatus(KEY, undefined);
+    }
   };
 }

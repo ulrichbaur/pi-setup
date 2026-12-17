@@ -37,11 +37,15 @@ export default async function (pi: ExtensionAPI) {
   const update = (ctx: ExtensionContext) => void statusline.update(ctx);
 
   pi.on("session_start", async (_event, ctx) => {
-    if (loadError) ctx.ui.notify(loadError, "error");
+    if (loadError) {
+      ctx.ui.notify(loadError, "error");
+    }
     update(ctx);
   });
   pi.events.on(SUBAGENT_COST_CHANNEL, (data) => {
-    if (isSubagentCostEvent(data)) statusline.setSubagentCost(data.cost);
+    if (isSubagentCostEvent(data)) {
+      statusline.setSubagentCost(data.cost);
+    }
   });
   pi.on("model_select", async (_event, ctx) => update(ctx));
   pi.on("thinking_level_select", async (_event, ctx) => update(ctx));
@@ -60,7 +64,9 @@ export default async function (pi: ExtensionAPI) {
         return;
       }
       const final = await showStatuslineMenu(liveConfig.value, ctx);
-      if (!final) return;
+      if (!final) {
+        return;
+      }
 
       try {
         await saveConfig(final, CONFIG_PATH);
@@ -78,9 +84,15 @@ export default async function (pi: ExtensionAPI) {
 /** Builds the enabled quota adapters; a missing config means no quotas. */
 export function createQuotaAdapters(config: StatuslineConfig | undefined): QuotaAdapter[] {
   const adapters: QuotaAdapter[] = [];
-  if (!config) return adapters;
-  if (config.quotas.codex) adapters.push(withQuotaCache(createCodexQuotaAdapter()));
-  if (config.quotas.opencodeGo) adapters.push(withQuotaCache(createOpenCodeGoQuotaAdapter()));
+  if (!config) {
+    return adapters;
+  }
+  if (config.quotas.codex) {
+    adapters.push(withQuotaCache(createCodexQuotaAdapter()));
+  }
+  if (config.quotas.opencodeGo) {
+    adapters.push(withQuotaCache(createOpenCodeGoQuotaAdapter()));
+  }
   return adapters;
 }
 

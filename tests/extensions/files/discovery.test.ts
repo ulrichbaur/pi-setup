@@ -132,8 +132,9 @@ test("Git symlink entries retain their own paths and exclude directories and dev
     await symlink("directory", join(cwd, "directory-link"));
     await symlink("/dev/null", join(cwd, "device"));
     await pi.exec("git", ["add", "."], { cwd });
+    const discovered = await discoverFiles(pi, cwd);
     assert.deepEqual(
-      (await discoverFiles(pi, cwd)).map((file) => file.displayPath),
+      discovered.map((file) => file.displayPath),
       ["alias.txt", "file.txt"],
     );
   });

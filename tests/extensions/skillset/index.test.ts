@@ -33,7 +33,9 @@ test("registration failures are shown when the session starts", async () => {
   try {
     skillset({
       registerCommand(name: string) {
-        if (name === "skill") throw new Error("palette unavailable");
+        if (name === "skill") {
+          throw new Error("palette unavailable");
+        }
         commands.push(name);
       },
       on(name: string, handler: Handler) {
@@ -46,7 +48,7 @@ test("registration failures are shown when the session starts", async () => {
     console.error = originalConsoleError;
   }
 
-  const notifications: Array<{ message: string; level: string }> = [];
+  const notifications: { message: string; level: string }[] = [];
   for (const handler of handlers.get("session_start") ?? []) {
     // oxlint-disable-next-line no-await-in-loop -- Pi runs handlers in registration order.
     await handler(

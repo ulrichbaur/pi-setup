@@ -46,10 +46,12 @@ test(
             args: { agent: "scout", task: "TASK list" },
           };
         }
-        if (last?.role === "tool" && lastText.includes("Scout found the files"))
+        if (last?.role === "tool" && lastText.includes("Scout found the files")) {
           return { text: "Parent got: Scout found the files" };
-        if (lastText.includes("Started in the background"))
+        }
+        if (lastText.includes("Started in the background")) {
           return { text: "Parent was not given the result" };
+        }
         return { text: "Unexpected request" };
       });
 
@@ -103,7 +105,8 @@ test(
 
         // The parent's saved tool result holds the finished run itself.
         const [file] = await readdir(sessions);
-        const entries = (await readFile(join(sessions, file), "utf8"))
+        const saved = await readFile(join(sessions, file), "utf8");
+        const entries = saved
           .trim()
           .split("\n")
           .map((line) => JSON.parse(line));

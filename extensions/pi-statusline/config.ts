@@ -32,7 +32,9 @@ export async function loadConfig(path = CONFIG_PATH): Promise<StatuslineConfig> 
     raw = JSON.parse(await readFile(path, "utf8"));
   } catch (error) {
     // A missing config is an intentional, zero-setup state; other failures matter.
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return DEFAULT_CONFIG;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return DEFAULT_CONFIG;
+    }
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`${path}: ${message}`, { cause: error });
   }
@@ -41,12 +43,17 @@ export async function loadConfig(path = CONFIG_PATH): Promise<StatuslineConfig> 
 
 // Preserve defaults when a config only overrides selected nested quota settings.
 function parseConfig(raw: unknown, source: string): StatuslineConfig {
-  if (!isRecord(raw)) throw new Error(`${source}: config must be an object`);
+  if (!isRecord(raw)) {
+    throw new Error(`${source}: config must be an object`);
+  }
   const quotas = raw.quotas ?? {};
-  if (!isRecord(quotas)) throw new Error(`${source}: quotas must be an object`);
+  if (!isRecord(quotas)) {
+    throw new Error(`${source}: quotas must be an object`);
+  }
   for (const key of ["codex", "opencodeGo"] as const) {
-    if (quotas[key] !== undefined && typeof quotas[key] !== "boolean")
+    if (quotas[key] !== undefined && typeof quotas[key] !== "boolean") {
       throw new Error(`${source}: quotas.${key} must be true or false`);
+    }
   }
   return { quotas: { ...DEFAULT_CONFIG.quotas, ...quotas } };
 }

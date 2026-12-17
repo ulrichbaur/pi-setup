@@ -11,8 +11,8 @@ export interface PaneView {
 /** The detail view of one job or run, inside a view that owns the frame. */
 export interface DetailPane {
   /** `height` counts the rows for lines, the notice, and the hints. */
-  render(width: number, height: number): PaneView;
+  render: (width: number, height: number) => PaneView;
   /** "back" asks the surrounding view to leave the pane. */
-  handleInput(data: string): "back" | "handled";
-  dispose(): void;
+  handleInput: (data: string) => "back" | "handled";
+  dispose: () => void;
 }

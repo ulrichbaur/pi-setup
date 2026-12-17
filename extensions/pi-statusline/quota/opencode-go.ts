@@ -7,12 +7,18 @@ const USAGE_URL = "https://opencode.ai/inference/go/v1/usage";
 const USAGE_ORIGIN = new URL(USAGE_URL).origin;
 
 /** A failure whose message is already fit for the footer. */
-class OpenCodeGoError extends Error {}
+class OpenCodeGoError extends Error {
+  override name = "OpenCodeGoError";
+}
 
 function parseMeter(meter: unknown, label: "5h" | "7d" | "30d"): QuotaWindow | undefined {
-  if (!isRecord(meter)) return undefined;
+  if (!isRecord(meter)) {
+    return undefined;
+  }
   const used = meter.percent;
-  if (typeof used !== "number" || !Number.isFinite(used)) return undefined;
+  if (typeof used !== "number" || !Number.isFinite(used)) {
+    return undefined;
+  }
 
   const percentRemaining = 100 - Math.min(100, Math.max(0, used));
   // An empty or malformed timestamp gives an invalid date, shown as none.
@@ -27,7 +33,9 @@ function parseMeter(meter: unknown, label: "5h" | "7d" | "30d"): QuotaWindow | u
 }
 
 export function parseOpenCodeGoUsage(data: unknown): QuotaWindow[] {
-  if (!isRecord(data) || !isRecord(data.usage)) return [];
+  if (!isRecord(data) || !isRecord(data.usage)) {
+    return [];
+  }
   const { usage } = data;
   return [
     parseMeter(usage.rolling, "5h"),
@@ -48,7 +56,8 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
         };
       }
       // Pi resolves the stored login, a models.json key, and OPENCODE_API_KEY.
-      const key = (await ctx.modelRegistry?.getApiKeyForProvider("opencode-go"))?.trim();
+      const apiKey = await ctx.modelRegistry?.getApiKeyForProvider("opencode-go");
+      const key = apiKey?.trim();
       if (!key) {
         return {
           windows: [],
@@ -99,8 +108,9 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
 
         // A parse error quotes the body, so replace it with a fixed message.
         const data: unknown = await response.json().catch((error) => {
-          if (error instanceof SyntaxError)
+          if (error instanceof SyntaxError) {
             throw new OpenCodeGoError("OpenCode Go returned invalid JSON");
+          }
           throw error;
         });
         const windows = parseOpenCodeGoUsage(data);
@@ -111,10 +121,14 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
           };
         }
         return { windows };
-      } catch (err) {
-        if (err instanceof OpenCodeGoError) throw err;
-        const message = err instanceof Error ? err.message : String(err);
-        throw new Error(`OpenCode Go quota fetch failed: ${message.slice(0, 200)}`, { cause: err });
+      } catch (error) {
+        if (error instanceof OpenCodeGoError) {
+          throw error;
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`OpenCode Go quota fetch failed: ${message.slice(0, 200)}`, {
+          cause: error,
+        });
       }
     },
   };
@@ -124,7 +138,9 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
 async function errorType(response: Response): Promise<string | undefined> {
   try {
     const body: unknown = JSON.parse(await response.text());
-    if (!isRecord(body)) return undefined;
+    if (!isRecord(body)) {
+      return undefined;
+    }
     const error = isRecord(body.error) ? body.error : undefined;
     const type = error?.type;
     return typeof type === "string" && /^\w{1,64}$/u.test(type) ? type : undefined;

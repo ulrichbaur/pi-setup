@@ -12,15 +12,20 @@ async function isFile(file: string, deleted = false): Promise<boolean> {
     const info = await lstat(file);
     if (info.isSymbolicLink()) {
       try {
-        return (await stat(file)).isFile();
+        const target = await stat(file);
+        return target.isFile();
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+          return true;
+        }
         throw error;
       }
     }
     return info.isFile();
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return deleted;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return deleted;
+    }
     throw error;
   }
 }
@@ -46,25 +51,29 @@ export async function discoverFiles(
   const statuses = new Map<string, string>();
   if (root.code === 0) {
     const gitRoot = root.stdout.trim();
-    if (!gitRoot) throw new Error(`Git returned no repository root for ${cwd}`);
+    if (!gitRoot) {
+      throw new Error(`Git returned no repository root for ${cwd}`);
+    }
     const listed = await pi.exec(
       "git",
       ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
       { cwd: gitRoot },
     );
-    if (listed.code !== 0)
+    if (listed.code !== 0) {
       throw new Error(
         `Git file listing failed in ${gitRoot}: ${listed.stderr.trim() || `exit ${listed.code}`}`,
       );
+    }
     const status = await pi.exec(
       "git",
       ["status", "--porcelain=1", "-z", "--untracked-files=all"],
       { cwd: gitRoot },
     );
-    if (status.code !== 0)
+    if (status.code !== 0) {
       throw new Error(
         `Git status failed in ${gitRoot}: ${status.stderr.trim() || `exit ${status.code}`}`,
       );
+    }
     for (const record of parseGitStatusOutput(status.stdout)) {
       statuses.set(path.resolve(gitRoot, record.path), record.status.replaceAll(/\s/gu, ""));
     }

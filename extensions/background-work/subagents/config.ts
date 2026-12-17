@@ -37,7 +37,9 @@ type Limit = "maxConcurrency" | "maxParallelTasks" | "maxImplementers" | "sessio
 /** A positive integer limit, or its default when the config omits it. */
 function limit(config: Record<string, unknown>, field: Limit): number {
   const value = config[field];
-  if (value === undefined) return DEFAULT_CONFIG[field];
+  if (value === undefined) {
+    return DEFAULT_CONFIG[field];
+  }
   if (!Number.isInteger(value) || (value as number) < 1) {
     throw new Error(`${CONFIG_PATH}: ${field} must be a positive integer`);
   }
@@ -95,7 +97,9 @@ export function parseSubagentConfig(value: unknown): SubagentConfig {
 }
 
 export function loadConfig(): SubagentConfig {
-  if (!existsSync(CONFIG_PATH)) return DEFAULT_CONFIG;
+  if (!existsSync(CONFIG_PATH)) {
+    return DEFAULT_CONFIG;
+  }
   try {
     return parseSubagentConfig(JSON.parse(readFileSync(CONFIG_PATH, "utf8")));
   } catch (error) {

@@ -14,7 +14,9 @@ export function emptyUsage(): UsageStats {
 
 /** Adds the usage Pi reports for one assistant message. */
 export function addUsage(target: UsageStats, value: unknown): void {
-  if (!isRecord(value)) return;
+  if (!isRecord(value)) {
+    return;
+  }
   target.input += typeof value.input === "number" ? value.input : 0;
   target.output += typeof value.output === "number" ? value.output : 0;
   target.cacheRead += typeof value.cacheRead === "number" ? value.cacheRead : 0;
@@ -58,7 +60,9 @@ export function branchUsage(entries: readonly unknown[]): Map<string, UsageStats
       continue;
     }
     const { id, usage } = entry.data;
-    if (typeof id === "string" && isUsage(usage)) usages.set(id, { ...usage });
+    if (typeof id === "string" && isUsage(usage)) {
+      usages.set(id, { ...usage });
+    }
   }
   return usages;
 }

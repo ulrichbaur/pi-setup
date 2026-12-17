@@ -41,7 +41,7 @@ test("new sessions get an id and name; resumed sessions open their file", () => 
 test("cleanup deletes only session files past the retention period", async () => {
   await withTempDir("subagent-prune-", async (directory) => {
     const now = Date.now();
-    const day = 24 * 60 * 60 * 1_000;
+    const day = 24 * 60 * 60 * 1000;
     const file = (name: string, ageDays: number) => {
       const path = join(directory, name);
       writeFileSync(path, "{}\n");

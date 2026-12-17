@@ -49,10 +49,16 @@ export function resultLines(
   isError: boolean,
   theme: Theme,
 ): string[] {
-  if (isError) return [theme.fg("error", contentText(result))];
-  const details = result.details;
-  if (!isDetails(details)) return contentText(result).split("\n");
-  if (details.cancelled) return [theme.fg("warning", "Cancelled")];
+  if (isError) {
+    return [theme.fg("error", contentText(result))];
+  }
+  const { details } = result;
+  if (!isDetails(details)) {
+    return contentText(result).split("\n");
+  }
+  if (details.cancelled) {
+    return [theme.fg("warning", "Cancelled")];
+  }
 
   const lines: string[] = [];
   for (const answer of details.answers) {

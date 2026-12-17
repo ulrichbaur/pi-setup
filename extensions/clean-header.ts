@@ -1,5 +1,4 @@
-import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
-import { keyText, VERSION } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI, keyText, type Theme, VERSION } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 
 /** Build the compact two-line startup header. */
@@ -21,7 +20,9 @@ export function cleanHeaderText(theme: Theme): string {
 
 export default function cleanHeaderExtension(pi: ExtensionAPI): void {
   pi.on("session_start", (_event, ctx) => {
-    if (ctx.mode !== "tui") return;
+    if (ctx.mode !== "tui") {
+      return;
+    }
 
     ctx.ui.setHeader((_tui, theme) => new Text(cleanHeaderText(theme), 0, 0));
   });

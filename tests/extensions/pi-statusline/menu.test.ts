@@ -17,7 +17,7 @@ type MenuFactory = (
   theme: unknown,
   keybindings: unknown,
   done: (value: unknown) => void,
-) => { handleInput(data: string): void };
+) => { handleInput: (data: string) => void };
 
 const initial = { quotas: { codex: true, opencodeGo: false } };
 
@@ -34,7 +34,9 @@ function pressing(...dialogs: string[][]): ExtensionContext {
           const keys = dialogs.shift();
           assert.ok(keys, "the menu opened an unexpected dialog");
           const component = factory({ requestRender() {} }, theme, undefined, resolve);
-          for (const key of keys) component.handleInput(key);
+          for (const key of keys) {
+            component.handleInput(key);
+          }
         }),
     },
   } as unknown as ExtensionContext;

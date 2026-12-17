@@ -25,8 +25,9 @@ async function loadSessions(directory: string, sessionsDirectory: string): Promi
   try {
     children = await readdir(directory, { withFileTypes: true });
   } catch (error) {
-    if (directory === sessionsDirectory && (error as NodeJS.ErrnoException).code === "ENOENT")
+    if (directory === sessionsDirectory && (error as NodeJS.ErrnoException).code === "ENOENT") {
       return [];
+    }
     return [{ error: { sessionFile: directory, message: message(error) } }];
   }
   const loaded = await Promise.all(
@@ -34,8 +35,12 @@ async function loadSessions(directory: string, sessionsDirectory: string): Promi
       .toSorted((a, b) => a.name.localeCompare(b.name))
       .map(async (child): Promise<Loaded[]> => {
         const path = resolve(directory, child.name);
-        if (child.isDirectory()) return loadSessions(path, sessionsDirectory);
-        if (!child.isFile() || !child.name.endsWith(".jsonl")) return [];
+        if (child.isDirectory()) {
+          return loadSessions(path, sessionsDirectory);
+        }
+        if (!child.isFile() || !child.name.endsWith(".jsonl")) {
+          return [];
+        }
         try {
           const parsed = parseSessionFile(await readFile(path, "utf8"));
           const events = extractSkillUsageEvents({
@@ -82,7 +87,9 @@ export async function collectSkillUsage(
     while (!seen.has(root)) {
       seen.add(root);
       const parent = sessions.get(root)?.parent;
-      if (!parent) break;
+      if (!parent) {
+        break;
+      }
       root = parent;
       depth += 1;
     }
@@ -93,7 +100,9 @@ export async function collectSkillUsage(
           ? JSON.stringify([session.path, index])
           : JSON.stringify([root, event.entryId, event.timestamp, event.skill]);
       const previous = unique.get(key);
-      if (!previous || depth < previous.depth) unique.set(key, { event, depth });
+      if (!previous || depth < previous.depth) {
+        unique.set(key, { event, depth });
+      }
     }
   }
   result.events = [...unique.values()]

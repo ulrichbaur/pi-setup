@@ -15,7 +15,18 @@ type Build = (
   theme: unknown,
   keybindings: unknown,
   done: (value: unknown) => void,
-) => { render(width: number): string[]; handleInput(data: string): void };
+) => { render: (width: number) => string[]; handleInput: (data: string) => void };
+
+/** What the fake Git prints: the repository root, the file listing, or nothing. */
+function gitOutput(command: string, root: string, listing: string): string {
+  if (command === "rev-parse") {
+    return root;
+  }
+  if (command === "ls-files") {
+    return listing;
+  }
+  return "";
+}
 
 function unregistered(): never {
   assert.fail("the handler was not registered");
@@ -53,12 +64,7 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
       async exec(_tool: string, args: string[]) {
         return {
           code: 0,
-          stdout:
-            args[0] === "rev-parse"
-              ? directory
-              : args[0] === "ls-files"
-                ? "alpha.ts\0beta.ts\0"
-                : "",
+          stdout: gitOutput(args[0], directory, "alpha.ts\0beta.ts\0"),
         };
       },
     } as unknown as ExtensionAPI);
@@ -172,12 +178,7 @@ async function runFiles(directory: string, listed: string[], { mode = "tui", dra
     },
     registerShortcut() {},
     async exec(_tool: string, args: string[]) {
-      const stdout =
-        args[0] === "rev-parse"
-          ? directory
-          : args[0] === "ls-files"
-            ? listed.map((file) => `${file}\0`).join("")
-            : "";
+      const stdout = gitOutput(args[0], directory, listed.map((file) => `${file}\0`).join(""));
       return { code: 0, stdout, stderr: "", killed: false };
     },
   } as unknown as ExtensionAPI);
@@ -222,14 +223,14 @@ test(
   "without files, or outside the terminal UI, no picker opens",
   {
     // An empty picker would wait for input forever.
-    timeout: 5_000,
+    timeout: 5000,
   },
   async () => {
     await withTempDir("files-none-", async (directory) => {
-      assert.deepEqual((await runFiles(directory, [])).notices, [["No files found", "info"]]);
-      assert.deepEqual((await runFiles(directory, ["alpha.ts"], { mode: "print" })).notices, [
-        ["Files requires interactive mode", "error"],
-      ]);
+      const none = await runFiles(directory, []);
+      assert.deepEqual(none.notices, [["No files found", "info"]]);
+      const printed = await runFiles(directory, ["alpha.ts"], { mode: "print" });
+      assert.deepEqual(printed.notices, [["Files requires interactive mode", "error"]]);
     });
   },
 );

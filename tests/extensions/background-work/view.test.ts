@@ -231,7 +231,7 @@ test("a change during a read of the job records leads to one more read", async (
       return () => {};
     },
   } as unknown as JobRegistry;
-  const reads: Array<(value: Snapshot) => void> = [];
+  const reads: ((value: Snapshot) => void)[] = [];
   const view = new BackgroundView(
     { terminal: { rows: 40 }, requestRender() {} } as unknown as TUI,
     theme,

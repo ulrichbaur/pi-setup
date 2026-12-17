@@ -44,11 +44,16 @@ export default function skillUsage(pi: ExtensionAPI): void {
     description: "Export explicit skill invocations from saved sessions to JSON",
     handler: async (args, ctx) => {
       const show = (text: string, level: "info" | "warning" | "error") => {
-        if (ctx.hasUI) ctx.ui.notify(text, level);
-        else console.error(text);
+        if (ctx.hasUI) {
+          ctx.ui.notify(text, level);
+        } else {
+          console.error(text);
+        }
       };
       try {
-        if (args.trim()) throw new Error("`/usage` has no arguments");
+        if (args.trim()) {
+          throw new Error("`/usage` has no arguments");
+        }
         const { path, report } = await exportSkillUsage();
         show(
           `Skill usage exported to ${path}\n${report.summary.explicitInvocations} explicit invocations; ${report.scan.sessionsAnalyzed} sessions analyzed; ${report.scan.errors.length} scan errors.`,

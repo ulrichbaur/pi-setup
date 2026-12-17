@@ -19,9 +19,9 @@ import type { QuotaAdapter, QuotaStatus } from "./quota/types.ts";
 const TICK_MS = 30_000;
 
 type StatuslineRuntime = {
-  update(ctx: ExtensionContext): Promise<void>;
-  setSubagentCost(cost: number): void;
-  dispose(ctx: ExtensionContext): void;
+  update: (ctx: ExtensionContext) => Promise<void>;
+  setSubagentCost: (cost: number) => void;
+  dispose: (ctx: ExtensionContext) => void;
 };
 
 export function createStatuslineRuntime(
@@ -57,7 +57,9 @@ export function createStatuslineRuntime(
 
   // Pi owns one footer; install it once and update the closed-over rendered values.
   function installFooter(ctx: ExtensionContext): void {
-    if (footerInstalled || ctx.mode !== "tui") return;
+    if (footerInstalled || ctx.mode !== "tui") {
+      return;
+    }
     footerInstalled = true;
     tick = setInterval(onTick, TICK_MS);
     // The timer only serves the footer; it must not keep Pi running.
@@ -93,19 +95,25 @@ export function createStatuslineRuntime(
             pad + latestLine,
           ];
           const quota = truncateToWidth(latestQuotaLine, avail, "");
-          if (quota) lines.push(pad + quota);
+          if (quota) {
+            lines.push(pad + quota);
+          }
           const statuses = [...footerData.getExtensionStatuses()]
             .toSorted(([a], [b]) => a.localeCompare(b))
             .map(([, text]) => text.replaceAll(/\s+/gu, " ").trim())
             .filter(Boolean)
             // Statuses use "·" inside, so a different mark separates them.
             .join(theme.fg("muted", " │ "));
-          if (statuses) lines.push(pad + truncateToWidth(statuses, avail, "..."));
+          if (statuses) {
+            lines.push(pad + truncateToWidth(statuses, avail, "..."));
+          }
           return lines;
         },
         dispose() {
           unsubscribe?.();
-          if (requestRender) requestRender = undefined;
+          if (requestRender) {
+            requestRender = undefined;
+          }
         },
       };
     });
@@ -113,7 +121,9 @@ export function createStatuslineRuntime(
 
   async function update(ctx: ExtensionContext): Promise<void> {
     // TUI-only: the footer is the sole display surface.
-    if (!ctx.hasUI || ctx.mode !== "tui") return;
+    if (!ctx.hasUI || ctx.mode !== "tui") {
+      return;
+    }
 
     lastCtx = ctx;
     const provider = ctx.model?.provider;
@@ -130,10 +140,16 @@ export function createStatuslineRuntime(
 
     const quota = await resolveQuota(ctx, adapters, shutdown.signal).catch(() => undefined);
     // A model/session event may have started a newer update while quota I/O was pending.
-    if (version !== updateVersion) return;
+    if (version !== updateVersion) {
+      return;
+    }
     // Keep the last usable reading visible while a refresh is temporarily unavailable.
-    if (!quota) return;
-    if (provider) lastQuotaByProvider.set(provider, quota);
+    if (!quota) {
+      return;
+    }
+    if (provider) {
+      lastQuotaByProvider.set(provider, quota);
+    }
 
     latestSnapshot = createStatusSnapshot(pi, ctx, { quota, subagentCost });
     requestRender?.();
@@ -167,7 +183,9 @@ async function resolveQuota(
 ): Promise<QuotaStatus | undefined> {
   const provider = ctx.model?.provider;
   const adapter = adapters.find((candidate) => provider?.includes(candidate.provider));
-  if (!adapter) return undefined;
+  if (!adapter) {
+    return undefined;
+  }
   return adapter.getQuota({
     signal,
     baseUrl: ctx.model?.baseUrl,
@@ -176,7 +194,9 @@ async function resolveQuota(
 }
 
 function alignStatusLine(left: string, right: string, width: number): string {
-  if (!right) return truncateToWidth(left, width, "...");
+  if (!right) {
+    return truncateToWidth(left, width, "...");
+  }
   if (!left) {
     const fittedRight = truncateToWidth(right, width, "");
     return " ".repeat(Math.max(0, width - visibleWidth(fittedRight))) + fittedRight;
@@ -207,16 +227,22 @@ function formatLocationLine(
 ): string {
   const cwd = formatCwdForFooter(ctx.cwd, process.env.HOME || process.env.USERPROFILE);
   let line = muted(cwd);
-  if (branch) line += ` (${branch})`;
+  if (branch) {
+    line += ` (${branch})`;
+  }
 
   const sessionName = ctx.sessionManager.getSessionName();
-  if (sessionName) line += muted(` • ${sessionName}`);
+  if (sessionName) {
+    line += muted(` • ${sessionName}`);
+  }
 
   return line;
 }
 
 function formatCwdForFooter(cwd: string, home: string | undefined): string {
-  if (!home) return cwd;
+  if (!home) {
+    return cwd;
+  }
 
   const resolvedCwd = resolve(cwd);
   const resolvedHome = resolve(home);
@@ -228,7 +254,9 @@ function formatCwdForFooter(cwd: string, home: string | undefined): string {
       !relativeToHome.startsWith(`..${sep}`) &&
       !isAbsolute(relativeToHome));
 
-  if (!isInsideHome) return cwd;
+  if (!isInsideHome) {
+    return cwd;
+  }
   return relativeToHome === "" ? "~" : `~${sep}${relativeToHome}`;
 }
 
@@ -253,7 +281,9 @@ export function createStatusSnapshot(
 
 function readContextUsage(ctx: ExtensionContext): StatusSnapshot["context"] {
   const usage = ctx.getContextUsage();
-  if (usage?.tokens == null) return undefined;
+  if (usage?.tokens == null) {
+    return undefined;
+  }
   return { tokens: usage.tokens, maxTokens: usage.contextWindow };
 }
 
@@ -273,12 +303,16 @@ function readBranchUsage(ctx: ExtensionContext): {
   let cost = 0;
   let latest: AssistantMessage["usage"] | undefined;
   for (const entry of ctx.sessionManager.getBranch()) {
-    if (entry.type !== "message" || entry.message.role !== "assistant") continue;
-    const usage = (entry.message as AssistantMessage).usage;
+    if (entry.type !== "message" || entry.message.role !== "assistant") {
+      continue;
+    }
+    const { usage } = entry.message as AssistantMessage;
     input += usage?.input ?? 0;
     output += usage?.output ?? 0;
     cost += usage?.cost?.total ?? 0;
-    if (usage) latest = usage;
+    if (usage) {
+      latest = usage;
+    }
   }
   const promptTokens = (latest?.input ?? 0) + (latest?.cacheRead ?? 0) + (latest?.cacheWrite ?? 0);
   const cacheHitRate =

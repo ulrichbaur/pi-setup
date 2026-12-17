@@ -13,7 +13,7 @@ import {
 } from "../../../extensions/ask-user/render.ts";
 import { plainTheme, QUESTIONS } from "./fakes.ts";
 
-const fixture = JSON.parse(readFileSync(new URL("./pi-ask-call.json", import.meta.url), "utf8"));
+const fixture = JSON.parse(readFileSync(new URL("pi-ask-call.json", import.meta.url), "utf8"));
 
 function result(text: string, details: unknown): AgentToolResult<unknown> {
   return { content: [{ type: "text", text }], details };

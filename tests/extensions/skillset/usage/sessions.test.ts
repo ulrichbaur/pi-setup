@@ -66,7 +66,8 @@ test("scans all files, reports malformed files and deduplicates native fork inhe
       originalPath,
       `${original.raw}\n${JSON.stringify({ ...invocation, id: "another" })}`,
     );
-    assert.equal((await collectSkillUsage(directory)).events.length, 5);
+    const collected = await collectSkillUsage(directory);
+    assert.equal(collected.events.length, 5);
     await mkdir(join(directory, "nested"));
     await writeFile(join(directory, "nested", "broken.jsonl"), "null");
     assert.deepEqual(failed(await collectSkillUsage(directory)), [
@@ -163,7 +164,7 @@ test(
 test(
   "a parentSession cycle does not stop the scan",
   {
-    timeout: 5_000,
+    timeout: 5000,
   },
   async () => {
     const directory = await mkdtemp(join(tmpdir(), "skill-cycle-"));

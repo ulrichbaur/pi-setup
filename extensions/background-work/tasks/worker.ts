@@ -12,7 +12,7 @@ export type WorkerEvent =
   // After a stop: no process of the job is left.
   | { type: "stopped" };
 
-const DEFAULT_STOP_GRACE_MS = 5_000;
+const DEFAULT_STOP_GRACE_MS = 5000;
 const POLL_MS = 50;
 
 /** Whether any process of the group is left, zombies included. */
@@ -34,12 +34,17 @@ function signalGroup(group: number, signal: NodeJS.Signals): void {
 }
 
 function run(dir: string, graceMs: number): void {
-  if (!process.send) throw new Error("The job worker requires an IPC channel to Pi");
+  if (!process.send) {
+    throw new Error("The job worker requires an IPC channel to Pi");
+  }
   // Pi may be gone. A send then fails, which the callback absorbs, and the
   // disconnect handler takes over.
   const send = (event: WorkerEvent, then?: () => void) => {
-    if (process.connected) process.send?.(event, undefined, {}, () => then?.());
-    else then?.();
+    if (process.connected) {
+      process.send?.(event, undefined, {}, () => then?.());
+    } else {
+      then?.();
+    }
   };
   const job = readJob(dir);
   let group: number | undefined;
@@ -53,7 +58,9 @@ function run(dir: string, graceMs: number): void {
   function recordEnd() {
     try {
       const latest = readJob(dir);
-      if (latest.finishedAt) return;
+      if (latest.finishedAt) {
+        return;
+      }
       saveJob(dir, {
         ...latest,
         // A shell that ended on its own exited; one Pi was stopping, or
@@ -69,7 +76,9 @@ function run(dir: string, graceMs: number): void {
   }
 
   function done() {
-    if (terminated) recordEnd();
+    if (terminated) {
+      recordEnd();
+    }
     send({ type: "stopped" }, () => process.exit(0));
   }
 
@@ -78,17 +87,25 @@ function run(dir: string, graceMs: number): void {
    * soon as the group is empty, so it never targets a reused group ID.
    */
   async function stop() {
-    if (stopping) return;
+    if (stopping) {
+      return;
+    }
     stopping = true;
-    if (group === undefined) return done();
+    if (group === undefined) {
+      return done();
+    }
     signalGroup(group, "SIGTERM");
     const deadline = Date.now() + graceMs;
-    // oxlint-disable-next-line no-await-in-loop -- Polling waits between checks.
-    while (groupAlive(group) && Date.now() < deadline) await delay(POLL_MS);
+    while (groupAlive(group) && Date.now() < deadline) {
+      // oxlint-disable-next-line no-await-in-loop -- Polling waits between checks.
+      await delay(POLL_MS);
+    }
     if (groupAlive(group)) {
       signalGroup(group, "SIGKILL");
-      // oxlint-disable-next-line no-await-in-loop -- Polling waits between checks.
-      while (groupAlive(group)) await delay(POLL_MS);
+      while (groupAlive(group)) {
+        // oxlint-disable-next-line no-await-in-loop -- Polling waits between checks.
+        await delay(POLL_MS);
+      }
     }
     done();
   }
@@ -101,14 +118,18 @@ function run(dir: string, graceMs: number): void {
   });
 
   process.on("message", (msg) => {
-    if (msg === "stop") void stop();
+    if (msg === "stop") {
+      void stop();
+    }
     if (msg === "release" && !stopping) {
       released = true;
       process.disconnect?.();
     }
   });
   process.on("disconnect", () => {
-    if (released) return;
+    if (released) {
+      return;
+    }
     recordEnd();
     void stop();
   });

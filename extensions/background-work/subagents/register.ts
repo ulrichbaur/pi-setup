@@ -56,7 +56,9 @@ export function registerSubagents(
       return token;
     },
     deliver(token, details, { triggerTurn = true } = {}) {
-      if (!pending.delete(token) || token.cancelled) return;
+      if (!pending.delete(token) || token.cancelled) {
+        return;
+      }
       pi.sendMessage(
         {
           customType: RESULT_MESSAGE_TYPE,
@@ -68,7 +70,9 @@ export function registerSubagents(
       );
     },
     overrun(token, result, budgetMs) {
-      if (!pending.has(token) || token.cancelled) return;
+      if (!pending.has(token) || token.cancelled) {
+        return;
+      }
       pi.sendMessage(
         {
           customType: OVERRUN_MESSAGE_TYPE,
@@ -87,8 +91,12 @@ export function registerSubagents(
   let closed = false;
   const reportCost = () => {
     let cost = 0;
-    for (const usage of usages.values()) cost += usage.cost;
-    if (cost === reportedCost) return;
+    for (const usage of usages.values()) {
+      cost += usage.cost;
+    }
+    if (cost === reportedCost) {
+      return;
+    }
     reportedCost = cost;
     pi.events.emit(SUBAGENT_COST_CHANNEL, { cost } satisfies SubagentCostEvent);
   };
@@ -97,7 +105,9 @@ export function registerSubagents(
     reportCost();
   };
   const recordUsage = (result: AgentResult) => {
-    if (closed || !result.id) return;
+    if (closed || !result.id) {
+      return;
+    }
     const usage = { ...result.usage };
     pi.appendEntry<UsageEntryData>(USAGE_ENTRY_TYPE, { id: result.id, usage });
     usages.set(result.id, usage);
@@ -157,13 +167,19 @@ export function registerSubagents(
   // The parent stays out of the files a running implementer may change,
   // whichever extension provides its edit and write tools.
   pi.on("tool_call", (event, ctx) => {
-    if (!EDITING_TOOLS.has(event.toolName)) return;
+    if (!EDITING_TOOLS.has(event.toolName)) {
+      return;
+    }
     const input = event.input as { path?: unknown };
-    if (typeof input.path !== "string") return;
+    if (typeof input.path !== "string") {
+      return;
+    }
     const target = resolve(ctx.cwd, input.path);
     for (const run of registry.list()) {
       const { scope, sessionId } = run.result;
-      if (!scope || !isActive(run) || !inScope(target, scope)) continue;
+      if (!scope || !isActive(run) || !inScope(target, scope)) {
+        continue;
+      }
       return {
         block: true,
         reason: `${input.path} is in the scope of running implementer ${sessionId}. Wait for its result, stop it, or change other files.`,
@@ -175,9 +191,13 @@ export function registerSubagents(
     closed = true;
     disposeStatus?.();
     disposeStatus = undefined;
-    for (const token of pending) token.cancelled = true;
+    for (const token of pending) {
+      token.cancelled = true;
+    }
     pending.clear();
-    for (const run of registry.list()) registry.stop(run);
+    for (const run of registry.list()) {
+      registry.stop(run);
+    }
   });
 
   pi.on("session_tree", (_event, ctx) => {
@@ -193,7 +213,9 @@ export function registerSubagents(
       (sessionId) => findSession(sessionId),
       (id) => usages.get(id),
     );
-    if (results.length === 0) return;
+    if (results.length === 0) {
+      return;
+    }
     const token = delivery.start();
     // Sent after session_start returns, like the shell-task notices.
     setImmediate(() =>
@@ -212,13 +234,19 @@ export function registerSubagents(
   // Pi binds a fresh instance for each session, so this runs once, with an
   // empty registry.
   pi.on("session_start", (_event, ctx) => {
-    for (const notice of unavailableNotices) ctx.ui.notify(notice, "warning");
+    for (const notice of unavailableNotices) {
+      ctx.ui.notify(notice, "warning");
+    }
     const branch = ctx.sessionManager.getBranch();
     readBranchUsage(branch);
     const runs = savedRuns(branch);
-    for (const run of runs) registry.add(run);
+    for (const run of runs) {
+      registry.add(run);
+    }
     reportInterrupted(runs);
-    if (ctx.mode === "tui") disposeStatus = watchSubagentStatus(registry, ctx.ui);
+    if (ctx.mode === "tui") {
+      disposeStatus = watchSubagentStatus(registry, ctx.ui);
+    }
     pruneSessions(config.sessionRetentionDays).catch((error: unknown) => {
       const message = error instanceof Error ? error.message : String(error);
       ctx.ui.notify(`Subagent session cleanup failed: ${message}`, "warning");

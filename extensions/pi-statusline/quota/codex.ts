@@ -65,7 +65,9 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
         // A parse error quotes the body, so replace it with a fixed message.
         // oxlint-disable-next-line no-await-in-loop -- The loop ends with the first successful response.
         const data = await response.json().catch((error) => {
-          if (error instanceof SyntaxError) throw new Error("Codex returned invalid JSON");
+          if (error instanceof SyntaxError) {
+            throw new Error("Codex returned invalid JSON");
+          }
           throw error;
         });
         const status = normalizeCodexUsage(data as CodexUsageResponse);
@@ -77,7 +79,9 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
         );
       }
       // A retired URL answers 404, so one 401 from either URL means the login was rejected.
-      if (rejected) return { windows: [], error: "codex: login rejected, re-run pi login" };
+      if (rejected) {
+        return { windows: [], error: "codex: login rejected, re-run pi login" };
+      }
       throw new Error(`Codex usage request failed (${lastStatus})`);
     },
   };
@@ -85,14 +89,18 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
 
 function parseCodexCredentials(raw: string | undefined): CodexCredentials | undefined {
   const value = raw?.trim();
-  if (!value) return undefined;
+  if (!value) {
+    return undefined;
+  }
   const accountId = extractAccountIdFromJwt(value);
   return accountId ? { accessToken: value, accountId } : undefined;
 }
 
 export function normalizeCodexUsage(data: CodexUsageResponse): QuotaStatus | undefined {
   const bucket = data.rate_limit;
-  if (!isRecord(bucket)) return undefined;
+  if (!isRecord(bucket)) {
+    return undefined;
+  }
   const windows = [
     normalizeWindow(windowLabel(bucket.primary_window, "5h"), bucket.primary_window),
     normalizeWindow(windowLabel(bucket.secondary_window, "7d"), bucket.secondary_window),
@@ -106,7 +114,9 @@ function normalizeWindow(
   window: UsageWindow | null | undefined,
 ): QuotaWindow | undefined {
   const usedPercent = window?.used_percent;
-  if (typeof usedPercent !== "number" || Number.isNaN(usedPercent)) return undefined;
+  if (typeof usedPercent !== "number" || Number.isNaN(usedPercent)) {
+    return undefined;
+  }
   const percentRemaining = Math.min(100, Math.max(0, 100 - usedPercent));
   const precision = decimalPlacesOf(usedPercent);
   const resetSeconds = getResetSeconds(window);
@@ -122,9 +132,15 @@ function normalizeWindow(
 // call it "5h" merely because of its position in the response.
 function windowLabel(window: UsageWindow | null | undefined, fallback: "5h" | "7d"): string {
   const seconds = window?.limit_window_seconds;
-  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) return fallback;
-  if (seconds % 86_400 === 0) return `${seconds / 86_400}d`;
-  if (seconds % 3_600 === 0) return `${seconds / 3_600}h`;
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
+    return fallback;
+  }
+  if (seconds % 86_400 === 0) {
+    return `${seconds / 86_400}d`;
+  }
+  if (seconds % 3600 === 0) {
+    return `${seconds / 3600}h`;
+  }
   return `${Math.round(seconds / 60)}m`;
 }
 
@@ -134,9 +150,15 @@ function decimalPlacesOf(value: number): number {
 }
 
 function getResetSeconds(window: UsageWindow | null | undefined): number | undefined {
-  if (typeof window?.reset_after_seconds === "number" && !Number.isNaN(window.reset_after_seconds))
+  if (
+    typeof window?.reset_after_seconds === "number" &&
+    !Number.isNaN(window.reset_after_seconds)
+  ) {
     return Math.max(0, window.reset_after_seconds);
-  if (typeof window?.reset_at !== "number" || Number.isNaN(window.reset_at)) return undefined;
+  }
+  if (typeof window?.reset_at !== "number" || Number.isNaN(window.reset_at)) {
+    return undefined;
+  }
   // The endpoint has returned both epoch seconds and milliseconds.
   const resetAtSeconds =
     window.reset_at > 100_000_000_000 ? window.reset_at / 1000 : window.reset_at;
@@ -147,7 +169,9 @@ function getResetSeconds(window: UsageWindow | null | undefined): number | undef
 function extractAccountIdFromJwt(token: string): string | undefined {
   try {
     const [, payload] = token.split(".");
-    if (!payload) return undefined;
+    if (!payload) {
+      return undefined;
+    }
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as unknown;
     const auth = isRecord(parsed) ? parsed["https://api.openai.com/auth"] : undefined;
     const accountId = isRecord(auth) ? auth.chatgpt_account_id : undefined;

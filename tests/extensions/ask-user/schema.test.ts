@@ -13,7 +13,7 @@ import {
   piAskPrompts,
 } from "../../../extensions/ask-user/schema.ts";
 
-const fixture = JSON.parse(readFileSync(new URL("./pi-ask-call.json", import.meta.url), "utf8"));
+const fixture = JSON.parse(readFileSync(new URL("pi-ask-call.json", import.meta.url), "utf8"));
 
 function question(header: string, labels = ["A", "B"]) {
   return {

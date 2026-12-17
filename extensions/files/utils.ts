@@ -25,10 +25,14 @@ export function parseGitStatusOutput(stdout: string): GitStatusRecord[] {
   const records: GitStatusRecord[] = [];
   for (let i = 0; i < fields.length; i += 1) {
     const field = fields[i];
-    if (field.length < 4) continue;
+    if (field.length < 4) {
+      continue;
+    }
     const status = field.slice(0, 2);
     records.push({ status, path: field.slice(3) });
-    if (/[RC]/u.test(status)) i += 1;
+    if (/[RC]/u.test(status)) {
+      i += 1;
+    }
   }
   return records;
 }

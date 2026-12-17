@@ -95,11 +95,11 @@ test("a transcript loads every shown message of the session file", async () => {
       line({ type: "message", message: { role, content: text } });
     writeFileSync(
       path,
-      line({ type: "session", cwd: "/repo" }) +
+      `${
+        line({ type: "session", cwd: "/repo" }) +
         message("system", "prompt") +
-        message("user", "first") +
-        "not json\n" +
-        message("assistant", "one"),
+        message("user", "first")
+      }not json\n${message("assistant", "one")}`,
     );
     assert.deepEqual(
       loadTranscript(path).map((entry) => entry.content),

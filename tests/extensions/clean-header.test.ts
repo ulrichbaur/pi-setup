@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
-import { VERSION } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI, type Theme, VERSION } from "@earendil-works/pi-coding-agent";
 
 import cleanHeader, { cleanHeaderText } from "../../extensions/clean-header.ts";
 
@@ -38,7 +37,8 @@ test("the header is replaced only in the terminal UI", () => {
     },
   } as unknown as ExtensionAPI);
   const headers: string[] = [];
-  for (const mode of ["tui", "rpc", "print", "json"])
+  for (const mode of ["tui", "rpc", "print", "json"]) {
     start?.({}, { mode, ui: { setHeader: () => headers.push(mode) } });
+  }
   assert.deepEqual(headers, ["tui"]);
 });

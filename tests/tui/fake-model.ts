@@ -14,8 +14,12 @@ export type Reply = { text: string } | { tool: string; args: Record<string, unkn
 export type Script = (messages: Message[]) => Reply | Promise<Reply>;
 
 export function text(content: unknown): string {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
+  if (typeof content === "string") {
+    return content;
+  }
+  if (!Array.isArray(content)) {
+    return "";
+  }
   return content
     .map((part) => (part && typeof part === "object" && "text" in part ? String(part.text) : ""))
     .join("\n");
@@ -69,6 +73,8 @@ export async function startFakeModel(script: Script): Promise<{ server: Server; 
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
-  if (!address || typeof address === "string") throw new Error("no port");
+  if (!address || typeof address === "string") {
+    throw new Error("no port");
+  }
   return { server, port: address.port };
 }

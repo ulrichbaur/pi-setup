@@ -15,7 +15,8 @@ export interface SubagentRun {
 type StopSource = "user" | "parent";
 
 /** The abort reason of a run that was asked to stop. */
-export class RunStop extends Error {
+export class RunStopError extends Error {
+  override name = "RunStopError";
   readonly by: StopSource;
   constructor(by: StopSource) {
     super(by === "parent" ? "Stopped by the parent agent" : "Stopped by the user");
@@ -25,7 +26,7 @@ export class RunStop extends Error {
 
 export function stoppedBy(run: SubagentRun): StopSource | undefined {
   const { reason } = run.stop.signal;
-  return reason instanceof RunStop ? reason.by : undefined;
+  return reason instanceof RunStopError ? reason.by : undefined;
 }
 
 /** Names one background run by its run ID or by its session ID. */
@@ -66,18 +67,25 @@ export class RunRegistry {
    * to its newest run.
    */
   find({ runId, session }: RunLookup): SubagentRun {
-    if (runId !== undefined && session !== undefined)
+    if (runId !== undefined && session !== undefined) {
       throw new Error("Pass runId or session, not both.");
+    }
     const background = this.list().filter((run) => run.result.runId);
     if (runId !== undefined) {
       const run = background.find((item) => item.result.runId === runId);
-      if (!run) throw new Error(`Unknown background subagent run: ${runId}`);
+      if (!run) {
+        throw new Error(`Unknown background subagent run: ${runId}`);
+      }
       return run;
     }
-    if (session === undefined) throw new Error("Pass runId or session.");
+    if (session === undefined) {
+      throw new Error("Pass runId or session.");
+    }
     const runs = background.filter((run) => run.result.sessionId === session);
     const run = runs.find((candidate) => isActive(candidate)) ?? runs[0];
-    if (!run) throw new Error(`Unknown background subagent run for session: ${session}`);
+    if (!run) {
+      throw new Error(`Unknown background subagent run for session: ${session}`);
+    }
     return run;
   }
 
@@ -87,10 +95,14 @@ export class RunRegistry {
   }
 
   changed(): void {
-    for (const listener of this.listeners) listener();
+    for (const listener of this.listeners) {
+      listener();
+    }
   }
 
   stop(run: SubagentRun, by: StopSource = "user"): void {
-    if (isActive(run)) run.stop.abort(new RunStop(by));
+    if (isActive(run)) {
+      run.stop.abort(new RunStopError(by));
+    }
   }
 }

@@ -108,15 +108,14 @@ test("Codex returns an error status for failures a retry cannot fix", async (t) 
   const ctx = contextWithToken(TOKEN);
 
   stubFetch(t, async () => ({ ok: true, json: async () => ({ unexpected: true }) }) as Response);
-  assert.equal(
-    (await adapter.getQuota(ctx))?.error,
-    "codex: no usage parsed, response shape may have changed",
-  );
+  const unparsed = await adapter.getQuota(ctx);
+  assert.equal(unparsed?.error, "codex: no usage parsed, response shape may have changed");
 
   // A retired URL answers 404, so one 401 means the login was rejected.
   let calls = 0;
   globalThis.fetch = async () => ({ ok: false, status: calls++ === 0 ? 404 : 401 }) as Response;
-  assert.equal((await adapter.getQuota(ctx))?.error, "codex: login rejected, re-run pi login");
+  const rejected = await adapter.getQuota(ctx);
+  assert.equal(rejected?.error, "codex: login rejected, re-run pi login");
 });
 
 test("Codex throws for failures that may pass, so the cache retries", async (t) => {

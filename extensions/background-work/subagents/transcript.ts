@@ -24,8 +24,12 @@ export function emptyTranscript(): LiveTranscript {
 }
 
 export function contentText(content: unknown): string {
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
+  if (typeof content === "string") {
+    return content;
+  }
+  if (!Array.isArray(content)) {
+    return "";
+  }
   return content
     .filter(
       (part): part is { type: "text"; text: string } =>
@@ -52,19 +56,25 @@ function contentBlock(
 }
 
 function applyDelta(message: TranscriptMessage, update: RpcRecord): void {
-  if (!Array.isArray(message.content)) message.content = [];
+  if (!Array.isArray(message.content)) {
+    message.content = [];
+  }
   const content = message.content as unknown[];
   const index = update.contentIndex;
   switch (update.type) {
-    case "text_start":
-      if (typeof index === "number") content[index] = { type: "text", text: "" };
+    case "text_start": {
+      if (typeof index === "number") {
+        content[index] = { type: "text", text: "" };
+      }
       return;
-    case "thinking_start":
+    }
+    case "thinking_start": {
       if (typeof index === "number") {
         content[index] = { type: "thinking", thinking: "" };
       }
       return;
-    case "toolcall_start":
+    }
+    case "toolcall_start": {
       if (typeof index === "number") {
         content[index] = {
           type: "toolCall",
@@ -74,6 +84,7 @@ function applyDelta(message: TranscriptMessage, update: RpcRecord): void {
         };
       }
       return;
+    }
     case "text_delta":
     case "thinking_delta": {
       const block = contentBlock(message, index);
@@ -92,10 +103,11 @@ function applyDelta(message: TranscriptMessage, update: RpcRecord): void {
       }
       return;
     }
-    case "toolcall_end":
+    case "toolcall_end": {
       if (typeof index === "number" && isRecord(update.toolCall)) {
         content[index] = update.toolCall;
       }
+    }
   }
 }
 
@@ -111,30 +123,38 @@ function pendingResult(value: unknown, partial: boolean, isError = false) {
 
 export function applyTranscriptEvent(transcript: LiveTranscript, event: RpcRecord): void {
   switch (event.type) {
-    case "message_start":
+    case "message_start": {
       if (isShown(event.message) && event.message.role === "assistant") {
         transcript.streaming = { ...event.message, content: [] };
       }
       return;
-    case "message_update":
+    }
+    case "message_update": {
       if (transcript.streaming && isRecord(event.assistantMessageEvent)) {
         applyDelta(transcript.streaming, event.assistantMessageEvent);
       }
       return;
-    case "message_end":
-      if (!isShown(event.message)) return;
-      if (event.message.role === "assistant") transcript.streaming = undefined;
+    }
+    case "message_end": {
+      if (!isShown(event.message)) {
+        return;
+      }
+      if (event.message.role === "assistant") {
+        transcript.streaming = undefined;
+      }
       if (event.message.role === "toolResult" && typeof event.message.toolCallId === "string") {
         delete transcript.pendingResults[event.message.toolCallId];
       }
       transcript.messages.push(event.message);
       return;
-    case "tool_execution_update":
+    }
+    case "tool_execution_update": {
       if (typeof event.toolCallId === "string") {
         transcript.pendingResults[event.toolCallId] = pendingResult(event.partialResult, true);
       }
       return;
-    case "tool_execution_end":
+    }
+    case "tool_execution_end": {
       if (typeof event.toolCallId === "string") {
         transcript.pendingResults[event.toolCallId] = pendingResult(
           event.result,
@@ -142,13 +162,16 @@ export function applyTranscriptEvent(transcript: LiveTranscript, event: RpcRecor
           event.isError === true,
         );
       }
+    }
   }
 }
 
 function parseMessageEntries(text: string): unknown[] {
   const messages: unknown[] = [];
   for (const line of text.split("\n")) {
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     let entry: unknown;
     try {
       entry = JSON.parse(line);

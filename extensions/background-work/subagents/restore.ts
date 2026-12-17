@@ -6,7 +6,9 @@ const SUBAGENT_TOOL = "subagent";
 
 /** The results in saved details that match today's result shape. */
 export function validResults(details: unknown): AgentResult[] {
-  if (!isRecord(details) || !Array.isArray(details.results)) return [];
+  if (!isRecord(details) || !Array.isArray(details.results)) {
+    return [];
+  }
   return details.results.filter(
     (result): result is AgentResult =>
       isRecord(result) &&
@@ -42,7 +44,9 @@ export function interruptedResults(
 ): AgentResult[] {
   const results: AgentResult[] = [];
   for (const run of runs) {
-    if (!run.undelivered) continue;
+    if (!run.undelivered) {
+      continue;
+    }
     const { result } = run;
     const { sessionId } = result;
     const path = sessionFile(sessionId);
@@ -69,8 +73,10 @@ export function savedRuns(entries: readonly unknown[]): SubagentRun[] {
   const runs: SubagentRun[] = [];
   const undelivered = new Map<string, SubagentRun>();
   for (const entry of entries) {
-    if (!isRecord(entry)) continue;
-    const message = entry.message;
+    if (!isRecord(entry)) {
+      continue;
+    }
+    const { message } = entry;
     if (
       entry.type === "message" &&
       isRecord(message) &&
@@ -85,7 +91,9 @@ export function savedRuns(entries: readonly unknown[]): SubagentRun[] {
           undelivered: background && Boolean(id),
         };
         runs.push(run);
-        if (background && id) undelivered.set(id, run);
+        if (background && id) {
+          undelivered.set(id, run);
+        }
       }
     } else if (entry.type === "custom_message" && entry.customType === RESULT_MESSAGE_TYPE) {
       for (const result of validResults(entry.details)) {
@@ -104,7 +112,9 @@ export function savedRuns(entries: readonly unknown[]): SubagentRun[] {
   // A run read back from a saved session cannot still run in this process.
   // That covers launches whose result never arrived, with or without a run ID.
   for (const run of runs) {
-    if (!isActive(run)) continue;
+    if (!isActive(run)) {
+      continue;
+    }
     run.result.progress = {
       ...run.result.progress,
       status: "interrupted",

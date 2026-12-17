@@ -98,21 +98,29 @@ async function showTopMenu(config: StatuslineConfig, ctx: ExtensionContext): Pro
 
 function actionFor(value: string): TopAction {
   switch (value) {
-    case "edit-quotas":
+    case "edit-quotas": {
       return { kind: "edit-quotas" };
-    case "save":
+    }
+    case "save": {
       return { kind: "save" };
-    case "discard":
+    }
+    case "discard": {
       return { kind: "discard" };
-    default:
+    }
+    default: {
       return { kind: "discard" };
+    }
   }
 }
 
 function quotaSummary(quotas: StatuslineConfig["quotas"]): string {
   const on: string[] = [];
-  if (quotas.codex) on.push("codex");
-  if (quotas.opencodeGo) on.push("opencode-go");
+  if (quotas.codex) {
+    on.push("codex");
+  }
+  if (quotas.opencodeGo) {
+    on.push("opencode-go");
+  }
   return on.length > 0 ? on.join(" · ") : "all disabled";
 }
 

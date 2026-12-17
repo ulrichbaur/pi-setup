@@ -5,7 +5,7 @@ import { findTask, readLogPage, sessionTasks, type TaskRow, terminalText } from 
 
 const COMMAND_CHARS = 200;
 const TAIL_LINES = 20;
-const TAIL_CHARS = 4_000;
+const TAIL_CHARS = 4000;
 
 /** The signal or exit code of a finished job. */
 export function exitResult(job: Job): string | undefined {
@@ -66,9 +66,9 @@ export async function outputTail(dir: string): Promise<string> {
 function unreadable(message: string): JobStatus {
   const split = message.indexOf(": ");
   return {
-    jobId: split < 0 ? message : message.slice(0, split),
+    jobId: split === -1 ? message : message.slice(0, split),
     state: "unreadable",
-    error: terminalText(split < 0 ? message : message.slice(split + 2)),
+    error: terminalText(split === -1 ? message : message.slice(split + 2)),
   };
 }
 

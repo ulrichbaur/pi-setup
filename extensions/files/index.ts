@@ -16,7 +16,9 @@ const runFileBrowser = async (pi: ExtensionAPI, ctx: ExtensionContext): Promise<
       return;
     }
     const selected = await showFilePicker(ctx, files);
-    if (!selected?.length) return;
+    if (!selected?.length) {
+      return;
+    }
     const mentions = selected.map((file) => `@${file.displayPath}`).join(" ");
     const current = ctx.ui.getEditorText();
     const separator = current && !/\s$/u.test(current) ? " " : "";

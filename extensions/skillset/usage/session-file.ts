@@ -18,7 +18,9 @@ export function parseSessionFile(raw: string): ParsedSession {
   const entries: unknown[] = [];
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
-    if (!line.trim()) continue;
+    if (!line.trim()) {
+      continue;
+    }
     try {
       entries.push(JSON.parse(line));
     } catch {
@@ -31,13 +33,15 @@ export function parseSessionFile(raw: string): ParsedSession {
     throw new Error("not a pi session file");
   }
   for (const [index, entry] of body.entries()) {
-    if (!isRecord(entry) || typeof entry.type !== "string")
+    if (!isRecord(entry) || typeof entry.type !== "string") {
       throw new Error(`invalid session entry ${index + 2}`);
+    }
     if (
       entry.type === "message" &&
       !(isRecord(entry.message) && typeof entry.message.role === "string")
-    )
+    ) {
       throw new Error(`invalid session message ${index + 2}`);
+    }
   }
   return {
     cwd: typeof header.cwd === "string" ? header.cwd : undefined,

@@ -45,7 +45,9 @@ export function withQuotaCache(
   // Once repeated failures make the value unreliable, expose that state without hiding it.
   function onFailure(message: string): QuotaStatus | undefined {
     failures++;
-    if (failures < staleFailureLimit) return cached;
+    if (failures < staleFailureLimit) {
+      return cached;
+    }
     if (cached) {
       cached = { ...cached, stale: true };
       return cached;
@@ -57,9 +59,13 @@ export function withQuotaCache(
     provider: adapter.provider,
     async getQuota(ctx: QuotaAdapterContext): Promise<QuotaStatus | undefined> {
       // Multiple events can request the same refresh; share its result and request cost.
-      if (inflight) return inflight;
+      if (inflight) {
+        return inflight;
+      }
       const ttl = failures > 0 ? ttlRetryMs : ttlOkMs;
-      if (now() - lastAttemptAt < ttl) return cached;
+      if (now() - lastAttemptAt < ttl) {
+        return cached;
+      }
 
       lastAttemptAt = now();
       const timeout = AbortSignal.timeout(timeoutMs);
@@ -67,7 +73,9 @@ export function withQuotaCache(
       inflight = adapter
         .getQuota({ ...ctx, signal })
         .then((status) => {
-          if (!status) return onFailure("no usage returned");
+          if (!status) {
+            return onFailure("no usage returned");
+          }
           failures = 0;
           cached = status;
           return cached;

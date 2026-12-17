@@ -6,7 +6,7 @@ function abortError(): Error {
 export class Limiter {
   private readonly max: number;
   private active = 0;
-  private readonly waiting: Array<() => void> = [];
+  private readonly waiting: (() => void)[] = [];
 
   constructor(max: number) {
     this.max = max;
@@ -24,7 +24,9 @@ export class Limiter {
   }
 
   private acquire(signal: AbortSignal | undefined): Promise<void> {
-    if (signal?.aborted) return Promise.reject(abortError());
+    if (signal?.aborted) {
+      return Promise.reject(abortError());
+    }
     if (this.active < this.max) {
       this.active += 1;
       return Promise.resolve();

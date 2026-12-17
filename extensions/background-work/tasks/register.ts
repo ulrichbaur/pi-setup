@@ -77,8 +77,12 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       { additionalProperties: false },
     ),
     async execute(_id, params, signal, _onUpdate, ctx) {
-      if (signal?.aborted) throw new Error("Background task launch was cancelled");
-      if (!announces(ctx.mode)) throw new Error(NO_NOTICE_TEXT);
+      if (signal?.aborted) {
+        throw new Error("Background task launch was cancelled");
+      }
+      if (!announces(ctx.mode)) {
+        throw new Error(NO_NOTICE_TEXT);
+      }
       if (!ctx.sessionManager.getSessionFile()) {
         throw new Error(
           "Background tasks require a saved Pi session, which keeps the job's history and log.",
@@ -108,7 +112,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   pi.registerTool({
     name: "task_stop",
     label: "Stop background task",
-    description: `Stop a background job of this session by job ID or unique prefix. Waits up to ${STOP_WAIT_MS / 1_000} seconds for the job to end and reports its final state.`,
+    description: `Stop a background job of this session by job ID or unique prefix. Waits up to ${STOP_WAIT_MS / 1000} seconds for the job to end and reports its final state.`,
     promptSnippet: "Stop a background shell command started with task_start",
     parameters: Type.Object(
       {
@@ -120,7 +124,9 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       { additionalProperties: false },
     ),
     async execute(_id, params, signal, _onUpdate, ctx) {
-      if (!announces(ctx.mode)) throw new Error(NO_NOTICE_TEXT);
+      if (!announces(ctx.mode)) {
+        throw new Error(NO_NOTICE_TEXT);
+      }
       if (!ctx.sessionManager.getSessionFile()) {
         throw new Error("Background tasks require a saved Pi session.");
       }
@@ -156,7 +162,9 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       { additionalProperties: false },
     ),
     async execute(_id, params, _signal, _onUpdate, ctx) {
-      if (!announces(ctx.mode)) throw new Error(NO_NOTICE_TEXT);
+      if (!announces(ctx.mode)) {
+        throw new Error(NO_NOTICE_TEXT);
+      }
       if (!ctx.sessionManager.getSessionFile()) {
         throw new Error("Background tasks require a saved Pi session.");
       }
@@ -182,10 +190,14 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   // Each notice names the job by its shortest unique ID prefix
   // and ends with the tail of its log.
   async function announce(rows: TaskRow[], sessionId: string, triggerTurn: boolean): Promise<void> {
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     const snapshot = await sessionTasks(storageRoot(), sessionId);
     const tails = await Promise.all(rows.map((row) => outputTail(row.dir)));
-    if (closed) return;
+    if (closed) {
+      return;
+    }
     sendTaskNotice(
       pi,
       rows.map((row, i) => ({
@@ -197,9 +209,11 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
     );
   }
 
-  let disposers: Array<() => void> = [];
+  let disposers: (() => void)[] = [];
   pi.on("session_start", (_event, ctx) => {
-    for (const dispose of disposers) dispose();
+    for (const dispose of disposers) {
+      dispose();
+    }
     disposers = [];
     // Without a notice, a job would end unseen, and Pi's exit stops every
     // job, so the model never sees the task tools. Other active tools stay
@@ -222,29 +236,44 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       );
       return;
     }
-    if (ctx.mode === "tui") disposers.push(watchTaskFooter(ctx.ui, registry));
+    if (ctx.mode === "tui") {
+      disposers.push(watchTaskFooter(ctx.ui, registry));
+    }
     disposers.push(
       registry.onEnd((job: Job, dir: string) => {
-        if (!dir.startsWith(own)) return;
+        if (!dir.startsWith(own)) {
+          return;
+        }
         const row = { job, state: job.state, dir };
         // A stop was requested on purpose, so it does not wake the agent.
         void announce([row], sessionId, job.state !== "stopped").catch((error: unknown) => {
-          if (closed) return;
+          if (closed) {
+            return;
+          }
           ctx.ui.notify(`Background task notice failed: ${terminalText(String(error))}`, "error");
         });
       }),
     );
     void interruptedTasks(root, sessionId, (id) => registry.owns(id))
       .then(async ({ rows, errors }) => {
-        if (closed) return;
-        for (const error of errors)
+        if (closed) {
+          return;
+        }
+        for (const error of errors) {
           ctx.ui.notify(`Background task record unavailable: ${terminalText(error)}`, "warning");
-        if (rows.length === 0) return;
+        }
+        if (rows.length === 0) {
+          return;
+        }
         await announce(rows, sessionId, false);
-        for (const row of rows) markNoticeSent(row);
+        for (const row of rows) {
+          markNoticeSent(row);
+        }
       })
       .catch((error: unknown) => {
-        if (closed) return;
+        if (closed) {
+          return;
+        }
         ctx.ui.notify(
           `Could not check for interrupted background tasks: ${terminalText(String(error))}`,
           "error",
@@ -253,14 +282,19 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   });
   pi.on("session_shutdown", (event) => {
     closed = true;
-    for (const dispose of disposers) dispose();
+    for (const dispose of disposers) {
+      dispose();
+    }
     disposers = [];
     // A reload keeps the session, so its jobs keep running. On quit, Pi's
     // exit closes each worker's channel, and the worker stops its job and
     // records it as interrupted. A stop requested here would race with the
     // exit: Pi could exit before it records the worker's report.
-    if (event?.reason === "reload") handOver(registry);
-    else if (event?.reason !== "quit") registry.stopAll();
+    if (event?.reason === "reload") {
+      handOver(registry);
+    } else if (event?.reason !== "quit") {
+      registry.stopAll();
+    }
   });
 
   return { registry, root: storageRoot };

@@ -1,7 +1,6 @@
 import { formatCost } from "../../lib/subagent-cost.ts";
 import { formatDuration } from "./duration.ts";
-import type { SubagentRun } from "./subagents/runs.ts";
-import { isActive } from "./subagents/runs.ts";
+import { isActive, type SubagentRun } from "./subagents/runs.ts";
 import { elapsed, taskStatusLabel } from "./tasks/task-detail.ts";
 import {
   active,
@@ -10,8 +9,7 @@ import {
   type TaskRow,
   terminalText,
 } from "./tasks/task-store.ts";
-
-export type { Snapshot };
+export { type Snapshot } from "./tasks/task-store.ts";
 
 /** One shell job or one subagent session in the view. */
 export type Item =
@@ -53,7 +51,9 @@ function itemActive(item: Item): boolean {
 
 /** When the item started; a queued subagent counts as the newest. */
 function startTime(item: Item): number {
-  if (item.kind === "task") return Date.parse(item.row.job.startedAt ?? item.row.job.createdAt);
+  if (item.kind === "task") {
+    return Date.parse(item.row.job.startedAt ?? item.row.job.createdAt);
+  }
   return item.run.startedAt ?? Number.POSITIVE_INFINITY;
 }
 
@@ -93,15 +93,19 @@ const AGENT_STATUS: Record<SubagentRun["result"]["progress"]["status"], [string,
 
 function taskTone({ state, job }: TaskRow): Tone {
   switch (state) {
-    case "exited":
+    case "exited": {
       return job.exitCode === 0 ? "success" : "error";
-    case "failed":
+    }
+    case "failed": {
       return "error";
+    }
     case "stopped":
-    case "interrupted":
+    case "interrupted": {
       return "muted";
-    default:
+    }
+    default: {
       return "warning";
+    }
   }
 }
 
@@ -120,12 +124,12 @@ export function itemStatus(item: Item, now = Date.now()): { text: string; tone: 
   }
   const { result, startedAt } = item.run;
   const [word, tone] = AGENT_STATUS[result.progress.status];
-  const time =
-    result.progress.status === "pending"
-      ? undefined
-      : result.progress.status === "running" && startedAt !== undefined
-        ? now - startedAt
-        : result.progress.durationMs;
+  let time: number | undefined = result.progress.durationMs;
+  if (result.progress.status === "pending") {
+    time = undefined;
+  } else if (result.progress.status === "running" && startedAt !== undefined) {
+    time = now - startedAt;
+  }
   // A session row sums the cost of the session's runs.
   const cost = result.usage.cost > 0 ? ` · ${formatCost(result.usage.cost)}` : "";
   return {
@@ -136,7 +140,9 @@ export function itemStatus(item: Item, now = Date.now()): { text: string; tone: 
 
 /** The job's label or command, or the first line of the subagent's task. */
 export function itemTitle(item: Item): string {
-  if (item.kind === "task") return terminalText(item.row.job.label || item.row.job.command);
+  if (item.kind === "task") {
+    return terminalText(item.row.job.label || item.row.job.command);
+  }
   const { result } = item.run;
   const task = (result.task.split("\n")[0] ?? "").replaceAll(/\s+/gu, " ").trim();
   const asks = result.question && !isActive(item.run) ? " · asks the parent" : "";
@@ -163,11 +169,14 @@ export function resolveItem(
   const unreadable = (snapshot?.errors ?? []).filter((message) =>
     message.toLowerCase().startsWith(lower),
   );
-  if (matches.length + unreadable.length > 1)
+  if (matches.length + unreadable.length > 1) {
     return {
       error: "Multiple jobs or subagents match. Enter a longer prefix.",
     };
-  if (matches[0]) return { item: matches[0] };
+  }
+  if (matches[0]) {
+    return { item: matches[0] };
+  }
   return {
     error: unreadable[0]
       ? terminalText(unreadable[0])

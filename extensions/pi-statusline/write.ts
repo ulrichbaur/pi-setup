@@ -11,7 +11,9 @@ import { dirname } from "node:path";
 export async function writeFileAtomically(path: string, text: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const target = await realpath(path).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") return path;
+    if (error.code === "ENOENT") {
+      return path;
+    }
     throw error;
   });
   const temporary = `${target}.${process.pid}.tmp`;

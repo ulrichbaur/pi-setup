@@ -30,7 +30,9 @@ export function submittedText(answers: readonly Answer[]): string {
       lines.push("   No answer");
     }
   }
-  if (answers.some((answer) => answer.comment)) lines.push(COMMENT_HINT);
+  if (answers.some((answer) => answer.comment)) {
+    lines.push(COMMENT_HINT);
+  }
   return lines.join("\n");
 }
 

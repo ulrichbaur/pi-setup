@@ -100,12 +100,12 @@ export const OVERRUN_MESSAGE_TYPE = "subagent-overrun";
  * reaches another session.
  */
 export interface Delivery {
-  start(): { cancelled: boolean };
-  deliver(
+  start: () => { cancelled: boolean };
+  deliver: (
     token: { cancelled: boolean },
     details: SubagentDetails,
     options?: { triggerTurn?: boolean },
-  ): void;
+  ) => void;
   /** Tells the parent that a run passed its budget and keeps running. */
-  overrun(token: { cancelled: boolean }, result: AgentResult, budgetMs: number): void;
+  overrun: (token: { cancelled: boolean }, result: AgentResult, budgetMs: number) => void;
 }

@@ -36,15 +36,21 @@ export class LogViewport {
     this.width = width;
     this.height = height;
     this.query = query;
-    if (reflow) this.rowsCache = undefined;
-    if (line !== undefined) this.anchor(line);
+    if (reflow) {
+      this.rowsCache = undefined;
+    }
+    if (line !== undefined) {
+      this.anchor(line);
+    }
   }
 
   toggleWrap(): void {
     const line = this.following ? undefined : this.firstVisibleLine();
     this.wrapping = !this.wrapping;
     this.rowsCache = undefined;
-    if (line !== undefined) this.anchor(line);
+    if (line !== undefined) {
+      this.anchor(line);
+    }
   }
 
   get scrollHeight(): number {
@@ -62,15 +68,18 @@ export class LogViewport {
   }
 
   scroll(delta: number): Navigation | undefined {
-    const page = this.page;
-    if (!page) return;
-    const length = this.rows().length;
+    const { page } = this;
+    if (!page) {
+      return;
+    }
+    const { length } = this.rows();
     const last = Math.max(0, length - this.scrollHeight);
     const current = this.visibleOffset(length);
     if (delta < 0) {
       this.pause();
-      if (current === 0 && page.start > 0)
+      if (current === 0 && page.start > 0) {
         return { anchor: { before: page.start }, atBottom: true };
+      }
       this.offset = Math.max(0, current + delta);
     } else if (current === last && page.end < page.size) {
       return { anchor: { after: page.end }, atBottom: false };
@@ -111,9 +120,13 @@ export class LogViewport {
   }
 
   private rows(): LogRow[] {
-    const page = this.page;
-    if (!page) return [];
-    if (this.rowsCache?.page === page) return this.rowsCache.rows;
+    const { page } = this;
+    if (!page) {
+      return [];
+    }
+    if (this.rowsCache?.page === page) {
+      return this.rowsCache.rows;
+    }
     const width = Math.max(1, this.width - String(page.totalLines).length - 2);
     const rows = page.lines.flatMap((text, i) => {
       const segments = this.wrapping

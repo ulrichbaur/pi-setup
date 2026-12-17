@@ -19,7 +19,9 @@ export default function skillPalette(pi: ExtensionAPI): void {
         return;
       }
       const selected = await showSkillPalette(skills, ctx);
-      if (selected) ctx.ui.setEditorText(`/skill:${selected.name} `);
+      if (selected) {
+        ctx.ui.setEditorText(`/skill:${selected.name} `);
+      }
     },
   });
 }

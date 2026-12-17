@@ -37,15 +37,21 @@ const script: Script = (messages) => {
 
   if (system.includes("You are a scout")) {
     const task = users[0] ?? "";
-    if (task.includes("TASK busy")) return busyChild.promise;
-    if (task.includes("TASK wait")) return { tool: "ls", args: { path: "." } };
+    if (task.includes("TASK busy")) {
+      return busyChild.promise;
+    }
+    if (task.includes("TASK wait")) {
+      return { tool: "ls", args: { path: "." } };
+    }
     if (task.includes("TASK ask")) {
       // A resumed session ends with the parent's answer.
       return users.slice(1).some((user) => user.includes("blue"))
         ? { text: "Scout chose blue" }
         : { tool: "ask_parent", args: { question: "Which color?" } };
     }
-    if (last?.role === "tool") return { text: "Scout found the files" };
+    if (last?.role === "tool") {
+      return { text: "Scout found the files" };
+    }
     return { tool: "ls", args: { path: "." } };
   }
 
@@ -73,7 +79,9 @@ const script: Script = (messages) => {
         args: { agent: "scout", task: "TASK busy" },
       };
     }
-    if (!lastText.includes("Started in the background:")) return { text: "Parent missed steering" };
+    if (!lastText.includes("Started in the background:")) {
+      return { text: "Parent missed steering" };
+    }
     busyParentStreaming.resolve();
     return busyParent.promise;
   }
@@ -84,15 +92,24 @@ const script: Script = (messages) => {
       return { tool: "subagent", args: { session: asked[1], task: "blue" } };
     }
     // A user stop must not start a turn, so this reply marks a bug.
-    if (scenario?.includes("live")) return { text: "Parent reacted to the stop" };
-    if (scenario?.includes("ask")) return { text: "Parent done asking" };
+    if (scenario?.includes("live")) {
+      return { text: "Parent reacted to the stop" };
+    }
+    if (scenario?.includes("ask")) {
+      return { text: "Parent done asking" };
+    }
     return { text: "Parent got the result" };
   }
   if (last?.role === "tool") {
-    if (scenario?.includes("live")) return { text: "Parent waits for live run" };
-    if (scenario?.includes("interrupt"))
+    if (scenario?.includes("live")) {
+      return { text: "Parent waits for live run" };
+    }
+    if (scenario?.includes("interrupt")) {
       return { text: "Parent waits for the run to be interrupted" };
-    if (scenario?.includes("background")) return { text: "Parent waits" };
+    }
+    if (scenario?.includes("background")) {
+      return { text: "Parent waits" };
+    }
     return {
       text: scenario?.includes("ask") ? "Parent waits for the answer" : "Parent done",
     };
@@ -183,7 +200,9 @@ function startPi(...args: string[]): void {
 }
 
 before(async () => {
-  if (!hasTmux) return;
+  if (!hasTmux) {
+    return;
+  }
   root = mkdtempSync(join(tmpdir(), "pi-setup-tui-"));
   socket = join(root, "tmux.sock");
   agentDir = join(root, "agent");
@@ -195,7 +214,7 @@ before(async () => {
   writeFileSync(join(project, "notes.txt"), "a file to list\n");
 
   const fake = await startFakeModel(script);
-  server = fake.server;
+  ({ server } = fake);
   writeFileSync(
     join(agentDir, "models.json"),
     JSON.stringify({
@@ -234,10 +253,14 @@ before(async () => {
 });
 
 after(() => {
-  if (!hasTmux) return;
+  if (!hasTmux) {
+    return;
+  }
   spawnSync("tmux", ["-S", socket, "kill-server"]);
   server?.close();
-  if (root) rmSync(root, { recursive: true, force: true });
+  if (root) {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 const skip = hasTmux ? false : "tmux is not installed";
@@ -358,7 +381,7 @@ test(
     press("Escape");
     // The stopped result shows in the chat, but the parent stays idle.
     await waitFor(/^(?![\s\S]*Background work)[\s\S]*Error: Stopped by the user/u);
-    await new Promise((done) => setTimeout(done, 1_000));
+    await new Promise((done) => setTimeout(done, 1000));
     assert.doesNotMatch(screen(), /Parent reacted to the stop/u);
   },
 );

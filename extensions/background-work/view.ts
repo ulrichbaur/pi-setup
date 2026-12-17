@@ -40,7 +40,7 @@ export class BackgroundView {
   private reloadAgain = false;
   private closed = false;
   private readonly timer: NodeJS.Timeout;
-  private readonly unsubscribe: Array<() => void> = [];
+  private readonly unsubscribe: (() => void)[] = [];
   private readonly tui: TUI;
   private readonly theme: Theme;
   private readonly keys: KeybindingsManager;
@@ -63,11 +63,15 @@ export class BackgroundView {
     this.sources = sources;
     this.snapshot = snapshot;
     this.selected = this.items()[0]?.key;
-    if (openKey) this.open(openKey);
-    if (sources.tasks)
+    if (openKey) {
+      this.open(openKey);
+    }
+    if (sources.tasks) {
       this.unsubscribe.push(sources.tasks.registry.subscribe(() => void this.reload()));
-    if (sources.subagents)
+    }
+    if (sources.subagents) {
       this.unsubscribe.push(sources.subagents.registry.subscribe(() => this.tui.requestRender()));
+    }
     // Elapsed times move, and an open log follows new output.
     this.timer = setInterval(() => this.tick(), TICK_MS);
     this.timer.unref();
@@ -89,17 +93,23 @@ export class BackgroundView {
   }
 
   private tick(): void {
-    if (this.closed) return;
-    const detail = this.detail;
+    if (this.closed) {
+      return;
+    }
+    const { detail } = this;
     if (detail?.pane instanceof TaskDetail) {
       const item = this.item(detail.item.key);
-      if (item?.kind === "task") void detail.pane.update(item.row);
+      if (item?.kind === "task") {
+        void detail.pane.update(item.row);
+      }
     }
     this.tui.requestRender();
   }
 
   private async reload(): Promise<void> {
-    if (!this.sources.tasks || this.closed) return;
+    if (!this.sources.tasks || this.closed) {
+      return;
+    }
     // A change during a read needs one more read after it.
     if (this.reloading) {
       this.reloadAgain = true;
@@ -108,13 +118,15 @@ export class BackgroundView {
     this.reloading = true;
     try {
       this.snapshot = await this.sources.tasks.load();
-      if (this.closed) return;
-      const detail = this.detail;
+      if (this.closed) {
+        return;
+      }
+      const { detail } = this;
       if (detail?.item.kind === "task") {
         const item = this.item(detail.item.key);
-        if (item?.kind === "task" && detail.pane instanceof TaskDetail)
+        if (item?.kind === "task" && detail.pane instanceof TaskDetail) {
           await detail.pane.update(item.row);
-        else {
+        } else {
           this.back();
           this.error = "The job is no longer available.";
         }
@@ -127,13 +139,17 @@ export class BackgroundView {
         this.reloadAgain = false;
         void this.reload();
       }
-      if (!this.closed) this.tui.requestRender();
+      if (!this.closed) {
+        this.tui.requestRender();
+      }
     }
   }
 
   private open(key: string): void {
     const item = this.item(key);
-    if (!item) return;
+    if (!item) {
+      return;
+    }
     this.selected = key;
     this.error = undefined;
     const { tasks, subagents } = this.sources;
@@ -160,7 +176,9 @@ export class BackgroundView {
   private stop(item: Item): void {
     const { tasks, subagents } = this.sources;
     if (item.kind === "task" && tasks) {
-      if (!canStop(item.row)) return;
+      if (!canStop(item.row)) {
+        return;
+      }
       this.error = requestStop(item.row, (id) => tasks.registry.stop(id));
       void this.reload();
     } else if (item.kind === "agent" && subagents && isActive(item.run)) {
@@ -174,7 +192,9 @@ export class BackgroundView {
 
   handleInput(data: string): void {
     if (this.detail) {
-      if (this.detail.pane.handleInput(data) === "back") this.back();
+      if (this.detail.pane.handleInput(data) === "back") {
+        this.back();
+      }
       this.tui.requestRender();
       return;
     }
@@ -192,9 +212,18 @@ export class BackgroundView {
     const index = items.findIndex((item) => item.key === this.selected);
     if (matchesKey(data, "x")) {
       const item = items[index];
-      if (item) this.stop(item);
+      if (item) {
+        this.stop(item);
+      }
     } else if (up || down || pageUp || pageDown) {
-      const step = pageUp ? -8 : pageDown ? 8 : up ? -1 : 1;
+      let step = 1;
+      if (pageUp) {
+        step = -8;
+      } else if (pageDown) {
+        step = 8;
+      } else if (up) {
+        step = -1;
+      }
       this.selected = items[Math.max(0, Math.min(items.length - 1, index + step))]?.key;
     } else if (this.selected && this.keys.matches(data, "tui.select.confirm")) {
       this.open(this.selected);
@@ -217,7 +246,9 @@ export class BackgroundView {
   private list(height: number): { lines: string[]; hint: string } {
     const sections = this.sections();
     const items = sectionItems(sections);
-    if (!items.some((item) => item.key === this.selected)) this.selected = items[0]?.key;
+    if (!items.some((item) => item.key === this.selected)) {
+      this.selected = items[0]?.key;
+    }
     const widths = {
       id: Math.min(24, Math.max(0, ...items.map((item) => item.shortId.length))),
       status: Math.min(32, Math.max(0, ...items.map((item) => itemStatus(item).text.length))),
@@ -225,11 +256,15 @@ export class BackgroundView {
     const body: string[] = [];
     let selectedLine = 0;
     const section = (title: string, entries: Item[]) => {
-      if (entries.length === 0) return;
+      if (entries.length === 0) {
+        return;
+      }
       body.push(this.theme.fg("muted", title));
       for (const item of entries) {
         const selected = item.key === this.selected;
-        if (selected) selectedLine = body.length;
+        if (selected) {
+          selectedLine = body.length;
+        }
         body.push(this.rowLine(item, widths, selected));
       }
     };
@@ -241,7 +276,9 @@ export class BackgroundView {
       this.theme.fg("accent", "Background work"),
       ...this.sources.unavailable.map((message) => this.theme.fg("error", terminalText(message))),
     ];
-    if (items.length === 0) head.push("No background work in this session.");
+    if (items.length === 0) {
+      head.push("No background work in this session.");
+    }
     // The title, the hints, and an error line take a row each.
     const room = Math.max(1, height - head.length - 2);
     const start = Math.max(0, Math.min(selectedLine - Math.floor(room / 2), body.length - room));
@@ -264,8 +301,11 @@ export class BackgroundView {
     }
     // A view error comes before the pane's notice, an unreadable record after.
     const unreadable = this.snapshot?.errors[0];
-    if (this.error) notice = { text: this.error, error: true };
-    else if (!notice && unreadable) notice = { text: unreadable, error: true };
+    if (this.error) {
+      notice = { text: this.error, error: true };
+    } else if (!notice && unreadable) {
+      notice = { text: unreadable, error: true };
+    }
     if (width < 5) {
       return [...lines, hint].slice(0, height).map((line) => truncateToWidth(line, width));
     }
@@ -274,7 +314,9 @@ export class BackgroundView {
       : [hint];
     const bodyHeight = height - 2 - footer.length;
     const content = lines.slice(0, bodyHeight);
-    while (content.length < bodyHeight) content.push("");
+    while (content.length < bodyHeight) {
+      content.push("");
+    }
     const innerWidth = width - 4;
     const border = (text: string) => this.theme.fg("borderMuted", text);
     const horizontal = "─".repeat(width - 2);
@@ -292,10 +334,14 @@ export class BackgroundView {
   invalidate(): void {}
 
   dispose(): void {
-    if (this.closed) return;
+    if (this.closed) {
+      return;
+    }
     this.closed = true;
     this.back();
     clearInterval(this.timer);
-    for (const unsubscribe of this.unsubscribe) unsubscribe();
+    for (const unsubscribe of this.unsubscribe) {
+      unsubscribe();
+    }
   }
 }

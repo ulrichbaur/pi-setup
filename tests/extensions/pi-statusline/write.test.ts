@@ -20,7 +20,8 @@ test(
 
       await writeFileAtomically(link, "new\n");
 
-      assert.ok((await lstat(link)).isSymbolicLink());
+      const linkInfo = await lstat(link);
+      assert.ok(linkInfo.isSymbolicLink());
       assert.equal(await readFile(target, "utf8"), "new\n");
       assert.deepEqual(await readdir(dotfiles), ["statusline.json"]);
     }),

@@ -27,7 +27,7 @@ const SAMPLE_USAGE = {
 };
 
 function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
+  return Response.json(body, {
     status,
     headers: { "content-type": "application/json" },
   });
@@ -167,7 +167,8 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
   const ctx = contextWithKey("secret");
 
   globalThis.fetch = async () => json({ type: "error" }, 401);
-  assert.equal((await adapter.getQuota(ctx))?.error, "opencode-go: API key rejected or expired");
+  const rejected = await adapter.getQuota(ctx);
+  assert.equal(rejected?.error, "opencode-go: API key rejected or expired");
 
   globalThis.fetch = async () =>
     json(
@@ -180,13 +181,12 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
       },
       403,
     );
-  assert.equal(
-    (await adapter.getQuota(ctx))?.error,
-    "opencode-go: OpenCode Go subscription required",
-  );
+  const required = await adapter.getQuota(ctx);
+  assert.equal(required?.error, "opencode-go: OpenCode Go subscription required");
 
   globalThis.fetch = async () => json({ type: "error", error: { type: "SomethingNew" } }, 403);
-  assert.equal((await adapter.getQuota(ctx))?.error, "opencode-go: access denied (SomethingNew)");
+  const denied = await adapter.getQuota(ctx);
+  assert.equal(denied?.error, "opencode-go: access denied (SomethingNew)");
 
   globalThis.fetch = async () =>
     new Response("<html>blocked</html>", {
@@ -219,10 +219,8 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
   });
 
   globalThis.fetch = async () => json({ usage: {} });
-  assert.equal(
-    (await adapter.getQuota(ctx))?.error,
-    "opencode-go: no usage meters (no active plan, or the API changed)",
-  );
+  const empty = await adapter.getQuota(ctx);
+  assert.equal(empty?.error, "opencode-go: no usage meters (no active plan, or the API changed)");
 
   globalThis.fetch = async () => {
     throw new TypeError("fetch failed");

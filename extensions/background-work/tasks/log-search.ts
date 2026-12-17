@@ -23,18 +23,26 @@ export async function findLogMatch(
 
   function consume(newline: boolean): Match | undefined {
     const here = { line, offset };
-    if (direction === -1 && line > start && previous) return previous;
+    if (direction === -1 && line > start && previous) {
+      return previous;
+    }
     const matches = terminalText(Buffer.concat(parts, length).toString("utf8")).includes(query);
     offset += length + Number(newline);
     line++;
     length = 0;
     parts = [];
-    if (!matches) return undefined;
+    if (!matches) {
+      return undefined;
+    }
     if (direction === 1) {
-      if (here.line >= start) return here;
+      if (here.line >= start) {
+        return here;
+      }
       fallback ??= here;
     } else {
-      if (here.line <= start) previous = here;
+      if (here.line <= start) {
+        previous = here;
+      }
       fallback = here;
     }
   }
@@ -47,7 +55,9 @@ export async function findLogMatch(
         parts.push(bytes.subarray(from, end));
         length += end - from;
         const found = consume(true);
-        if (found) return found;
+        if (found) {
+          return found;
+        }
         from = end + 1;
       }
       if (from < bytes.length) {
@@ -57,7 +67,9 @@ export async function findLogMatch(
     }
     return (length ? consume(false) : undefined) ?? previous ?? fallback;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
     throw error;
   }
 }

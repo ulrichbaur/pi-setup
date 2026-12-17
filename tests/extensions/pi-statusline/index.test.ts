@@ -38,7 +38,7 @@ type MenuFactory = (
   theme: unknown,
   keybindings: unknown,
   done: (value: unknown) => void,
-) => { handleInput(data: string): void };
+) => { handleInput: (data: string) => void };
 
 function registered(handlers: Record<string, Handler>, name: string): Handler {
   return handlers[name] ?? assert.fail(`${name} was not registered`);
@@ -86,7 +86,9 @@ async function load(content: string, keys?: string[]) {
         assert.ok(keys, "the menu must not open");
         return new Promise((resolve) => {
           const menu = factory({ requestRender() {} }, plainTheme, undefined, resolve);
-          for (const key of keys) menu.handleInput(key);
+          for (const key of keys) {
+            menu.handleInput(key);
+          }
         });
       },
     },

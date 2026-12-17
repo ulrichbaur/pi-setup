@@ -69,7 +69,7 @@ test("statusline installs one footer, rerenders, and restores it on shutdown", a
     tui: unknown,
     theme: unknown,
     data: unknown,
-  ) => { render(width: number): string[] };
+  ) => { render: (width: number) => string[] };
   const component = factory(
     { requestRender: () => renders++ },
     { fg: (_color: string, text: string) => text },
@@ -245,7 +245,7 @@ function footerText(footerCalls: unknown[]): string {
     tui: unknown,
     theme: unknown,
     data: unknown,
-  ) => { render(width: number): string[] };
+  ) => { render: (width: number) => string[] };
   return factory(
     { requestRender() {} },
     { fg: (_color: string, text: string) => text },
@@ -350,7 +350,7 @@ test("switching back shows a provider's last quota until a new one arrives", asy
 
 function makeContext(
   mode: "tui" | "rpc",
-  ui: { setFooter(value: unknown): void },
+  ui: { setFooter: (value: unknown) => void },
 ): ExtensionContext {
   return {
     mode,
@@ -375,7 +375,7 @@ test("a reported subagent cost survives later updates and redraws", async () => 
     tui: unknown,
     theme: unknown,
     data: unknown,
-  ) => { render(width: number): string[] };
+  ) => { render: (width: number) => string[] };
   const component = factory(
     { requestRender: () => renders++ },
     { fg: (_color: string, text: string) => text },

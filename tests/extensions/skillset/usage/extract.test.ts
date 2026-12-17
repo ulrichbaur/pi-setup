@@ -44,8 +44,9 @@ test("rejects embedded XML, quoted examples, malformed wrappers and non-user mes
     `\`\`\`\n${wrapper}\n\`\`\``,
     wrapper.replace('location="', 'other="'),
     wrapper.replace("\n\n</skill>", "</skill>"),
-  ])
+  ]) {
     assert.deepEqual(extract(text), []);
+  }
   assert.deepEqual(extract(wrapper, "assistant"), []);
   assert.deepEqual(extract(wrapper, "toolResult"), []);
 });

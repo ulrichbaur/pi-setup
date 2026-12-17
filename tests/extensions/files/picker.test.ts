@@ -22,9 +22,9 @@ const bindings: Record<string, string[]> = {
 
 type PickerComponent = {
   focused: boolean;
-  render(width: number): string[];
-  handleInput(data: string): void;
-  invalidate(): void;
+  render: (width: number) => string[];
+  handleInput: (data: string) => void;
+  invalidate: () => void;
 };
 type PickerFactory = (
   tui: unknown,
@@ -84,13 +84,17 @@ test("toggles multiple checkboxes without closing and preserves hidden selection
     component.handleInput("\t");
     assert.match(screen(component), /0 selected/u);
     component.handleInput("\t");
-    for (const char of "beta") component.handleInput(char);
+    for (const char of "beta") {
+      component.handleInput(char);
+    }
     assert.doesNotMatch(screen(component), /alpha.ts/u);
     assert.match(screen(component), /1 selected/u);
     component.handleInput("\t");
     assert.match(screen(component), /2 selected/u);
     assert.match(screen(component), /\[x\] beta.ts/u);
-    for (let i = 0; i < 4; i += 1) component.handleInput("\u007F");
+    for (let i = 0; i < 4; i += 1) {
+      component.handleInput("\u007F");
+    }
     assert.match(screen(component), /\[x\] alpha.ts/u);
     assert.match(screen(component), /\[x\] beta.ts/u);
     component.handleInput("\r");
@@ -111,7 +115,9 @@ test("Space edits the query, empty results keep checked files, and cancel return
   assert.equal(
     await pick((component) => {
       component.handleInput("\t");
-      for (const char of "no match") component.handleInput(char);
+      for (const char of "no match") {
+        component.handleInput(char);
+      }
       assert.match(screen(component), /no match/u);
       assert.match(screen(component), /No matching files/u);
       assert.match(screen(component), /1 selected/u);
@@ -132,7 +138,9 @@ test("Enter on an empty unselected result stays open, query cursor movement pres
     component.handleInput("zzzz");
     component.handleInput("\r");
     assert.equal(done(), false);
-    for (let i = 0; i < 4; i += 1) component.handleInput("\u007F");
+    for (let i = 0; i < 4; i += 1) {
+      component.handleInput("\u007F");
+    }
     component.handleInput("\u001B[B");
     component.handleInput("\u001B[D");
     component.handleInput("\r");
@@ -152,7 +160,9 @@ test("paging scrolls the list and focus propagates to the search input at narrow
     assert.match(screen(component), /→ \[ \] file-12/u);
     component.handleInput("\t");
     assert.match(screen(component), /1 selected/u);
-    for (const line of component.render(28)) assert.ok(visibleWidth(line) <= 28);
+    for (const line of component.render(28)) {
+      assert.ok(visibleWidth(line) <= 28);
+    }
     component.handleInput("\u001B[5~");
     assert.match(screen(component), /→ \[ \] file-0/u);
     component.handleInput("\r");

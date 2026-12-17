@@ -75,15 +75,23 @@ export function watchSubagentStatus(
     let running = 0;
     let pending = 0;
     for (const { result } of registry.list()) {
-      if (!result.runId) continue;
-      if (result.progress.status === "running") running++;
-      if (result.progress.status === "pending") pending++;
+      if (!result.runId) {
+        continue;
+      }
+      if (result.progress.status === "running") {
+        running++;
+      }
+      if (result.progress.status === "pending") {
+        pending++;
+      }
     }
     const text =
       running || pending
         ? `Subagents: ${running} running${pending ? ` · ${pending} queued` : ""}`
         : undefined;
-    if (text === previous) return;
+    if (text === previous) {
+      return;
+    }
     previous = text;
     ui.setStatus(STATUS_KEY, text);
   };
@@ -91,6 +99,8 @@ export function watchSubagentStatus(
   refresh();
   return () => {
     unsubscribe();
-    if (previous !== undefined) ui.setStatus(STATUS_KEY, undefined);
+    if (previous !== undefined) {
+      ui.setStatus(STATUS_KEY, undefined);
+    }
   };
 }

@@ -22,7 +22,7 @@ function setup(work: { jobs: number; subagents: number }, answer: boolean) {
     },
   } as unknown as ExtensionAPI;
   registerGuards(pi, () => work);
-  const dialogs: Array<[string, string]> = [];
+  const dialogs: [string, string][] = [];
   const ctx = (hasUI = true) => ({
     hasUI,
     ui: {

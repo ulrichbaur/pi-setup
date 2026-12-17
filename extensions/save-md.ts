@@ -14,8 +14,12 @@ export function assistantMarkdown(entry: SessionEntry): string | null {
   }
 
   const { content } = entry.message;
-  if (typeof content === "string") return content || null;
-  if (!Array.isArray(content)) return null;
+  if (typeof content === "string") {
+    return content || null;
+  }
+  if (!Array.isArray(content)) {
+    return null;
+  }
 
   const text = content
     .filter((block) => block.type === "text")
@@ -28,7 +32,9 @@ export function assistantMarkdown(entry: SessionEntry): string | null {
 export function latestAssistantMarkdown(entries: SessionEntry[]): string | null {
   for (let i = entries.length - 1; i >= 0; i -= 1) {
     const markdown = assistantMarkdown(entries[i]);
-    if (markdown !== null) return markdown;
+    if (markdown !== null) {
+      return markdown;
+    }
   }
   return null;
 }
@@ -36,7 +42,9 @@ export function latestAssistantMarkdown(entries: SessionEntry[]): string | null 
 /** Resolve a Markdown target relative to cwd unless name is absolute. */
 export function markdownTarget(cwd: string, name: string): string {
   const trimmedName = name.trim();
-  if (!trimmedName) throw new Error("Usage: /save-md name");
+  if (!trimmedName) {
+    throw new Error("Usage: /save-md name");
+  }
 
   const filename = trimmedName.toLowerCase().endsWith(".md") ? trimmedName : `${trimmedName}.md`;
   return path.resolve(cwd, filename);

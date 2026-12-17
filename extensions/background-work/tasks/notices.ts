@@ -9,16 +9,21 @@ export const NOTICE_TYPE = "background-task-completion";
 
 function outcome({ job, state }: TaskRow): string {
   switch (state) {
-    case "exited":
+    case "exited": {
       return job.exitCode === 0 ? "completed" : "failed";
-    case "failed":
+    }
+    case "failed": {
       return job.startedAt ? "failed" : "failed to start";
-    case "timed_out":
+    }
+    case "timed_out": {
       return "timed out";
-    case "interrupted":
+    }
+    case "interrupted": {
       return "interrupted when Pi closed";
-    default:
+    }
+    default: {
       return "stopped";
+    }
   }
 }
 
@@ -44,7 +49,9 @@ export function sendTaskNotice(
   rows: { row: TaskRow; shortId: string; tail: string }[],
   triggerTurn: boolean,
 ): void {
-  if (rows.length === 0) return;
+  if (rows.length === 0) {
+    return;
+  }
   pi.sendMessage(
     {
       customType: NOTICE_TYPE,

@@ -19,7 +19,9 @@ function open() {
   const form = new AskForm(tui, plainTheme, QUESTIONS, process.cwd(), (r) => results.push(r));
   form.focused = true;
   const press = (...keys: string[]) => {
-    for (const key of keys) form.handleInput(key);
+    for (const key of keys) {
+      form.handleInput(key);
+    }
   };
   const type = (text: string) => press(...text);
   return { form, tui, results, press, type };
@@ -180,8 +182,11 @@ test(
         ["PI_CODING_AGENT_DIR", previous.agentDir],
         ["PATH", previous.path],
       ] as const) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
+        if (value === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = value;
+        }
       }
       rmSync(root, { recursive: true, force: true });
     }

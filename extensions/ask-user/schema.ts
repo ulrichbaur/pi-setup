@@ -60,7 +60,9 @@ export function checkParams(params: Params): string | undefined {
   const headers = new Set<string>();
   for (const [index, question] of params.questions.entries()) {
     const header = question.header.trim();
-    if (header === "") return `Question ${index + 1} has an empty header.`;
+    if (header === "") {
+      return `Question ${index + 1} has an empty header.`;
+    }
     if (question.question.trim() === "") {
       return `Question "${header}" has empty question text.`;
     }
@@ -72,7 +74,9 @@ export function checkParams(params: Params): string | undefined {
     const labels = new Set<string>();
     for (const option of question.options) {
       const label = option.label.trim();
-      if (label === "") return `Question "${header}" has an option with an empty label.`;
+      if (label === "") {
+        return `Question "${header}" has an option with an empty label.`;
+      }
       if (labels.has(label)) {
         return `Question "${header}" has two options labeled "${label}". Give each option its own label.`;
       }
@@ -84,7 +88,9 @@ export function checkParams(params: Params): string | undefined {
 
 /** A call in pi-ask's format has `id` or `prompt` on a question, or `value` on an option. */
 export function isPiAskCall(args: unknown): boolean {
-  if (!isRecord(args) || !Array.isArray(args.questions)) return false;
+  if (!isRecord(args) || !Array.isArray(args.questions)) {
+    return false;
+  }
   return args.questions.some(
     (question) =>
       isRecord(question) &&
@@ -97,7 +103,9 @@ export function isPiAskCall(args: unknown): boolean {
 
 /** The questions of a pi-ask call, for display only. */
 export function piAskPrompts(args: unknown): string[] {
-  if (!isRecord(args) || !Array.isArray(args.questions)) return [];
+  if (!isRecord(args) || !Array.isArray(args.questions)) {
+    return [];
+  }
   return args.questions.flatMap((question) =>
     isRecord(question) && typeof question.prompt === "string" ? [question.prompt] : [],
   );
@@ -105,7 +113,9 @@ export function piAskPrompts(args: unknown): string[] {
 
 /** Whether `args` has the shape of a current call, enough to draw it. */
 export function isCurrentCall(args: unknown): args is Params {
-  if (!isRecord(args) || !Array.isArray(args.questions)) return false;
+  if (!isRecord(args) || !Array.isArray(args.questions)) {
+    return false;
+  }
   return args.questions.every(
     (question) =>
       isRecord(question) &&

@@ -6,7 +6,9 @@ import { pathToFileURL } from "node:url";
 
 async function collect(pattern: string): Promise<string[]> {
   const files: string[] = [];
-  for await (const file of glob(pattern)) files.push(file);
+  for await (const file of glob(pattern)) {
+    files.push(file);
+  }
   return files.toSorted();
 }
 

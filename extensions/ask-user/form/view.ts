@@ -49,7 +49,9 @@ function previewLines(state: FormState, theme: Theme, width: number): string[] {
   const { options } = state.questions[state.tab];
   const option = options[Math.min(state.cursors[state.tab], options.length - 1)];
   const lines = [theme.fg("dim", `Preview: ${option.label}`)];
-  if (!option.preview) return [...lines, theme.fg("muted", "No preview")];
+  if (!option.preview) {
+    return [...lines, theme.fg("muted", "No preview")];
+  }
   const body = wrap(option.preview, width);
   lines.push(...body.slice(0, PREVIEW_MAX_LINES));
   if (body.length > PREVIEW_MAX_LINES) {

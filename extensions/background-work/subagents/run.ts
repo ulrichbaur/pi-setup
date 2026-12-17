@@ -15,7 +15,7 @@ import { isRecord } from "../../../lib/is-record.ts";
 import { canEdit, findAgent } from "./agents.ts";
 import type { Limiter } from "./limiter.ts";
 import { RpcChild, type RpcRecord } from "./rpc.ts";
-import { RunStop, type SubagentRun } from "./runs.ts";
+import { RunStopError, type SubagentRun } from "./runs.ts";
 import {
   findSession,
   newSessionId,
@@ -37,7 +37,7 @@ function resolvePiInvocation(args: string[]): {
   command: string;
   args: string[];
 } {
-  const currentScript = process.argv[1];
+  const [, currentScript] = process.argv;
   if (currentScript && existsSync(currentScript)) {
     return { command: process.execPath, args: [currentScript, ...args] };
   }
@@ -73,9 +73,13 @@ export function pendingResult(
 }
 
 function toolArgsPreview(args: unknown): string {
-  if (!isRecord(args)) return "";
+  if (!isRecord(args)) {
+    return "";
+  }
   for (const key of ["command", "path", "query", "url", "pattern"]) {
-    if (typeof args[key] === "string") return String(args[key]).slice(0, 100);
+    if (typeof args[key] === "string") {
+      return String(args[key]).slice(0, 100);
+    }
   }
   return JSON.stringify(args).slice(0, 100);
 }
@@ -129,8 +133,12 @@ export function applyEvent(result: AgentResult, event: RpcRecord): void {
       typeof event.finalError === "string" ? event.finalError : "Retries failed";
     return;
   }
-  if (event.type !== "message_end" || !isRecord(event.message)) return;
-  if (event.message.role !== "assistant") return;
+  if (event.type !== "message_end" || !isRecord(event.message)) {
+    return;
+  }
+  if (event.message.role !== "assistant") {
+    return;
+  }
 
   result.usage.turns += 1;
   // A turn after the question means the run went on without the answer.
@@ -168,7 +176,9 @@ export function selectSubagentModel(
   availableModels: ReadonlySet<string>,
   parentModel: string | undefined,
 ): string | undefined {
-  if (requested) return requested;
+  if (requested) {
+    return requested;
+  }
   return preferences.find((model) => availableModels.has(model)) ?? parentModel;
 }
 
@@ -197,7 +207,9 @@ export function assertAvailableModel(
   availableModels: ReadonlySet<string>,
   suggested: readonly string[],
 ): void {
-  if (availableModels.has(model)) return;
+  if (availableModels.has(model)) {
+    return;
+  }
   if (availableModels.size === 0) {
     throw new Error(`Model ${model} is not available: no model has credentials in Pi`);
   }
@@ -238,8 +250,12 @@ export function subagentArguments(options: SubagentArgumentOptions): string[] {
   if (options.scope) {
     args.push(`--${SCOPE_FLAG}`, JSON.stringify(options.scope));
   }
-  if (options.model) args.push("--model", options.model);
-  if (options.thinkingLevel) args.push("--thinking", options.thinkingLevel);
+  if (options.model) {
+    args.push("--model", options.model);
+  }
+  if (options.thinkingLevel) {
+    args.push("--thinking", options.thinkingLevel);
+  }
   args.push("--append-system-prompt", options.systemPromptPath);
   return args;
 }
@@ -266,7 +282,9 @@ export interface NamedSkill {
  * for skills written for a conversation with the user.
  */
 export function taskMessage(task: string, skills: readonly NamedSkill[]): string {
-  if (skills.length === 0) return `Task: ${task}`;
+  if (skills.length === 0) {
+    return `Task: ${task}`;
+  }
   const names = skills.map((skill) => skill.name).join(", ");
   return [
     `Task: ${task}`,
@@ -315,7 +333,9 @@ export function planRun(
 ): RunPlan {
   const { task, session } = request;
   if (!session) {
-    if (!request.agent) throw new Error("Provide an agent or a session");
+    if (!request.agent) {
+      throw new Error("Provide an agent or a session");
+    }
     const agent = findAgent(agents, request.agent);
     const cwd = request.cwd ?? defaultCwd;
     return {
@@ -333,7 +353,9 @@ export function planRun(
   }
 
   const agentName = sessionAgent(session);
-  if (!agentName) throw new Error(`Malformed subagent session id ${session}`);
+  if (!agentName) {
+    throw new Error(`Malformed subagent session id ${session}`);
+  }
   if (request.agent && request.agent !== agentName) {
     throw new Error(`Subagent session ${session} belongs to ${agentName}, not ${request.agent}`);
   }
@@ -393,7 +415,8 @@ export function finalStatus(
   return exitedCleanly && !error ? "completed" : "failed";
 }
 
-class RunTimeout extends Error {
+class RunTimeoutError extends Error {
+  override name = "RunTimeoutError";
   constructor(timeoutMs: number) {
     super(`Subagent exceeded its ${timeoutMs} ms runtime limit`);
   }
@@ -401,13 +424,17 @@ class RunTimeout extends Error {
 
 /** A stop on request, as opposed to a timeout or a failure. */
 function wasStopped(run: SubagentRun, context: RunContext): boolean {
-  return Boolean(context.signal?.aborted) || run.stop.signal.reason instanceof RunStop;
+  return Boolean(context.signal?.aborted) || run.stop.signal.reason instanceof RunStopError;
 }
 
 function abortReason(run: SubagentRun, context: RunContext): string | undefined {
-  if (context.signal?.aborted) return "Subagent was aborted";
+  if (context.signal?.aborted) {
+    return "Subagent was aborted";
+  }
   const { reason } = run.stop.signal;
-  if (reason instanceof RunTimeout || reason instanceof RunStop) return reason.message;
+  if (reason instanceof RunTimeoutError || reason instanceof RunStopError) {
+    return reason.message;
+  }
   return undefined;
 }
 
@@ -440,10 +467,14 @@ async function runAgent(
   result.progress.status = "running";
   result.cwd = cwd;
   result.live = emptyTranscript();
-  if (target.kind === "resume") result.sessionFile = target.path;
+  if (target.kind === "resume") {
+    result.sessionFile = target.path;
+  }
   const startedAt = Date.now();
   run.startedAt = startedAt;
-  if (result.runId) onUpdate?.(result);
+  if (result.runId) {
+    onUpdate?.(result);
+  }
 
   // Snapshots at the timeout: Pi's abort later ends the streaming message
   // with the same text, which would otherwise appear twice.
@@ -452,12 +483,14 @@ async function runAgent(
   const stopAt = (limitMs: number) => {
     completed = result.output;
     unfinished = contentText(result.live?.streaming?.content);
-    run.stop.abort(new RunTimeout(limitMs));
+    run.stop.abort(new RunTimeoutError(limitMs));
   };
   let timer =
     timeoutMs > 0
       ? setTimeout(() => {
-          if (!onOverrun) return stopAt(timeoutMs);
+          if (!onOverrun) {
+            return stopAt(timeoutMs);
+          }
           result.progress.durationMs = Date.now() - startedAt;
           onOverrun(result);
           timer = setTimeout(() => stopAt(2 * timeoutMs), timeoutMs).unref();
@@ -507,14 +540,19 @@ async function runAgent(
       ) {
         recordUsage(result);
       }
-      if (result.live) applyTranscriptEvent(result.live, record);
+      if (result.live) {
+        applyTranscriptEvent(result.live, record);
+      }
       result.progress.durationMs = Date.now() - startedAt;
       onUpdate?.(result);
     });
 
     const abort = () => void child.abort();
-    if (signal.aborted) abort();
-    else signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) {
+      abort();
+    } else {
+      signal.addEventListener("abort", abort, { once: true });
+    }
     try {
       const data = await child.send({
         type: "prompt",
@@ -550,7 +588,9 @@ async function runAgent(
     }
   } finally {
     clearTimeout(timer);
-    if (temporaryDirectory) await rm(temporaryDirectory, { recursive: true, force: true });
+    if (temporaryDirectory) {
+      await rm(temporaryDirectory, { recursive: true, force: true });
+    }
   }
   finishRun(
     run,
@@ -582,8 +622,10 @@ function finishRun(
 ): void {
   const { result } = run;
   result.progress.error = abortReason(run, context) ?? error;
-  if (run.startedAt !== undefined) result.progress.durationMs = Date.now() - run.startedAt;
-  if (run.stop.signal.reason instanceof RunTimeout) {
+  if (run.startedAt !== undefined) {
+    result.progress.durationMs = Date.now() - run.startedAt;
+  }
+  if (run.stop.signal.reason instanceof RunTimeoutError) {
     result.progress.status = "timed_out";
     if (timeoutOutput !== undefined) {
       result.output = timeoutOutput;
@@ -594,14 +636,18 @@ function finishRun(
     result.output ||= `${result.progress.error}.`;
   } else {
     result.progress.status = ended;
-    if (result.progress.error) result.output ||= `Error: ${result.progress.error}`;
+    if (result.progress.error) {
+      result.output ||= `Error: ${result.progress.error}`;
+    }
   }
   const truncated = truncateHead(result.output, {
     maxLines: DEFAULT_MAX_LINES,
     maxBytes: DEFAULT_MAX_BYTES,
   });
   result.output = truncated.content;
-  if (truncated.truncated) result.output += "\n\n[Subagent output truncated]";
+  if (truncated.truncated) {
+    result.output += "\n\n[Subagent output truncated]";
+  }
   if (result.live) {
     releaseTranscript([...result.live.messages, result.live.streaming]);
   }

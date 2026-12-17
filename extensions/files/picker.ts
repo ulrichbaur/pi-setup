@@ -1,5 +1,4 @@
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { DynamicBorder } from "@earendil-works/pi-coding-agent";
+import { DynamicBorder, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
   Container,
   fuzzyFilter,
@@ -96,10 +95,13 @@ export async function showFilePicker(
           return;
         }
         if (keybindings.matches(data, "tui.select.confirm")) {
-          if (selected.size > 0) done(files.filter((file) => selected.has(file.canonicalPath)));
-          else {
+          if (selected.size > 0) {
+            done(files.filter((file) => selected.has(file.canonicalPath)));
+          } else {
             const current = filtered[highlighted];
-            if (current) done(files.filter((file) => file.canonicalPath === current.value));
+            if (current) {
+              done(files.filter((file) => file.canonicalPath === current.value));
+            }
           }
           return;
         }
@@ -107,8 +109,11 @@ export async function showFilePicker(
         if (keybindings.matches(data, "tui.input.tab")) {
           const current = filtered[highlighted];
           if (current) {
-            if (selected.has(current.value)) selected.delete(current.value);
-            else selected.add(current.value);
+            if (selected.has(current.value)) {
+              selected.delete(current.value);
+            } else {
+              selected.add(current.value);
+            }
           }
         } else if (keybindings.matches(data, "tui.select.up")) {
           highlighted =

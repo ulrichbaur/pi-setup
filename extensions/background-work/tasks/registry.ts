@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { createJob, type Job, type JobSpec, saveJob } from "./runner.ts";
 import type { WorkerEvent } from "./worker.ts";
 
-const WORKER = fileURLToPath(new URL("./worker.ts", import.meta.url));
+const WORKER = fileURLToPath(new URL("worker.ts", import.meta.url));
 
 type StopReason = "stopped" | "timed_out";
 
@@ -30,7 +30,7 @@ export class JobRegistry {
   private readonly listeners = new Set<JobListener>();
   private readonly endListeners = new Set<JobListener>();
   // Ends recorded during a reload handover, before the next runtime listens.
-  private heldEnds: Array<[Job, string]> = [];
+  private heldEnds: [Job, string][] = [];
   private holding = false;
   private readonly stopGraceMs: number | undefined;
 
@@ -90,8 +90,12 @@ export class JobRegistry {
   /** Asks the worker to stop; false when the job is not running here. */
   stop(id: string, reason: StopReason = "stopped"): boolean {
     const entry = this.live.get(id);
-    if (!entry || entry.finished || !entry.worker.connected) return false;
-    if (entry.stopReason) return true;
+    if (!entry || entry.finished || !entry.worker.connected) {
+      return false;
+    }
+    if (entry.stopReason) {
+      return true;
+    }
     entry.stopReason = reason;
     clearTimeout(entry.timer);
     this.update(entry, { state: "stopping" });
@@ -100,7 +104,9 @@ export class JobRegistry {
   }
 
   stopAll(): void {
-    for (const id of this.live.keys()) this.stop(id);
+    for (const id of this.live.keys()) {
+      this.stop(id);
+    }
   }
 
   owns(id: string): boolean {
@@ -117,7 +123,9 @@ export class JobRegistry {
     this.endListeners.add(listener);
     const held = this.heldEnds.splice(0);
     this.holding = false;
-    for (const [job, dir] of held) listener(job, dir);
+    for (const [job, dir] of held) {
+      listener(job, dir);
+    }
     return () => this.endListeners.delete(listener);
   }
 
@@ -134,7 +142,9 @@ export class JobRegistry {
   /** Resolves with the job once it ends, or undefined after `waitMs`. */
   waitForEnd(id: string, waitMs: number, signal?: AbortSignal): Promise<Job | undefined> {
     const entry = this.live.get(id);
-    if (!entry) return Promise.resolve(undefined);
+    if (!entry) {
+      return Promise.resolve(undefined);
+    }
     return new Promise((resolve) => {
       const finish = (job?: Job) => {
         clearTimeout(timer);
@@ -145,10 +155,14 @@ export class JobRegistry {
       const abort = () => finish();
       const timer = setTimeout(abort, waitMs).unref();
       const unsubscribe = this.subscribe((job) => {
-        if (job.id === id && job.finishedAt) finish(job);
+        if (job.id === id && job.finishedAt) {
+          finish(job);
+        }
       });
       signal?.addEventListener("abort", abort, { once: true });
-      if (signal?.aborted) abort();
+      if (signal?.aborted) {
+        abort();
+      }
     });
   }
 
@@ -165,33 +179,49 @@ export class JobRegistry {
         }
         break;
       }
-      case "exited":
+      case "exited": {
         entry.outcome = { exitCode: event.exitCode, signal: event.signal };
-        if (!entry.stopReason) this.finish(entry, "exited", entry.outcome);
+        if (!entry.stopReason) {
+          this.finish(entry, "exited", entry.outcome);
+        }
         break;
-      case "error":
-        if (!entry.stopReason) this.finish(entry, "failed", { error: event.error });
+      }
+      case "error": {
+        if (!entry.stopReason) {
+          this.finish(entry, "failed", { error: event.error });
+        }
         break;
-      case "stopped":
+      }
+      case "stopped": {
         this.finish(entry, entry.stopReason ?? "stopped", entry.outcome);
         break;
+      }
     }
   }
 
   private finish(entry: LiveJob, state: Job["state"], details: Partial<Job> = {}): void {
-    if (entry.finished) return;
+    if (entry.finished) {
+      return;
+    }
     entry.finished = true;
     clearTimeout(entry.timer);
     this.live.delete(entry.job.id);
     // A released worker leaves children the shell left behind running.
-    if (entry.worker.connected) entry.worker.send("release", () => {});
+    if (entry.worker.connected) {
+      entry.worker.send("release", () => {});
+    }
     this.update(entry, {
       ...details,
       state,
       finishedAt: new Date().toISOString(),
     });
-    if (this.holding) this.heldEnds.push([entry.job, entry.dir]);
-    else for (const listener of this.endListeners) listener(entry.job, entry.dir);
+    if (this.holding) {
+      this.heldEnds.push([entry.job, entry.dir]);
+    } else {
+      for (const listener of this.endListeners) {
+        listener(entry.job, entry.dir);
+      }
+    }
   }
 
   private update(entry: LiveJob, changes: Partial<Job>): void {
@@ -202,7 +232,9 @@ export class JobRegistry {
       // The job goes on; its record on disk keeps the last saved state.
       entry.job.error ??= `Could not save the job record: ${String(error)}`;
     }
-    for (const listener of this.listeners) listener(entry.job, entry.dir);
+    for (const listener of this.listeners) {
+      listener(entry.job, entry.dir);
+    }
   }
 }
 
@@ -226,7 +258,9 @@ export function handOver(registry: JobRegistry): void {
 export function takeOver(): JobRegistry {
   const slot = slots[HANDOVER];
   delete slots[HANDOVER];
-  if (slot?.registry && slot.version === REGISTRY_VERSION) return slot.registry as JobRegistry;
+  if (slot?.registry && slot.version === REGISTRY_VERSION) {
+    return slot.registry as JobRegistry;
+  }
   slot?.registry?.stopAll?.();
   return new JobRegistry();
 }

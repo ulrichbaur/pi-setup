@@ -34,7 +34,9 @@ export function onReviewTab(state: FormState): boolean {
 }
 
 export function onCommentRow(state: FormState): boolean {
-  if (onReviewTab(state)) return false;
+  if (onReviewTab(state)) {
+    return false;
+  }
   return state.cursors[state.tab] === state.questions[state.tab].options.length;
 }
 
@@ -66,9 +68,13 @@ export function moveCursor(state: FormState, delta: number): void {
 
 /** Toggles option `index` on the current question tab, if it exists. */
 export function toggleOption(state: FormState, index: number): void {
-  if (onReviewTab(state)) return;
+  if (onReviewTab(state)) {
+    return;
+  }
   const selected = state.selected[state.tab];
-  if (index < 0 || index >= selected.length) return;
+  if (index < 0 || index >= selected.length) {
+    return;
+  }
   selected[index] = !selected[index];
 }
 

@@ -18,7 +18,7 @@ test("the footer follows the registry and clears when disposed", () => {
       return () => listeners.delete(listener);
     },
   } as unknown as JobRegistry;
-  const statuses: Array<[string, string | undefined]> = [];
+  const statuses: [string, string | undefined][] = [];
   const dispose = watchTaskFooter(
     { setStatus: (key, text) => statuses.push([key, text]) },
     registry,
@@ -27,13 +27,19 @@ test("the footer follows the registry and clears when disposed", () => {
   assert.deepEqual(statuses, []);
 
   jobs.push({ id: "a" } as Job);
-  for (const listener of listeners) listener(jobs[0], "/jobs/a");
-  for (const listener of listeners) listener(jobs[0], "/jobs/a");
+  for (const listener of listeners) {
+    listener(jobs[0], "/jobs/a");
+  }
+  for (const listener of listeners) {
+    listener(jobs[0], "/jobs/a");
+  }
   assert.deepEqual(statuses.at(-1), ["background-tasks", "Tasks: 1 running"]);
   assert.equal(statuses.length, 1);
 
   jobs.push({ id: "b" } as Job);
-  for (const listener of listeners) listener(jobs[1], "/jobs/b");
+  for (const listener of listeners) {
+    listener(jobs[1], "/jobs/b");
+  }
   assert.deepEqual(statuses.at(-1), ["background-tasks", "Tasks: 2 running"]);
 
   dispose();

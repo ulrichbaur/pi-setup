@@ -20,7 +20,9 @@ function load(flag: string | undefined) {
     registerFlag: () => {},
     getFlag: () => flag,
     on: (event: string, fn: Handler) => {
-      if (event === "tool_call") handler = fn;
+      if (event === "tool_call") {
+        handler = fn;
+      }
     },
   } as unknown as ExtensionAPI);
   return (toolName: string, input: unknown) => handler?.({ toolName, input }, { cwd: "/repo" });

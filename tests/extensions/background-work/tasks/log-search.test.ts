@@ -20,6 +20,7 @@ test("search finds literal matches beyond the viewport and wraps in either direc
     assert.deepEqual(await findLogMatch(dir, "[x]", 2, -1), first);
     assert.deepEqual(await findLogMatch(dir, "[x]", 0, -1), last);
     assert.equal(await findLogMatch(dir, "missing", 1, 1), undefined);
-    assert.equal((await readLogPage(dir, { after: last.offset })).lines[0], "end [x]");
+    const nextPage = await readLogPage(dir, { after: last.offset });
+    assert.equal(nextPage.lines[0], "end [x]");
   });
 });

@@ -51,7 +51,9 @@ async function setup(root: string) {
     return pane.render(100, 19);
   };
   const type = (text: string) => {
-    for (const key of text) pane.handleInput(key);
+    for (const key of text) {
+      pane.handleInput(key);
+    }
   };
   return { pane, stops, view, type };
 }
@@ -81,20 +83,25 @@ test("keys expand the command, wrap, search, stop, and go back", async () => {
     const { pane, stops, view, type } = await setup(root);
     await view();
     type("c");
-    assert.match((await view()).hint, /^c collapse command/u);
+    const expanded = await view();
+    assert.match(expanded.hint, /^c collapse command/u);
     type("c");
     type("w");
-    assert.match((await view()).hint, /w unwrap/u);
+    const wrapped = await view();
+    assert.match(wrapped.hint, /w unwrap/u);
 
     type("/");
     type("line-3");
     pane.handleInput("\r");
     // Search starts at the first visible line, 29.
-    assert.match((await view()).lines[4], /Match on line 30$/u);
+    const firstMatch = await view();
+    assert.match(firstMatch.lines[4], /Match on line 30$/u);
     type("n");
-    assert.match((await view()).lines[4], /Match on line 31$/u);
+    const nextMatch = await view();
+    assert.match(nextMatch.lines[4], /Match on line 31$/u);
     type("N");
-    assert.match((await view()).lines[4], /Match on line 30$/u);
+    const previousMatch = await view();
+    assert.match(previousMatch.lines[4], /Match on line 30$/u);
 
     type("x");
     assert.deepEqual(stops, [ID]);

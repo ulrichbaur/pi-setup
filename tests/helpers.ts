@@ -46,8 +46,12 @@ export async function waitUntil<T>(
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const value = check();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${describe()}`);
+    if (value) {
+      return value;
+    }
+    if (Date.now() > deadline) {
+      throw new Error(`Timed out waiting for ${describe()}`);
+    }
     // oxlint-disable-next-line no-await-in-loop -- Polling waits between checks.
     await delay(intervalMs);
   }

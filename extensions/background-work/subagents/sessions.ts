@@ -14,7 +14,7 @@ export const SESSIONS_DIR = join(getAgentDir(), "subagents", "sessions");
 export const AGENT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/u;
 const SESSION_ID_PATTERN = /^([A-Za-z0-9][A-Za-z0-9_-]*)-[0-9a-f]{8}$/u;
 const NAME_TASK_LENGTH = 60;
-const DAY_MS = 24 * 60 * 60 * 1_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type SessionTarget =
   | { kind: "new"; id: string; name: string }
@@ -37,7 +37,9 @@ export function sessionName(agent: string, task: string): string {
 }
 
 export function findSession(id: string, directory: string = SESSIONS_DIR): string | undefined {
-  if (!sessionAgent(id)) return undefined;
+  if (!sessionAgent(id)) {
+    return undefined;
+  }
   let names: string[];
   try {
     names = readdirSync(directory);
@@ -49,7 +51,7 @@ export function findSession(id: string, directory: string = SESSIONS_DIR): strin
 }
 
 export function readSessionCwd(path: string): string {
-  const firstLine = readFileSync(path, "utf8").split("\n", 1)[0];
+  const [firstLine] = readFileSync(path, "utf8").split("\n", 1);
   let header: unknown;
   try {
     header = JSON.parse(firstLine);
@@ -81,7 +83,9 @@ export async function pruneSessions(
   try {
     names = await readdir(directory);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return 0;
+    }
     throw error;
   }
   const deleted = await Promise.all(
@@ -90,7 +94,9 @@ export async function pruneSessions(
       .map(async (name) => {
         const path = join(directory, name);
         const { mtimeMs } = await stat(path);
-        if (now - mtimeMs <= maxAgeDays * DAY_MS) return false;
+        if (now - mtimeMs <= maxAgeDays * DAY_MS) {
+          return false;
+        }
         await rm(path, { force: true });
         return true;
       }),

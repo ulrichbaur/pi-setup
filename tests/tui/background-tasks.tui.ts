@@ -23,7 +23,7 @@ const frame = (output: string) => {
   const lines = output.split("\n");
   const top = lines.findIndex((line) => /╭─+╮/u.test(line));
   const bottom = lines.findIndex((line) => /╰─+╯/u.test(line));
-  assert.ok(top >= 0 && bottom > top, output);
+  assert.ok(top !== -1 && bottom > top, output);
   return [lines[top].match(/╭─+╮/u)?.[0], bottom - top + 1];
 };
 
@@ -39,14 +39,16 @@ test(
       const agent = join(root, "agent");
       const sessions = join(root, "sessions");
       const socket = join(root, "tmux.sock");
-      for (const dir of [project, agent, sessions]) mkdirSync(dir);
+      for (const dir of [project, agent, sessions]) {
+        mkdirSync(dir);
+      }
       let modelCalls = 0;
       const started: Record<string, string> = {};
       const jobs: Record<string, { label: string; command: string }> = {
         "Start the live job": {
           label: "Live job",
           command: [
-            "i=1; while [ $i -le 40 ]; do printf 'line-%s\\n' \"$i\"; i=$((i+1)); done; while [ ! -e more ]; do sleep 0.05; done; printf 'live update\\n'; sleep 60",
+            String.raw`i=1; while [ $i -le 40 ]; do printf 'line-%s\n' "$i"; i=$((i+1)); done; while [ ! -e more ]; do sleep 0.05; done; printf 'live update\n'; sleep 60`,
             ...Array.from({ length: 20 }, (_, i) => `# command comment ${i + 1}`),
           ].join("\n"),
         },
@@ -71,7 +73,9 @@ test(
         }
         if (last?.role === "tool" && jobs[prompt]) {
           const id = text(last.content).match(/background job (\S+)\./u)?.[1];
-          if (id) started[jobs[prompt].label] = id;
+          if (id) {
+            started[jobs[prompt].label] = id;
+          }
           return { text: `${jobs[prompt].label} started` };
         }
         if (last?.role === "user" && text(last.content) === "Run the foreground check") {
@@ -86,9 +90,12 @@ test(
         }
         const content = (phrase: string) =>
           messages.some((message) => text(message.content).includes(phrase));
-        if (content("(Steer case) completed") && content("foreground check passed"))
+        if (content("(Steer case) completed") && content("foreground check passed")) {
           return { text: "Steering arrived after the tool finished" };
-        if (content("(Idle case) completed")) return { text: "Completion woke the idle agent" };
+        }
+        if (content("(Idle case) completed")) {
+          return { text: "Completion woke the idle agent" };
+        }
         return { text: "Unexpected model call" };
       });
       writeFileSync(
@@ -154,7 +161,7 @@ test(
             );
             return pattern.test(output) && output;
           },
-          { timeoutMs: 8_000, intervalMs: 75, describe: () => `${pattern}:\n${output}` },
+          { timeoutMs: 8000, intervalMs: 75, describe: () => `${pattern}:\n${output}` },
         );
       }
       try {
@@ -242,13 +249,17 @@ test(
         writeFileSync(join(project, "more"), "");
         assert.doesNotMatch(await screen(/Output \(paused\)/u), /live update/u);
         press("/");
-        for (const key of "line-") press(key);
+        for (const key of "line-") {
+          press(key);
+        }
         await screen(/Search: > line-/u);
         await screen(/Output \(paused\) · lines 17–28 of 40/u);
         press("Escape");
         await screen(/^(?![\s\S]*Search: >)[\s\S]*Output \(paused\) · lines 17–28 of 40/u);
         press("/");
-        for (const key of "line-") press(key);
+        for (const key of "line-") {
+          press(key);
+        }
         await screen(/^Search: > line-$/mu);
         press("Enter");
         await screen(/Match on line 17\b/u);
@@ -257,11 +268,15 @@ test(
         press("N");
         await screen(/Match on line 17\b/u);
         press("/");
-        for (const key of "line-5") press(key);
+        for (const key of "line-5") {
+          press(key);
+        }
         press("Enter");
         await screen(/Match on line 5\b/u);
         press("?");
-        for (const key of "line-2") press(key);
+        for (const key of "line-2") {
+          press(key);
+        }
         await screen(/Search backward: > line-2/u);
         press("Enter");
         await screen(/Match on line 2\b/u);
@@ -270,7 +285,9 @@ test(
         press("N");
         await screen(/Match on line 2\b/u);
         press("?");
-        for (const key of "line-4") press(key);
+        for (const key of "line-4") {
+          press(key);
+        }
         press("Enter");
         await screen(/Match on line 40\b/u);
         press("End");
@@ -345,14 +362,14 @@ test(
         assert.equal(modelCalls, 7);
         command("Run the foreground check");
         await waitUntil(() => existsSync(join(project, "tool-started")), {
-          timeoutMs: 5_000,
+          timeoutMs: 5000,
           intervalMs: 50,
           describe: () => `the foreground tool:\n${tmux("capture-pane", "-p", "-t", "tasks")}`,
         });
         // The steer case ends while the foreground tool still runs.
         writeFileSync(join(project, "steer-go"), "");
         await waitUntil(() => readJob(steerDir).finishedAt, {
-          timeoutMs: 5_000,
+          timeoutMs: 5000,
           intervalMs: 50,
           describe: () => "the steer case to end",
         });

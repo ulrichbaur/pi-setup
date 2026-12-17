@@ -50,7 +50,9 @@ export function registerGuards(
   ): Promise<{ cancel: true } | undefined> => {
     const counts = work();
     const text = workText(counts);
-    if (!text || !ctx.hasUI) return undefined;
+    if (!text || !ctx.hasUI) {
+      return undefined;
+    }
     const one = counts.jobs + counts.subagents === 1;
     const running = `${text} ${one ? "is" : "are"} still running.`;
     const go = await ctx.ui.confirm(TITLE, `${running} ${consequence(one)}`);

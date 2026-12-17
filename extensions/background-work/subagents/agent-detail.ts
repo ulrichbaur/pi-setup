@@ -50,8 +50,12 @@ export class AgentDetail implements DetailPane {
 
   handleInput(data: string): "back" | "handled" {
     const run = this.run();
-    if (!run) return "handled";
-    if (matchesKey(data, Key.escape)) return "back";
+    if (!run) {
+      return "handled";
+    }
+    if (matchesKey(data, Key.escape)) {
+      return "back";
+    }
     if (matchesKey(data, "x")) {
       if (isActive(run)) {
         this.registry.stop(run);
@@ -67,7 +71,9 @@ export class AgentDetail implements DetailPane {
 
   render(width: number, height: number): PaneView {
     const run = this.run();
-    if (!run) return { lines: [], hint: "" };
+    if (!run) {
+      return { lines: [], hint: "" };
+    }
     const header = agentRowText(run, this.theme);
     let lines: string[];
     try {

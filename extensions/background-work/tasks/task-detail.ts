@@ -20,18 +20,24 @@ import {
 export function taskStatusLabel({ state, job }: TaskRow): string {
   const result = exitResult(job);
   switch (state) {
-    case "exited":
+    case "exited": {
       return job.exitCode === 0 ? "Completed (exit 0)" : `Failed${result ? ` (${result})` : ""}`;
-    case "failed":
+    }
+    case "failed": {
       return "Failed to start";
-    case "stopped":
+    }
+    case "stopped": {
       return `Stopped${result ? ` (${result})` : ""}`;
-    case "timed_out":
+    }
+    case "timed_out": {
       return `Timed out${result ? ` (${result})` : ""}`;
-    case "interrupted":
+    }
+    case "interrupted": {
       return "Interrupted when Pi closed";
-    default:
+    }
+    default: {
       return state[0].toUpperCase() + state.slice(1);
+    }
   }
 }
 
@@ -106,7 +112,9 @@ export class TaskDetail implements DetailPane {
   /** Takes the job's latest record and follows new output. */
   async update(row: TaskRow): Promise<void> {
     this.row = row;
-    if (this.viewport.following && !this.logBusy && !this.searchInput) await this.loadLog();
+    if (this.viewport.following && !this.logBusy && !this.searchInput) {
+      await this.loadLog();
+    }
   }
 
   private async loadLog(anchor?: LogAnchor, atBottom = true): Promise<void> {
@@ -114,18 +122,28 @@ export class TaskDetail implements DetailPane {
     this.logBusy = true;
     try {
       const page = await readLogPage(this.row.dir, anchor, this.logIndex);
-      if (request !== this.logRequest || this.closed) return;
+      if (request !== this.logRequest || this.closed) {
+        return;
+      }
       this.viewport.setPage(page, atBottom);
     } catch (error) {
-      if (request === this.logRequest) this.error = String(error);
+      if (request === this.logRequest) {
+        this.error = String(error);
+      }
     } finally {
-      if (request === this.logRequest) this.logBusy = false;
-      if (!this.closed) this.tui.requestRender();
+      if (request === this.logRequest) {
+        this.logBusy = false;
+      }
+      if (!this.closed) {
+        this.tui.requestRender();
+      }
     }
   }
 
   private async stop(): Promise<void> {
-    if (this.stopBusy || !canStop(this.row)) return;
+    if (this.stopBusy || !canStop(this.row)) {
+      return;
+    }
     this.stopBusy = true;
     try {
       this.error = requestStop(this.row, this.options.stop);
@@ -134,12 +152,16 @@ export class TaskDetail implements DetailPane {
       this.error = String(error);
     } finally {
       this.stopBusy = false;
-      if (!this.closed) this.tui.requestRender();
+      if (!this.closed) {
+        this.tui.requestRender();
+      }
     }
   }
 
   private scrollLog(delta: number): void {
-    if (!this.viewport.page) return;
+    if (!this.viewport.page) {
+      return;
+    }
     if (delta < 0 && this.logBusy) {
       // A late tail read must not move the viewport after the user scrolls.
       this.logRequest++;
@@ -152,7 +174,9 @@ export class TaskDetail implements DetailPane {
   }
 
   private async search(query: string, start: number, direction: 1 | -1): Promise<void> {
-    if (!query) return;
+    if (!query) {
+      return;
+    }
     this.viewport.pause();
     this.logRequest++;
     this.logBusy = false;
@@ -162,15 +186,25 @@ export class TaskDetail implements DetailPane {
     this.searchStatus = "Searching…";
     try {
       const match = await findLogMatch(this.row.dir, query, start, direction, request.signal);
-      if (request.signal.aborted) return;
+      if (request.signal.aborted) {
+        return;
+      }
       this.searchLine = match?.line;
       this.searchStatus = match ? `Match on line ${match.line}` : "No matches";
-      if (match) await this.loadLog({ after: match.offset }, false);
+      if (match) {
+        await this.loadLog({ after: match.offset }, false);
+      }
     } catch (error) {
-      if (!request.signal.aborted) this.searchStatus = terminalText(String(error));
+      if (!request.signal.aborted) {
+        this.searchStatus = terminalText(String(error));
+      }
     } finally {
-      if (this.searchRequest === request) this.searchRequest = undefined;
-      if (!this.closed) this.tui.requestRender();
+      if (this.searchRequest === request) {
+        this.searchRequest = undefined;
+      }
+      if (!this.closed) {
+        this.tui.requestRender();
+      }
     }
   }
 
@@ -179,7 +213,9 @@ export class TaskDetail implements DetailPane {
   }
 
   private highlight(line: string, query: string): string {
-    if (!query || !line.includes(query)) return line;
+    if (!query || !line.includes(query)) {
+      return line;
+    }
     return line.split(query).join(this.theme.inverse(query));
   }
 
@@ -189,19 +225,23 @@ export class TaskDetail implements DetailPane {
 
   handleInput(data: string): "back" | "handled" {
     if (this.searchInput) {
-      if (this.keys.matches(data, "tui.select.cancel")) this.searchInput = undefined;
-      else if (this.keys.matches(data, "tui.select.confirm")) {
+      if (this.keys.matches(data, "tui.select.cancel")) {
+        this.searchInput = undefined;
+      } else if (this.keys.matches(data, "tui.select.confirm")) {
         this.searchQuery = terminalText(this.searchInput.getValue());
         this.searchInput = undefined;
         this.searchLine = undefined;
         this.searchStatus = undefined;
-        if (this.searchQuery)
+        if (this.searchQuery) {
           void this.search(
             this.searchQuery,
             this.viewport.firstVisibleLine(),
             this.searchDirection,
           );
-      } else this.searchInput.handleInput(data);
+        }
+      } else {
+        this.searchInput.handleInput(data);
+      }
       return "handled";
     }
     const up = this.keys.matches(data, "tui.select.up");
@@ -209,24 +249,28 @@ export class TaskDetail implements DetailPane {
     // Pi can reserve PageUp and PageDown for transcript scrolling.
     const pageUp = this.keys.matches(data, "tui.select.pageUp") || matchesKey(data, "u");
     const pageDown = this.keys.matches(data, "tui.select.pageDown") || matchesKey(data, "d");
-    if (this.keys.matches(data, "tui.select.cancel")) return "back";
+    if (this.keys.matches(data, "tui.select.cancel")) {
+      return "back";
+    }
     if (matchesKey(data, "c")) {
       this.commandOffset = this.commandOffset === undefined ? 0 : undefined;
     } else if (matchesKey(data, "x")) {
       void this.stop();
     } else if (this.commandOffset !== undefined && this.logRows === 0) {
-      const step = pageUp
-        ? -this.commandHeight()
-        : pageDown
-          ? this.commandHeight()
-          : up
-            ? -1
-            : down
-              ? 1
-              : 0;
+      let step = 0;
+      if (pageUp) {
+        step = -this.commandHeight();
+      } else if (pageDown) {
+        step = this.commandHeight();
+      } else if (up) {
+        step = -1;
+      } else if (down) {
+        step = 1;
+      }
       this.commandOffset = Math.max(0, Math.min(this.commandScroll, this.commandOffset + step));
-    } else if (matchesKey(data, "w")) this.viewport.toggleWrap();
-    else if (matchesKey(data, "/") || matchesKey(data, "?") || matchesKey(data, "shift+/")) {
+    } else if (matchesKey(data, "w")) {
+      this.viewport.toggleWrap();
+    } else if (matchesKey(data, "/") || matchesKey(data, "?") || matchesKey(data, "shift+/")) {
       this.searchDirection = matchesKey(data, "/") ? 1 : -1;
       this.searchRequest?.abort();
       this.logRequest++;
@@ -240,9 +284,11 @@ export class TaskDetail implements DetailPane {
           ? this.viewport.firstVisibleLine()
           : this.searchLine + direction;
       void this.search(this.searchQuery, start, direction);
-    } else if (up || pageUp) this.scrollLog(pageUp ? -this.viewport.scrollHeight : -1);
-    else if (down || pageDown) this.scrollLog(pageDown ? this.viewport.scrollHeight : 1);
-    else if (matchesKey(data, "end")) {
+    } else if (up || pageUp) {
+      this.scrollLog(pageUp ? -this.viewport.scrollHeight : -1);
+    } else if (down || pageDown) {
+      this.scrollLog(pageDown ? this.viewport.scrollHeight : 1);
+    } else if (matchesKey(data, "end")) {
       this.searchRequest?.abort();
       this.searchStatus = undefined;
       this.viewport.resume();
@@ -278,14 +324,16 @@ export class TaskDetail implements DetailPane {
     const commandHeight = this.commandHeight();
     this.commandScroll = Math.max(0, command.length - commandHeight);
     const commandOffset = Math.min(this.commandOffset ?? 0, this.commandScroll);
-    if (expanded) this.commandOffset = commandOffset;
+    if (expanded) {
+      this.commandOffset = commandOffset;
+    }
     lines.push(
       ...command.slice(commandOffset, commandOffset + commandHeight),
       `Log: …/${terminalText(join(basename(dirname(row.dir)), job.id, "output.log"))}`,
     );
     this.logRows = Math.max(0, height - 6 - command.length);
     this.viewport.layout(width - 4, this.logRows, this.logQuery());
-    const page = this.viewport.page;
+    const { page } = this.viewport;
     const position = this.viewport.following ? "following" : "paused";
     const searchStatus = this.searchStatus && !this.searchInput ? ` · ${this.searchStatus}` : "";
     const stop = canStop(row) ? " · x stop" : "";
@@ -293,9 +341,11 @@ export class TaskDetail implements DetailPane {
       const scroll = this.commandScroll ? " · ↑↓ scroll command · u/d page" : "";
       return view(lines, this.theme.fg("dim", `c collapse command${scroll}${stop} · Esc back`));
     }
-    if (!page) lines.push("Loading log…");
-    else if (page.lines.length === 0) lines.push("No output yet.");
-    else {
+    if (!page) {
+      lines.push("Loading log…");
+    } else if (page.lines.length === 0) {
+      lines.push("No output yet.");
+    } else {
       const visible = this.viewport.visibleRows();
       const first = visible[0].line;
       const last = visible.at(-1)?.line ?? first;
@@ -311,8 +361,9 @@ export class TaskDetail implements DetailPane {
         ),
       );
     }
-    if (searchStatus && !page?.lines.length)
+    if (searchStatus && !page?.lines.length) {
       lines.push(this.theme.fg("muted", this.searchStatus ?? ""));
+    }
     return view(
       lines,
       this.searchInput

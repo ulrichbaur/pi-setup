@@ -140,7 +140,7 @@ export function extensionTool(
       signal: AbortSignal | undefined,
       onUpdate:
         | ((result: {
-            content: Array<{ type: "text"; text: string }>;
+            content: { type: "text"; text: string }[];
             details: SubagentDetails;
           }) => void)
         | undefined,
@@ -148,7 +148,7 @@ export function extensionTool(
         cwd: string;
         model?: { provider: string; id: string };
         modelRegistry: {
-          getAvailable(): Array<{ provider: string; id: string }>;
+          getAvailable: () => { provider: string; id: string }[];
         };
         mode: "tui" | "rpc" | "json" | "print";
         hasUI: boolean;
@@ -188,7 +188,9 @@ export function extensionTool(
         ctx.modelRegistry.getAvailable().map((model) => `${model.provider}/${model.id}`),
       );
       for (const { model } of requests) {
-        if (model) assertAvailableModel(model, availableModels, enabledModels);
+        if (model) {
+          assertAvailableModel(model, availableModels, enabledModels);
+        }
       }
       const skills = requests.map((request) => namedSkills(request.skills ?? [], loadedSkills()));
       const plans = requests.map((request, index) => ({
@@ -212,10 +214,14 @@ export function extensionTool(
       // Writers stay out of each other's files: a scope may not overlap the
       // scope of a running implementer or of another task in this call.
       plans.forEach((plan, index) => {
-        if (!plan.scope) return;
+        if (!plan.scope) {
+          return;
+        }
         for (const other of claimed) {
           const overlap = scopeOverlap(plan.scope, other.scope);
-          if (!overlap) continue;
+          if (!overlap) {
+            continue;
+          }
           const [mine, theirs] = overlap.map((path) => relative(ctx.cwd, path));
           throw new Error(
             `Scope ${mine || "."} overlaps ${theirs || "."} of ${other.owner}. Give each implementer separate files and directories.`,
@@ -256,7 +262,9 @@ export function extensionTool(
         });
       };
 
-      for (const run of runs) registry.add(run);
+      for (const run of runs) {
+        registry.add(run);
+      }
       const context: RunContext = {
         parentModel,
         availableModels,
@@ -277,7 +285,9 @@ export function extensionTool(
           const parent = context.ui;
           const ui: ParentUI | undefined = parent && {
             notify: (message, type) => {
-              if (!token.cancelled) parent.notify(message, type);
+              if (!token.cancelled) {
+                parent.notify(message, type);
+              }
             },
           };
           void runOne(
@@ -329,8 +339,8 @@ export function extensionTool(
         session?: string;
       },
       theme: {
-        bold(text: string): string;
-        fg(color: "toolTitle" | "accent" | "dim", text: string): string;
+        bold: (text: string) => string;
+        fg: (color: "toolTitle" | "accent" | "dim", text: string) => string;
       },
     ) {
       if (args.tasks?.length) {
@@ -350,7 +360,7 @@ export function extensionTool(
     },
     renderResult(
       result: {
-        content: Array<{ type: string; text?: string }>;
+        content: { type: string; text?: string }[];
         details?: unknown;
       },
       options: { expanded: boolean },

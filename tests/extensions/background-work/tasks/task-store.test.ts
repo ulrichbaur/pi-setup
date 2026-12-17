@@ -46,7 +46,8 @@ test("a session lists only its own jobs", async () => {
       rows.map((row) => [row.job.id, row.state]),
       [[id, "exited"]],
     );
-    assert.deepEqual((await sessionTasks(root, otherSession)).rows, []);
+    const other = await sessionTasks(root, otherSession);
+    assert.deepEqual(other.rows, []);
   });
 });
 
@@ -66,7 +67,8 @@ test("large logs can be paged backward and forward, and terminal controls are st
     const forward = await readLogPage(dir, { after: prior.end }, index);
     assert.deepEqual(forward, tail);
     await appendFile(join(dir, "output.log"), "partial");
-    assert.equal((await readLogPage(dir, undefined, index)).totalLines, 2001);
+    const page = await readLogPage(dir, undefined, index);
+    assert.equal(page.totalLines, 2001);
     await appendFile(join(dir, "output.log"), " line\n\n");
     const grown = await readLogPage(dir, undefined, index);
     assert.equal(grown.totalLines, 2002);
@@ -113,7 +115,9 @@ test("jobs Pi never saw end become interrupted and are announced once", async ()
       assert.equal(readJob(jobDir(root, session, jobId)).finishedAt, undefined);
     }
 
-    for (const row of rows) markNoticeSent(row);
+    for (const row of rows) {
+      markNoticeSent(row);
+    }
     const again = await interruptedTasks(root, session, owns);
     assert.deepEqual(
       again.rows.map((row) => row.job.id),

@@ -68,7 +68,7 @@ test("aborting the wait still stops the job", options, async () => {
       signal: AbortSignal.abort(),
       waitMs: 10_000,
     });
-    assert.ok(Date.now() - startedAt < 2_000, "the call did not wait");
+    assert.ok(Date.now() - startedAt < 2000, "the call did not wait");
     assert.equal(outcome.alreadyEnded, false);
     assert.equal(outcome.job.finishedAt, undefined);
     await waitUntil(() => readJob(dir).finishedAt !== undefined);

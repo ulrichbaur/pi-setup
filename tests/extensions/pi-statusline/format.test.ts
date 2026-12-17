@@ -29,7 +29,7 @@ test("formats default-like stats and right-aligned model details", () => {
     model: "models/claude-sonnet",
     thinkingLevel: "high",
     inputTokens: 125_000,
-    outputTokens: 8_200,
+    outputTokens: 8200,
     context: { tokens: 25_000, maxTokens: 100_000 },
     sessionCost: 1.2345,
     cacheHitRate: 80,
@@ -94,8 +94,8 @@ const line = (seconds: number) =>
 
 test("reset countdowns show the two largest units, and 0s once passed", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 0 });
-  assert.equal(line(2 * 86_400 + 3 * 3_600 + 59), "5h: 50% ↺ 2d3h");
-  assert.equal(line(4 * 3_600 + 5 * 60 + 7), "5h: 50% ↺ 4h5m");
+  assert.equal(line(2 * 86_400 + 3 * 3600 + 59), "5h: 50% ↺ 2d3h");
+  assert.equal(line(4 * 3600 + 5 * 60 + 7), "5h: 50% ↺ 4h5m");
   assert.equal(line(6 * 60 + 30), "5h: 50% ↺ 6m");
   assert.equal(line(42), "5h: 50% ↺ 42s");
   assert.equal(line(-30), "5h: 50% ↺ 0s");

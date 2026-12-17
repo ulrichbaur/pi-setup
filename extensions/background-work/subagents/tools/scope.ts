@@ -23,7 +23,9 @@ export function scopeOverlap(
 ): [string, string] | undefined {
   for (const left of a) {
     for (const right of b) {
-      if (inScope(left, [right]) || inScope(right, [left])) return [left, right];
+      if (inScope(left, [right]) || inScope(right, [left])) {
+        return [left, right];
+      }
     }
   }
   return undefined;
@@ -31,7 +33,9 @@ export function scopeOverlap(
 
 /** Reads the scope flag: a JSON array of absolute paths, or undefined. */
 export function parseScope(value: unknown): string[] | undefined {
-  if (typeof value !== "string") return undefined;
+  if (typeof value !== "string") {
+    return undefined;
+  }
   try {
     const parsed: unknown = JSON.parse(value);
     if (
@@ -58,7 +62,9 @@ export default function scope(pi: ExtensionAPI): void {
     description: "JSON array of absolute paths that edit and write may change",
   });
   pi.on("tool_call", (event, ctx) => {
-    if (!EDITING_TOOLS.has(event.toolName)) return;
+    if (!EDITING_TOOLS.has(event.toolName)) {
+      return;
+    }
     const allowed = parseScope(pi.getFlag(SCOPE_FLAG));
     if (!allowed) {
       return {
@@ -71,7 +77,9 @@ export default function scope(pi: ExtensionAPI): void {
       return { block: true, reason: "The call names no path to check." };
     }
     const target = resolve(ctx.cwd, input.path);
-    if (inScope(target, allowed)) return;
+    if (inScope(target, allowed)) {
+      return;
+    }
     return {
       block: true,
       reason: `${input.path} is outside your scope (${allowed.join(", ")}). Report the change you need instead of working around the limit.`,

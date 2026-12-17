@@ -24,13 +24,13 @@ test("exports immutable unique timestamped reports beneath the configured agent 
     let handler: CommandHandler = unregistered;
     skillUsage({
       registerCommand(_name: string, command: { handler: CommandHandler }) {
-        handler = command.handler;
+        ({ handler } = command);
       },
       on() {
         assert.fail("no background hooks");
       },
     } as unknown as ExtensionAPI);
-    const notifications: Array<[string, string]> = [];
+    const notifications: [string, string][] = [];
     await handler("", {
       hasUI: true,
       ui: {
@@ -52,13 +52,14 @@ test("exports immutable unique timestamped reports beneath the configured agent 
     assert.equal(first.report.generatedAt, now.toISOString());
     assert.deepEqual(JSON.parse(await readFile(first.path, "utf8")), first.report);
     assert.match(first.path, /skill-usage\/2026-01-02T03-04-05\.000Z-.*\.json$/u);
-    assert.equal((await readdir(join(directory, "skill-usage"))).length, 3);
+    const reports = await readdir(join(directory, "skill-usage"));
+    assert.equal(reports.length, 3);
     assert.ok(
       (notifications[0] ?? assert.fail("no notification"))[0].includes(
         join(directory, "skill-usage"),
       ),
     );
-    const rejected: Array<[string, string]> = [];
+    const rejected: [string, string][] = [];
     await handler("extra", {
       hasUI: true,
       ui: {
@@ -68,10 +69,14 @@ test("exports immutable unique timestamped reports beneath the configured agent 
       },
     });
     assert.deepEqual(rejected, [["Skill usage: `/usage` has no arguments", "error"]]);
-    assert.equal((await readdir(join(directory, "skill-usage"))).length, 3);
+    const reportsAfter = await readdir(join(directory, "skill-usage"));
+    assert.equal(reportsAfter.length, 3);
   } finally {
-    if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
-    else process.env.PI_CODING_AGENT_DIR = previous;
+    if (previous === undefined) {
+      delete process.env.PI_CODING_AGENT_DIR;
+    } else {
+      process.env.PI_CODING_AGENT_DIR = previous;
+    }
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -98,8 +103,10 @@ test(
     const directory = await mkdtemp(join(tmpdir(), "skill-export-mode-"));
     try {
       const { path } = await exportSkillUsage(directory);
-      assert.equal((await stat(path)).mode & 0o777, 0o600);
-      assert.equal((await stat(join(directory, "skill-usage"))).mode & 0o777, 0o700);
+      const reportInfo = await stat(path);
+      assert.equal(reportInfo.mode & 0o777, 0o600);
+      const reportDirInfo = await stat(join(directory, "skill-usage"));
+      assert.equal(reportDirInfo.mode & 0o777, 0o700);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

@@ -25,7 +25,9 @@ export type Snapshot = { rows: TaskRow[]; errors: string[] };
 export async function sessionTasks(root: string, sessionId: string): Promise<Snapshot> {
   const directory = sessionDir(root, sessionId);
   const entries = await readdir(directory, { withFileTypes: true }).catch((error) => {
-    if (missing(error)) return [];
+    if (missing(error)) {
+      return [];
+    }
     throw error;
   });
   const rows: TaskRow[] = [];
@@ -58,19 +60,26 @@ const JOB_ID_PREFIX = /^[0-9a-f][0-9a-f-]{0,35}$/u;
 /** Finds the one job whose ID starts with `jobId`, or throws why it cannot. */
 export function findTask({ rows, errors }: Snapshot, jobId: string): TaskRow {
   const prefix = jobId.trim().toLowerCase();
-  if (!JOB_ID_PREFIX.test(prefix)) throw new Error(`Invalid background job ID: ${jobId}`);
+  if (!JOB_ID_PREFIX.test(prefix)) {
+    throw new Error(`Invalid background job ID: ${jobId}`);
+  }
   const matches = rows.filter((row) => row.job.id.startsWith(prefix));
   const unreadable = errors.filter((message) => message.startsWith(prefix));
-  if (matches.length + unreadable.length > 1)
+  if (matches.length + unreadable.length > 1) {
     throw new Error("Multiple jobs match. Enter a longer job ID prefix.");
-  if (matches[0]) return matches[0];
+  }
+  if (matches[0]) {
+    return matches[0];
+  }
   throw new Error(
     unreadable[0] ? terminalText(unreadable[0]) : "No such background job in this session",
   );
 }
 
 function workerAlive(pid: number | undefined): boolean {
-  if (pid === undefined) return false;
+  if (pid === undefined) {
+    return false;
+  }
   try {
     process.kill(pid, 0);
     return true;
@@ -116,7 +125,9 @@ export async function interruptedTasks(
         continue;
       }
     }
-    if (row.state === "interrupted" && !row.job.noticeSent) rows.push(row);
+    if (row.state === "interrupted" && !row.job.noticeSent) {
+      rows.push(row);
+    }
   }
   return { rows, errors };
 }
@@ -135,8 +146,9 @@ export function displayJobId(id: string, { rows, errors }: Snapshot): string {
   while (
     length < id.length &&
     otherIds.some((other) => other !== id && other.startsWith(id.slice(0, length)))
-  )
+  ) {
     length++;
+  }
   return id.slice(0, length);
 }
 
@@ -179,27 +191,41 @@ export class LogLineIndex {
   }
 
   async countTo(file: FileHandle, target: number): Promise<LineCheckpoint> {
-    const checkpoints = this.checkpoints;
+    const { checkpoints } = this;
     let point = checkpoints[Math.min(checkpoints.length - 1, Math.floor(target / LOG_PAGE_BYTES))];
-    if (this.tail.offset <= target && this.tail.offset > point.offset) point = this.tail;
-    if (point.offset === target) return point;
+    if (this.tail.offset <= target && this.tail.offset > point.offset) {
+      point = this.tail;
+    }
+    if (point.offset === target) {
+      return point;
+    }
     const bytes = Buffer.alloc(Math.min(LOG_PAGE_BYTES, target - point.offset));
     while (point.offset < target) {
       const block = Math.floor(point.offset / LOG_PAGE_BYTES) + 1;
       const length = Math.min(block * LOG_PAGE_BYTES, target) - point.offset;
       // oxlint-disable-next-line no-await-in-loop -- Each read starts where the previous one ended.
       const { bytesRead } = await file.read(bytes, 0, length, point.offset);
-      if (!bytesRead) break;
-      let newlines = point.newlines;
-      for (let i = 0; i < bytesRead; i++) if (bytes[i] === 10) newlines++;
+      if (!bytesRead) {
+        break;
+      }
+      let { newlines } = point;
+      for (let i = 0; i < bytesRead; i++) {
+        if (bytes[i] === 10) {
+          newlines++;
+        }
+      }
       point = {
         offset: point.offset + bytesRead,
         newlines,
         lastByte: bytes[bytesRead - 1],
       };
-      if (point.offset === block * LOG_PAGE_BYTES) checkpoints[block] = point;
+      if (point.offset === block * LOG_PAGE_BYTES) {
+        checkpoints[block] = point;
+      }
     }
-    if (checkpoints === this.checkpoints && point.offset > this.tail.offset) this.tail = point;
+    if (checkpoints === this.checkpoints && point.offset > this.tail.offset) {
+      this.tail = point;
+    }
     return point;
   }
 }
@@ -211,10 +237,12 @@ export async function readLogPage(
   index = new LogLineIndex(),
 ): Promise<LogPage> {
   const file = await open(join(dir, "output.log"), "r").catch((error) => {
-    if (missing(error)) return undefined;
+    if (missing(error)) {
+      return undefined;
+    }
     throw error;
   });
-  if (!file)
+  if (!file) {
     return {
       start: 0,
       end: 0,
@@ -223,10 +251,11 @@ export async function readLogPage(
       totalLines: 0,
       lines: [],
     };
+  }
   try {
     const { size, dev, ino } = await file.stat();
     index.prepare(`${dev}:${ino}`, size);
-    const forward = !!anchor && "after" in anchor;
+    const forward = anchor !== undefined && "after" in anchor;
     const edge = anchor ? Math.min(size, "after" in anchor ? anchor.after : anchor.before) : size;
     let start = forward ? edge : Math.max(0, edge - LOG_PAGE_BYTES);
     const limit = forward ? Math.min(size, edge + LOG_PAGE_BYTES) : edge;
@@ -236,13 +265,13 @@ export async function readLogPage(
     let end = start + bytesRead;
     if (forward && end < size) {
       const newline = bytes.lastIndexOf(10);
-      if (newline >= 0) {
+      if (newline !== -1) {
         bytes = bytes.subarray(0, newline + 1);
         end = start + bytes.length;
       }
     } else if (!forward && start > 0) {
       const newline = bytes.indexOf(10);
-      if (newline >= 0 && newline + 1 < bytes.length) {
+      if (newline !== -1 && newline + 1 < bytes.length) {
         start += newline + 1;
         bytes = bytes.subarray(newline + 1);
       }
@@ -255,7 +284,8 @@ export async function readLogPage(
             .split("\n")
             .map((line) => terminalText(line))
         : [];
-    const firstLine = (await index.countTo(file, start)).newlines + 1;
+    const checkpoint = await index.countTo(file, start);
+    const firstLine = checkpoint.newlines + 1;
     const tail = await index.countTo(file, size);
     const totalLines = tail.newlines + (tail.offset && tail.lastByte !== 10 ? 1 : 0);
     return { start, end, size, firstLine, totalLines, lines };

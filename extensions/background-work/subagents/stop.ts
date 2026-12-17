@@ -22,10 +22,14 @@ function waitForEnd(
     };
     const timer = setTimeout(finish, waitMs);
     const unsubscribe = registry.subscribe(() => {
-      if (!isActive(run)) finish();
+      if (!isActive(run)) {
+        finish();
+      }
     });
     signal?.addEventListener("abort", finish, { once: true });
-    if (!isActive(run) || signal?.aborted) finish();
+    if (!isActive(run) || signal?.aborted) {
+      finish();
+    }
   });
 }
 
@@ -33,7 +37,7 @@ export function stopTool(registry: RunRegistry, waitMs = STOP_WAIT_MS) {
   return {
     name: "subagent_stop",
     label: "Stop subagent",
-    description: `Stop a background subagent run by run ID or session ID. Waits up to ${waitMs / 1_000} seconds for the run to end and reports its final status. The run's result message follows without starting a new turn.`,
+    description: `Stop a background subagent run by run ID or session ID. Waits up to ${waitMs / 1000} seconds for the run to end and reports its final status. The run's result message follows without starting a new turn.`,
     parameters: Type.Object(runLookupFields, { additionalProperties: false }),
     async execute(_id: string, lookup: RunLookup, signal?: AbortSignal) {
       // oxlint-disable-next-line unicorn/no-array-callback-reference -- RunRegistry.find takes a lookup, not a callback.

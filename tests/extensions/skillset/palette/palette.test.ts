@@ -15,7 +15,7 @@ type PaletteFactory = (
   theme: unknown,
   keybindings: unknown,
   done: (value: unknown) => void,
-) => { render(width: number): string[]; handleInput(data: string): void };
+) => { render: (width: number) => string[]; handleInput: (data: string) => void };
 
 function skill(name: string, description = name) {
   return { name, description, filePath: `/missing/${name}/SKILL.md` };
@@ -36,10 +36,10 @@ async function open(
   let handler: CommandHandler = unregistered;
   let editor = "draft";
   let rendered = "";
-  const notices: Array<[string, string]> = [];
+  const notices: [string, string][] = [];
   skillPalette({
     registerCommand(_name: string, command: { handler: CommandHandler }) {
-      handler = command.handler;
+      ({ handler } = command);
     },
     on() {
       assert.fail("palette must not register background hooks");
@@ -68,7 +68,9 @@ async function open(
             },
             done,
           );
-          for (const character of query) component.handleInput(character);
+          for (const character of query) {
+            component.handleInput(character);
+          }
           rendered = component.render(100).join("\n");
           component.handleInput(finish);
         }),
@@ -98,8 +100,8 @@ test("Esc closes the picker and leaves the draft alone", async () => {
 });
 
 test("outside the terminal UI, or without skills, the picker does not open", async () => {
-  assert.deepEqual((await open("", { mode: "rpc" })).notices, [
-    ["The skill palette requires TUI mode", "error"],
-  ]);
-  assert.deepEqual((await open("", { skills: [] })).notices, [["No skills are loaded", "warning"]]);
+  const outside = await open("", { mode: "rpc" });
+  assert.deepEqual(outside.notices, [["The skill palette requires TUI mode", "error"]]);
+  const noSkills = await open("", { skills: [] });
+  assert.deepEqual(noSkills.notices, [["No skills are loaded", "warning"]]);
 });

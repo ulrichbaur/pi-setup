@@ -26,7 +26,9 @@ export function sessionRows(runs: SubagentRun[]): SubagentRun[] {
     for (const run of group) {
       const key = resultKey(run.result);
       if (key !== undefined) {
-        if (seen.has(key)) continue;
+        if (seen.has(key)) {
+          continue;
+        }
         seen.add(key);
       }
       result.usage.cost += run.result.usage.cost;

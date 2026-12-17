@@ -24,7 +24,7 @@ export type QuotaAdapterContext = {
   /** The active model's base URL, so an adapter can tell where its key belongs. */
   baseUrl?: string;
   modelRegistry?: {
-    getApiKeyForProvider(provider: string): Promise<string | undefined>;
+    getApiKeyForProvider: (provider: string) => Promise<string | undefined>;
   };
 };
 
@@ -36,5 +36,5 @@ export type QuotaAdapter = {
    * Throws only for failures that may pass, such as network errors;
    * the cache reports those after repeated attempts.
    */
-  getQuota(ctx: QuotaAdapterContext): Promise<QuotaStatus | undefined>;
+  getQuota: (ctx: QuotaAdapterContext) => Promise<QuotaStatus | undefined>;
 };

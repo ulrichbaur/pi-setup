@@ -64,10 +64,16 @@ export default function askUser(pi: ExtensionAPI): void {
     exposure: "model-only",
 
     async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-      if (ctx.mode !== "tui") return errorResult(NO_TUI_TEXT);
-      if (formOpened) return errorResult(BLOCKED_TEXT);
+      if (ctx.mode !== "tui") {
+        return errorResult(NO_TUI_TEXT);
+      }
+      if (formOpened) {
+        return errorResult(BLOCKED_TEXT);
+      }
       const problem = checkParams(params);
-      if (problem) return errorResult(`No form shown. ${problem}`);
+      if (problem) {
+        return errorResult(`No form shown. ${problem}`);
+      }
 
       formOpened = true;
       process.stdout.write(BELL);
@@ -86,7 +92,9 @@ export default function askUser(pi: ExtensionAPI): void {
 
   // A message an extension sent does not reset the limit.
   pi.on("input", (event) => {
-    if (event.source !== "extension") formOpened = false;
+    if (event.source !== "extension") {
+      formOpened = false;
+    }
   });
 
   pi.on("session_start", (_event, ctx) => {

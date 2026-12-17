@@ -109,7 +109,7 @@ test("computeContextBreakdown categorizes active context and session stats", () 
   ];
   const context = {
     getContextUsage: () => ({
-      tokens: 8_500,
+      tokens: 8500,
       contextWindow: 10_000,
       percent: 85,
     }),
@@ -123,7 +123,7 @@ test("computeContextBreakdown categorizes active context and session stats", () 
 
   const breakdown = computeContextBreakdown(context);
   assert.ok(breakdown);
-  assert.equal(breakdown.totalTokens, 8_500);
+  assert.equal(breakdown.totalTokens, 8500);
   assert.equal(breakdown.contextWindow, 10_000);
   // Session stats count the whole branch; categories only the context.
   assert.equal(breakdown.turnCount, 2);
@@ -136,7 +136,7 @@ test("computeContextBreakdown categorizes active context and session stats", () 
     breakdown.categories.reduce((total, category) => total + category.tokens, 0),
     10_000,
   );
-  assert.equal(breakdown.categories.find((category) => category.key === "free")?.tokens, 1_500);
+  assert.equal(breakdown.categories.find((category) => category.key === "free")?.tokens, 1500);
   for (const key of [
     "system",
     "user",
@@ -171,7 +171,7 @@ test("computeContextBreakdown counts `!` shell output but not `!!` output", () =
   const contextEntries = [
     // "git diff\n" plus 39 characters is 48 characters, or 12 tokens.
     shell("git diff", "x".repeat(39), false),
-    shell("cat big.log", "y".repeat(4_000), true),
+    shell("cat big.log", "y".repeat(4000), true),
   ];
   const context = {
     // Without a reported token count, the estimate is used unscaled.
@@ -222,8 +222,8 @@ test("without a token count from Pi, the overlay uses the estimate and no percen
     ],
     null,
   );
-  assert.equal(breakdown.totalTokens, 9_000);
-  assert.equal(breakdown.categories.find((category) => category.key === "free")?.tokens, 1_000);
+  assert.equal(breakdown.totalTokens, 9000);
+  assert.equal(breakdown.categories.find((category) => category.key === "free")?.tokens, 1000);
   const text = renderContextOverlay(breakdown, theme, 80).join("\n");
   assert.match(text, /│ Context Window Usage +│/u);
   assert.doesNotMatch(text, /Consider \/compact/u);
@@ -254,8 +254,8 @@ test("user images count as Images and tool-result images toward their tool", () 
       .filter((category) => category.key !== "free")
       .map(({ key, tokens }) => [key, tokens]),
     [
-      ["tool:screenshot", 1_600],
-      ["images", 1_600],
+      ["tool:screenshot", 1600],
+      ["images", 1600],
     ],
   );
 });
@@ -266,21 +266,21 @@ test("renderContextOverlay fills the width inside its border and suggests fixes"
       {
         key: "system",
         label: "System prompt",
-        tokens: 2_000,
+        tokens: 2000,
         color: "mdHeading",
       },
       {
         key: "tool:read",
         label: "Tool: read",
-        tokens: 6_500,
+        tokens: 6500,
         color: "syntaxFunction",
       },
-      { key: "free", label: "Free", tokens: 1_500, color: "dim" },
+      { key: "free", label: "Free", tokens: 1500, color: "dim" },
     ],
-    totalTokens: 8_500,
+    totalTokens: 8500,
     contextWindow: 10_000,
     percent: 85,
-    cacheRead: 4_000,
+    cacheRead: 4000,
     cacheWrite: 500,
     totalCost: 0.1234,
     messageCount: 12,
@@ -342,7 +342,7 @@ test("/context before any usage tells the user to send a message", async () => {
     },
   } as unknown as ExtensionAPI);
   assert.ok(command);
-  const notices: Array<[string, string]> = [];
+  const notices: [string, string][] = [];
   await command("", {
     mode: "tui",
     getContextUsage: () => undefined,
@@ -377,7 +377,7 @@ test("usage that nothing explains shows as Other / overhead", () => {
     breakdownOf([], 500).categories.map(({ key, label, tokens }) => [key, label, tokens]),
     [
       ["other", "Other / overhead", 500],
-      ["free", "Free", 9_500],
+      ["free", "Free", 9500],
     ],
   );
 });
@@ -389,13 +389,13 @@ test("above 95% usage, the overlay strongly recommends compaction", () => {
         message: { role: "user", content: "x".repeat(400), timestamp: 0 },
       }),
     ],
-    9_600,
+    9600,
   );
   const text = renderContextOverlay(breakdown, theme, 100).join("\n");
   assert.match(text, /Consider \/compact/u);
   assert.match(text, /Context is near its limit\. Compaction is strongly recommended\./u);
   assert.doesNotMatch(
-    renderContextOverlay(breakdownOf([], 9_000), theme, 100).join("\n"),
+    renderContextOverlay(breakdownOf([], 9000), theme, 100).join("\n"),
     /near its limit/u,
   );
 });

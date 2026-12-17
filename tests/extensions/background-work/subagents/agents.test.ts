@@ -158,8 +158,11 @@ test("installed packages are found below the agent directory", async () => {
       const directory = installFakePiPackage(agentDir, "pi-smart-fetch");
       assert.equal(installedUserPackage("npm:pi-smart-fetch"), directory);
     } finally {
-      if (previous === undefined) delete process.env.PI_CODING_AGENT_DIR;
-      else process.env.PI_CODING_AGENT_DIR = previous;
+      if (previous === undefined) {
+        delete process.env.PI_CODING_AGENT_DIR;
+      } else {
+        process.env.PI_CODING_AGENT_DIR = previous;
+      }
     }
   });
 });

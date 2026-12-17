@@ -18,8 +18,8 @@ const STDERR_LIMIT = 16_000;
  * UTF-8 characters split across chunks.
  */
 export function createLineSplitter(onLine: (line: string) => void): {
-  write(chunk: Buffer): void;
-  end(): void;
+  write: (chunk: Buffer) => void;
+  end: () => void;
 } {
   const decoder = new StringDecoder("utf8");
   let buffer = "";
@@ -36,7 +36,9 @@ export function createLineSplitter(onLine: (line: string) => void): {
     },
     end() {
       buffer += decoder.end();
-      if (buffer) emit(buffer);
+      if (buffer) {
+        emit(buffer);
+      }
       buffer = "";
     },
   };
@@ -53,7 +55,7 @@ export class RpcChild {
   private readonly listeners = new Set<(record: RpcRecord) => void>();
   private readonly pending = new Map<
     string,
-    { resolve(data: unknown): void; reject(error: Error): void }
+    { resolve: (data: unknown) => void; reject: (error: Error) => void }
   >();
   private nextId = 0;
   private stderrText = "";
@@ -77,11 +79,15 @@ export class RpcChild {
 
     this.exited = new Promise((resolve) => {
       const finish = (code: number) => {
-        if (this.hasExited) return;
+        if (this.hasExited) {
+          return;
+        }
         this.hasExited = true;
         const detail = this.stderr();
         const error = new Error(`Subagent process exited${detail ? `: ${detail}` : ""}`);
-        for (const request of this.pending.values()) request.reject(error);
+        for (const request of this.pending.values()) {
+          request.reject(error);
+        }
         this.pending.clear();
         resolve(code);
       };
@@ -110,7 +116,7 @@ export class RpcChild {
     });
   }
 
-  async abort(graceMs = 3_000): Promise<number> {
+  async abort(graceMs = 3000): Promise<number> {
     await Promise.race([
       this.send({ type: "abort" }).catch(() => undefined),
       this.exited,
@@ -123,7 +129,7 @@ export class RpcChild {
    * Closes stdin so Pi shuts down and saves its session. Sends SIGTERM after
    * the grace period and SIGKILL after twice that.
    */
-  async close(graceMs = 3_000): Promise<number> {
+  async close(graceMs = 3000): Promise<number> {
     this.child.stdin.end();
     const force = (signal: NodeJS.Signals) => {
       this.forcedSignal = signal;
@@ -155,21 +161,28 @@ export class RpcChild {
   }
 
   private handleLine(line: string): void {
-    if (!line.trim()) return;
+    if (!line.trim()) {
+      return;
+    }
     let record: unknown;
     try {
       record = JSON.parse(line);
     } catch {
       return;
     }
-    if (!isRecord(record)) return;
+    if (!isRecord(record)) {
+      return;
+    }
 
     if (record.type === "response") {
       const request = typeof record.id === "string" ? this.pending.get(record.id) : undefined;
-      if (!request) return;
+      if (!request) {
+        return;
+      }
       this.pending.delete(record.id as string);
-      if (record.success === true) request.resolve(record.data);
-      else {
+      if (record.success === true) {
+        request.resolve(record.data);
+      } else {
         request.reject(
           new Error(
             typeof record.error === "string" ? record.error : `${String(record.command)} failed`,
@@ -189,6 +202,8 @@ export class RpcChild {
         cancelled: true,
       });
     }
-    for (const listener of this.listeners) listener(record);
+    for (const listener of this.listeners) {
+      listener(record);
+    }
   }
 }

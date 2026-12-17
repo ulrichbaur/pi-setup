@@ -5,7 +5,7 @@ import skillUsage from "./usage/usage.ts";
 
 type SkillsetFeature = {
   name: string;
-  register(pi: ExtensionAPI): void;
+  register: (pi: ExtensionAPI) => void;
 };
 
 const FEATURES: readonly SkillsetFeature[] = [
@@ -32,9 +32,13 @@ function registerSkillsetFeatures(pi: ExtensionAPI): string[] {
 /** Registers each skillset concern without letting one disable the others. */
 export default function skillset(pi: ExtensionAPI): void {
   const errors = registerSkillsetFeatures(pi);
-  if (errors.length === 0) return;
+  if (errors.length === 0) {
+    return;
+  }
 
   pi.on("session_start", async (_event, ctx) => {
-    for (const message of errors) ctx.ui.notify(message, "error");
+    for (const message of errors) {
+      ctx.ui.notify(message, "error");
+    }
   });
 }

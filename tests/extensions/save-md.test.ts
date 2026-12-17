@@ -120,7 +120,7 @@ function saveMdCommand() {
 
 test("/save-md with no assistant Markdown reports it and writes nothing", () =>
   withTempDir("save-md-test-", async (directory) => {
-    const notices: Array<[string, string]> = [];
+    const notices: [string, string][] = [];
     await saveMdCommand()("answer", {
       cwd: directory,
       waitForIdle: async () => {},

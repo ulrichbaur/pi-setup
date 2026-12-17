@@ -35,7 +35,7 @@ test("the wait ends as soon as the run ends", async () => {
   });
   const startedAt = Date.now();
   const result = await stopTool(registry).execute("stop", { runId: "run-2" });
-  assert.ok(Date.now() - startedAt < 1_000);
+  assert.ok(Date.now() - startedAt < 1000);
   assert.equal(result.details.status, "failed");
   assert.match(result.content[0].text, /^Stopped background subagent scout/u);
 });

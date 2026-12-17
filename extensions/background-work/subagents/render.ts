@@ -6,34 +6,40 @@ import { type TranscriptDisplay, transcriptView } from "./transcript-view.ts";
 import type { AgentResult, SubagentDetails } from "./types.ts";
 
 function formatTokens(value: number): string {
-  return value < 1_000 ? String(value) : `${(value / 1_000).toFixed(1)}k`;
+  return value < 1000 ? String(value) : `${(value / 1000).toFixed(1)}k`;
 }
 
 function formatDuration(milliseconds: number): string {
   return milliseconds < 60_000
-    ? `${(milliseconds / 1_000).toFixed(1)}s`
-    : `${Math.floor(milliseconds / 60_000)}m ${Math.floor((milliseconds % 60_000) / 1_000)}s`;
+    ? `${(milliseconds / 1000).toFixed(1)}s`
+    : `${Math.floor(milliseconds / 60_000)}m ${Math.floor((milliseconds % 60_000) / 1000)}s`;
 }
 
 export type Theme = ExtensionContext["ui"]["theme"];
 
 export function statusIcon(result: AgentResult, theme: Theme): string {
   switch (result.progress.status) {
-    case "running":
+    case "running": {
       return theme.fg("warning", "⟳");
-    case "pending":
+    }
+    case "pending": {
       return theme.fg("dim", "○");
-    case "completed":
+    }
+    case "completed": {
       return theme.fg("success", "✓");
+    }
     // A single-width clock: the run ran out of time and may have partial output.
-    case "timed_out":
+    case "timed_out": {
       return theme.fg("warning", "◷");
+    }
     // A stop on request or by Pi closing is neither success nor failure.
     case "stopped":
-    case "interrupted":
+    case "interrupted": {
       return theme.fg("muted", "■");
-    default:
+    }
+    default: {
       return theme.fg("error", "✗");
+    }
   }
 }
 
@@ -141,7 +147,9 @@ function addFooter(
 
 /** The run's model id and thinking level, ending in a separator, or "". */
 function modelLabel(result: AgentResult): string {
-  if (!result.model) return "";
+  if (!result.model) {
+    return "";
+  }
   const id = result.model.slice(result.model.indexOf("/") + 1);
   return `${id}${result.thinkingLevel ? ` ${result.thinkingLevel}` : ""} · `;
 }
@@ -155,14 +163,20 @@ export function resultText(result: AgentResult): string {
   if (result.question) {
     text += `${text ? "\n\n" : ""}The subagent asks: ${result.question}\nAnswer it by continuing the subagent: call subagent with session ${result.sessionId} and your answer as the task.`;
   }
-  if (result.sessionFile) text += `\n\nSession: ${result.sessionId}`;
-  if (result.runId) text += `\n\nRun ID: ${result.runId}`;
+  if (result.sessionFile) {
+    text += `\n\nSession: ${result.sessionId}`;
+  }
+  if (result.runId) {
+    text += `\n\nRun ID: ${result.runId}`;
+  }
   return text;
 }
 
 /** The text the parent model receives for one tool call's runs. */
 export function combinedText(details: SubagentDetails): string {
-  if (details.mode === "single") return resultText(details.results[0]);
+  if (details.mode === "single") {
+    return resultText(details.results[0]);
+  }
   return details.results
     .map(
       (result) =>
@@ -175,11 +189,12 @@ export function combinedText(details: SubagentDetails): string {
 export function overrunText(result: AgentResult, budgetMs: number): string {
   const { currentTool, currentToolArgs, recentTools, toolCount } = result.progress;
   const last = recentTools.at(-1);
-  const activity = currentTool
-    ? `It has used ${toolCount} tools and is running ${currentTool}: ${currentToolArgs ?? ""}`
-    : last
-      ? `It has used ${toolCount} tools, the last was ${last.tool}: ${last.args}`
-      : "It has not used a tool yet";
+  let activity = "It has not used a tool yet";
+  if (currentTool) {
+    activity = `It has used ${toolCount} tools and is running ${currentTool}: ${currentToolArgs ?? ""}`;
+  } else if (last) {
+    activity = `It has used ${toolCount} tools, the last was ${last.tool}: ${last.args}`;
+  }
   return [
     `Background subagent ${result.agent} (${result.sessionId}, run ID: ${result.runId}) has run ${formatDuration(result.progress.durationMs)}, past its ${formatDuration(budgetMs)} budget, and keeps running.`,
     `${activity.trim()}.`,

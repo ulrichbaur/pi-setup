@@ -101,22 +101,33 @@ async function collect(dir: string, since: string | undefined): Promise<Record<F
   for (const file of await sessionFiles(dir)) {
     const callFormats = new Map<string, Format>();
     // oxlint-disable-next-line no-await-in-loop -- One file at a time keeps memory bounded.
-    for (const line of (await readFile(file, "utf8")).split("\n")) {
-      if (line === "") continue;
+    const text = await readFile(file, "utf8");
+    for (const line of text.split("\n")) {
+      if (line === "") {
+        continue;
+      }
       let entry: unknown;
       try {
         entry = JSON.parse(line);
       } catch {
         continue;
       }
-      if (!isRecord(entry) || !isRecord(entry.message)) continue;
-      if (since && String(entry.timestamp ?? "") < since) continue;
-      const message = entry.message;
+      if (!isRecord(entry) || !isRecord(entry.message)) {
+        continue;
+      }
+      if (since && String(entry.timestamp ?? "") < since) {
+        continue;
+      }
+      const { message } = entry;
 
       if (message.role === "assistant") {
         for (const part of asArray(message.content)) {
-          if (!isRecord(part) || part.type !== "toolCall") continue;
-          if (part.name !== "ask_user") continue;
+          if (!isRecord(part) || part.type !== "toolCall") {
+            continue;
+          }
+          if (part.name !== "ask_user") {
+            continue;
+          }
           const format = callFormat(part.arguments);
           callFormats.set(String(part.id), format);
           const c = counts[format];
@@ -131,17 +142,24 @@ async function collect(dir: string, since: string | undefined): Promise<Record<F
 
       if (message.role === "toolResult" && message.toolName === "ask_user") {
         const format = callFormats.get(String(message.toolCallId));
-        if (!format) continue;
+        if (!format) {
+          continue;
+        }
         const c = counts[format];
         const details = isRecord(message.details) ? message.details : {};
         if (message.isError === true) {
-          if (resultText(message).startsWith("No form shown")) c.blocked++;
-          else c.otherErrors++;
+          if (resultText(message).startsWith("No form shown")) {
+            c.blocked++;
+          } else {
+            c.otherErrors++;
+          }
         } else if (details.cancelled === true) {
           c.cancelled++;
         } else {
           c.submitted++;
-          if (hasComment(format, details)) c.withComment++;
+          if (hasComment(format, details)) {
+            c.withComment++;
+          }
         }
       }
     }

@@ -17,12 +17,12 @@ function startFake(mode: string): RpcChild {
 test("the line splitter keeps Unicode separators and split characters", () => {
   const lines: string[] = [];
   const splitter = createLineSplitter((line) => lines.push(line));
-  const bytes = Buffer.from('{"a":"x y"}\r\n{"b":"ä"}\n{"c":1}');
+  const bytes = Buffer.from('{"a":"x\u2028y"}\r\n{"b":"ä"}\n{"c":1}');
   const umlaut = bytes.indexOf(Buffer.from("ä"));
   splitter.write(bytes.subarray(0, umlaut + 1));
   splitter.write(bytes.subarray(umlaut + 1));
   splitter.end();
-  assert.deepEqual(lines, ['{"a":"x y"}', '{"b":"ä"}', '{"c":1}']);
+  assert.deepEqual(lines, ['{"a":"x\u2028y"}', '{"b":"ä"}', '{"c":1}']);
 });
 
 test("an RPC child answers commands, forwards events, and cancels dialogs", async () => {
@@ -31,7 +31,9 @@ test("an RPC child answers commands, forwards events, and cancels dialogs", asyn
   const settled = new Promise<void>((resolve) =>
     child.onRecord((record) => {
       records.push(record);
-      if (record.type === "agent_settled") resolve();
+      if (record.type === "agent_settled") {
+        resolve();
+      }
     }),
   );
 
@@ -43,7 +45,7 @@ test("an RPC child answers commands, forwards events, and cancels dialogs", asyn
   const message = records.find((record) => record.type === "message_end");
   assert.deepEqual(message?.message, {
     role: "assistant",
-    content: "line same line",
+    content: "line\u2028same line",
   });
   const answer = records.find((record) => record.type === "ui_answer");
   assert.deepEqual(answer?.response, {
@@ -79,6 +81,6 @@ test("close reports the signal it had to send", async () => {
 
   const polite = startFake("complete");
   await polite.send({ type: "prompt", message: "Task: test" });
-  assert.equal(await polite.close(5_000), 0);
+  assert.equal(await polite.close(5000), 0);
   assert.equal(polite.forcedStop, undefined);
 });
