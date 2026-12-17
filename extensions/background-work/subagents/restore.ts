@@ -98,12 +98,10 @@ export function savedRuns(entries: readonly unknown[]): SubagentRun[] {
     } else if (entry.type === "custom_message" && entry.customType === RESULT_MESSAGE_TYPE) {
       for (const result of validResults(entry.details)) {
         const id = result.runId;
-        if (id) {
-          const placeholder = undelivered.get(id);
-          if (placeholder) {
-            runs.splice(runs.indexOf(placeholder), 1);
-            undelivered.delete(id);
-          }
+        const placeholder = id ? undelivered.get(id) : undefined;
+        if (id && placeholder) {
+          runs.splice(runs.indexOf(placeholder), 1);
+          undelivered.delete(id);
         }
         runs.push(finishedRun(result));
       }

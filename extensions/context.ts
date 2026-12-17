@@ -1,6 +1,7 @@
 import type {
   ExtensionAPI,
   ExtensionCommandContext,
+  SessionEntry,
   Theme,
   ThemeColor,
 } from "@earendil-works/pi-coding-agent";
@@ -110,63 +111,83 @@ function normalizeCategories(
 }
 
 /** Estimate how the active model context is distributed across message types. */
-export function computeContextBreakdown(ctx: ExtensionCommandContext): ContextBreakdown | null {
-  const usage = ctx.getContextUsage();
-  if (!usage) {
-    return null;
-  }
+type ContextMessage = Extract<SessionEntry, { type: "message" }>["message"];
 
-  const contextEntries = ctx.sessionManager.buildContextEntries();
-  const branch = ctx.sessionManager.getBranch();
-  const toolTokens = new Map<string, number>();
-  const systemTokens = estimateStringTokens(ctx.getSystemPrompt());
-  let userTokens = 0;
-  let assistantTokens = 0;
-  let thinkingTokens = 0;
-  let shellTokens = 0;
-  let compactionTokens = 0;
-  let customTokens = 0;
-  let imageTokens = 0;
+/** The estimated tokens of each kind of context content. */
+interface ContextTokens {
+  user: number;
+  assistant: number;
+  thinking: number;
+  shell: number;
+  compaction: number;
+  custom: number;
+  images: number;
+  tools: Map<string, number>;
+}
 
-  for (const entry of contextEntries) {
-    if (entry.type === "message") {
-      const { message } = entry;
-      if (message.role === "user") {
-        if (typeof message.content === "string") {
-          userTokens += estimateStringTokens(message.content);
-        } else {
-          for (const block of message.content) {
-            if (block.type === "text") {
-              userTokens += estimateStringTokens(block.text);
-            } else if (block.type === "image") {
-              imageTokens += IMAGE_TOKEN_ESTIMATE;
-            }
-          }
-        }
-      } else if (message.role === "assistant") {
-        for (const block of message.content) {
-          if (block.type === "text") {
-            assistantTokens += estimateStringTokens(block.text);
-          } else if (block.type === "thinking") {
-            thinkingTokens += estimateStringTokens(block.thinking);
-          } else if (block.type === "toolCall") {
-            assistantTokens += estimateStringTokens(JSON.stringify(block.arguments));
-          }
-        }
-      } else if (message.role === "toolResult") {
-        const tokens = estimateContentTokens(message.content);
-        toolTokens.set(message.toolName, (toolTokens.get(message.toolName) ?? 0) + tokens);
-      } else if (message.role === "bashExecution" && !message.excludeFromContext) {
-        // `!cmd` output reaches the model; `!!cmd` output does not.
-        shellTokens += estimateStringTokens(`${message.command}\n${message.output}`);
+function addMessageTokens(tokens: ContextTokens, message: ContextMessage): void {
+  if (message.role === "user") {
+    if (typeof message.content === "string") {
+      tokens.user += estimateStringTokens(message.content);
+      return;
+    }
+    for (const block of message.content) {
+      if (block.type === "text") {
+        tokens.user += estimateStringTokens(block.text);
+      } else if (block.type === "image") {
+        tokens.images += IMAGE_TOKEN_ESTIMATE;
       }
+    }
+  } else if (message.role === "assistant") {
+    for (const block of message.content) {
+      if (block.type === "text") {
+        tokens.assistant += estimateStringTokens(block.text);
+      } else if (block.type === "thinking") {
+        tokens.thinking += estimateStringTokens(block.thinking);
+      } else if (block.type === "toolCall") {
+        tokens.assistant += estimateStringTokens(JSON.stringify(block.arguments));
+      }
+    }
+  } else if (message.role === "toolResult") {
+    const toolTokens = estimateContentTokens(message.content);
+    tokens.tools.set(message.toolName, (tokens.tools.get(message.toolName) ?? 0) + toolTokens);
+  } else if (message.role === "bashExecution" && !message.excludeFromContext) {
+    // `!cmd` output reaches the model; `!!cmd` output does not.
+    tokens.shell += estimateStringTokens(`${message.command}\n${message.output}`);
+  }
+}
+
+function estimateContextTokens(entries: SessionEntry[]): ContextTokens {
+  const tokens: ContextTokens = {
+    user: 0,
+    assistant: 0,
+    thinking: 0,
+    shell: 0,
+    compaction: 0,
+    custom: 0,
+    images: 0,
+    tools: new Map(),
+  };
+  for (const entry of entries) {
+    if (entry.type === "message") {
+      addMessageTokens(tokens, entry.message);
     } else if (entry.type === "compaction" || entry.type === "branch_summary") {
-      compactionTokens += estimateStringTokens(entry.summary);
+      tokens.compaction += estimateStringTokens(entry.summary);
     } else if (entry.type === "custom_message") {
-      customTokens += estimateContentTokens(entry.content);
+      tokens.custom += estimateContentTokens(entry.content);
     }
   }
+  return tokens;
+}
 
+/** Usage and counts over the whole branch, including messages compacted out of the context. */
+function branchStats(branch: SessionEntry[]): {
+  cacheRead: number;
+  cacheWrite: number;
+  totalCost: number;
+  messageCount: number;
+  turnCount: number;
+} {
   let cacheRead = 0;
   let cacheWrite = 0;
   let totalCost = 0;
@@ -181,11 +202,25 @@ export function computeContextBreakdown(ctx: ExtensionCommandContext): ContextBr
       continue;
     }
     turnCount += 1;
-    const { usage: messageUsage } = entry.message;
-    cacheRead += messageUsage?.cacheRead ?? 0;
-    cacheWrite += messageUsage?.cacheWrite ?? 0;
-    totalCost += messageUsage?.cost?.total ?? 0;
+    const { usage } = entry.message;
+    cacheRead += usage?.cacheRead ?? 0;
+    cacheWrite += usage?.cacheWrite ?? 0;
+    totalCost += usage?.cost?.total ?? 0;
   }
+  return { cacheRead, cacheWrite, totalCost, messageCount, turnCount };
+}
+
+export function computeContextBreakdown(ctx: ExtensionCommandContext): ContextBreakdown | null {
+  const usage = ctx.getContextUsage();
+  if (!usage) {
+    return null;
+  }
+
+  const contextTokens = estimateContextTokens(ctx.sessionManager.buildContextEntries());
+  const systemTokens = estimateStringTokens(ctx.getSystemPrompt());
+  const { cacheRead, cacheWrite, totalCost, messageCount, turnCount } = branchStats(
+    ctx.sessionManager.getBranch(),
+  );
 
   const estimatedCategories: ContextCategory[] = [];
   const add = (key: string, label: string, tokens: number, color: ThemeColor) => {
@@ -194,19 +229,21 @@ export function computeContextBreakdown(ctx: ExtensionCommandContext): ContextBr
     }
   };
   add("system", "System prompt", systemTokens, "mdHeading");
-  add("user", "User messages", userTokens, "accent");
-  add("assistant", "Assistant text", assistantTokens, "success");
-  add("thinking", "Thinking", thinkingTokens, "warning");
+  add("user", "User messages", contextTokens.user, "accent");
+  add("assistant", "Assistant text", contextTokens.assistant, "success");
+  add("thinking", "Thinking", contextTokens.thinking, "warning");
 
-  const sortedTools = [...toolTokens.entries()].toSorted((left, right) => right[1] - left[1]);
-  sortedTools.forEach(([name, tokens], index) => {
-    add(`tool:${name}`, `Tool: ${name}`, tokens, TOOL_COLORS[index % TOOL_COLORS.length]);
+  const sortedTools = [...contextTokens.tools.entries()].toSorted(
+    (left, right) => right[1] - left[1],
+  );
+  sortedTools.forEach(([name, toolTokens], index) => {
+    add(`tool:${name}`, `Tool: ${name}`, toolTokens, TOOL_COLORS[index % TOOL_COLORS.length]);
   });
 
-  add("shell", "Shell output", shellTokens, "bashMode");
-  add("compaction", "Compaction", compactionTokens, "muted");
-  add("custom", "Custom messages", customTokens, "customMessageLabel");
-  add("images", "Images", imageTokens, "mdLink");
+  add("shell", "Shell output", contextTokens.shell, "bashMode");
+  add("compaction", "Compaction", contextTokens.compaction, "muted");
+  add("custom", "Custom messages", contextTokens.custom, "customMessageLabel");
+  add("images", "Images", contextTokens.images, "mdLink");
 
   const estimatedTotal = estimatedCategories.reduce(
     (total, category) => total + category.tokens,

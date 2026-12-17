@@ -96,6 +96,81 @@ async function sessionFiles(dir: string): Promise<string[]> {
   return files;
 }
 
+/** The messages of a session file's entries from `since` on. */
+function sessionMessages(text: string, since: string | undefined): Record<string, unknown>[] {
+  const messages: Record<string, unknown>[] = [];
+  for (const line of text.split("\n")) {
+    const entry = parseJson(line);
+    if (!isRecord(entry) || !isRecord(entry.message)) {
+      continue;
+    }
+    if (since && String(entry.timestamp ?? "") < since) {
+      continue;
+    }
+    messages.push(entry.message);
+  }
+  return messages;
+}
+
+/** The `ask_user` calls in a message; only assistant messages have any. */
+function askUserCalls(message: Record<string, unknown>): Record<string, unknown>[] {
+  if (message.role !== "assistant") {
+    return [];
+  }
+  return asArray(message.content).filter(
+    (part): part is Record<string, unknown> =>
+      isRecord(part) && part.type === "toolCall" && part.name === "ask_user",
+  );
+}
+
+/** Counts a form, and remembers its format for the result that follows. */
+function countCall(
+  counts: Record<Format, Counts>,
+  callFormats: Map<string, Format>,
+  call: Record<string, unknown>,
+): void {
+  const format = callFormat(call.arguments);
+  callFormats.set(String(call.id), format);
+  const formatCounts = counts[format];
+  const questions = isRecord(call.arguments) ? asArray(call.arguments.questions) : [];
+  formatCounts.forms++;
+  increment(formatCounts.questionsPerForm, questions.length);
+  for (const question of questions) {
+    increment(
+      formatCounts.optionsPerQuestion,
+      isRecord(question) ? asArray(question.options).length : 0,
+    );
+  }
+}
+
+/** Counts how a form ended, in the format of the call it answers. */
+function countResult(
+  counts: Record<Format, Counts>,
+  callFormats: Map<string, Format>,
+  message: Record<string, unknown>,
+): void {
+  const format = callFormats.get(String(message.toolCallId));
+  if (!format) {
+    return;
+  }
+  const formatCounts = counts[format];
+  const details = isRecord(message.details) ? message.details : {};
+  if (message.isError === true) {
+    if (resultText(message).startsWith("No form shown")) {
+      formatCounts.blocked++;
+    } else {
+      formatCounts.otherErrors++;
+    }
+  } else if (details.cancelled === true) {
+    formatCounts.cancelled++;
+  } else {
+    formatCounts.submitted++;
+    if (hasComment(format, details)) {
+      formatCounts.withComment++;
+    }
+  }
+}
+
 async function collect(dir: string, since: string | undefined): Promise<Record<Format, Counts>> {
   const counts: Record<Format, Counts> = {
     "pi-ask": emptyCounts(),
@@ -106,63 +181,12 @@ async function collect(dir: string, since: string | undefined): Promise<Record<F
     const callFormats = new Map<string, Format>();
     // oxlint-disable-next-line no-await-in-loop -- One file at a time keeps memory bounded.
     const text = await readFile(file, "utf8");
-    for (const line of text.split("\n")) {
-      if (line === "") {
-        continue;
+    for (const message of sessionMessages(text, since)) {
+      for (const call of askUserCalls(message)) {
+        countCall(counts, callFormats, call);
       }
-      const entry = parseJson(line);
-      if (!isRecord(entry) || !isRecord(entry.message)) {
-        continue;
-      }
-      if (since && String(entry.timestamp ?? "") < since) {
-        continue;
-      }
-      const { message } = entry;
-
-      if (message.role === "assistant") {
-        for (const part of asArray(message.content)) {
-          if (!isRecord(part) || part.type !== "toolCall") {
-            continue;
-          }
-          if (part.name !== "ask_user") {
-            continue;
-          }
-          const format = callFormat(part.arguments);
-          callFormats.set(String(part.id), format);
-          const formatCounts = counts[format];
-          const questions = isRecord(part.arguments) ? asArray(part.arguments.questions) : [];
-          formatCounts.forms++;
-          increment(formatCounts.questionsPerForm, questions.length);
-          for (const question of questions) {
-            increment(
-              formatCounts.optionsPerQuestion,
-              isRecord(question) ? asArray(question.options).length : 0,
-            );
-          }
-        }
-      }
-
       if (message.role === "toolResult" && message.toolName === "ask_user") {
-        const format = callFormats.get(String(message.toolCallId));
-        if (!format) {
-          continue;
-        }
-        const formatCounts = counts[format];
-        const details = isRecord(message.details) ? message.details : {};
-        if (message.isError === true) {
-          if (resultText(message).startsWith("No form shown")) {
-            formatCounts.blocked++;
-          } else {
-            formatCounts.otherErrors++;
-          }
-        } else if (details.cancelled === true) {
-          formatCounts.cancelled++;
-        } else {
-          formatCounts.submitted++;
-          if (hasComment(format, details)) {
-            formatCounts.withComment++;
-          }
-        }
+        countResult(counts, callFormats, message);
       }
     }
   }
