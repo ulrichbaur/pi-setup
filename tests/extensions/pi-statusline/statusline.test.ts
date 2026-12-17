@@ -14,14 +14,15 @@ const quota = (overrides: Partial<QuotaStatus> = {}): QuotaStatus => ({
   ...overrides,
 });
 
+const assistant = (cost: number, input: number, cacheRead: number, cacheWrite = 0) => ({
+  type: "message",
+  message: {
+    role: "assistant",
+    usage: { cost: { total: cost }, input, cacheRead, cacheWrite },
+  },
+});
+
 test("snapshot derives context, token totals, cost, and latest cache-hit rate", () => {
-  const assistant = (cost: number, input: number, cacheRead: number, cacheWrite = 0) => ({
-    type: "message",
-    message: {
-      role: "assistant",
-      usage: { cost: { total: cost }, input, cacheRead, cacheWrite },
-    },
-  });
   const ctx = {
     model: { provider: "codex", id: "gpt", contextWindow: 200_000 },
     getContextUsage: () => ({
@@ -133,9 +134,10 @@ test("statusline is inert outside TUI mode", async () => {
   assert.equal(quotaCalls, 0);
 });
 
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
 test("statusline redraws while idle and refreshes once a window resets", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 0 });
-  const flush = () => new Promise((resolve) => setImmediate(resolve));
   const footerCalls: unknown[] = [];
   let renders = 0;
   let calls = 0;

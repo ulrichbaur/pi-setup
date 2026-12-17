@@ -71,7 +71,7 @@ test("a broken subagent config leaves the shell tasks working", async () => {
 test("both features register when nothing fails", async () => {
   writeFileSync(join(agentDir, "subagents.json"), "{}");
   const { tools, notices } = await load();
-  assert.deepEqual(tools.sort(), [
+  assert.deepEqual(tools.toSorted(), [
     "subagent",
     "subagent_status",
     "subagent_stop",

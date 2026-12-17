@@ -18,15 +18,22 @@ export function runningWork(
   };
 }
 
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
 /** For example "2 shell jobs and 1 subagent"; empty when nothing runs. */
 export function workText(work: { jobs: number; subagents: number }): string {
-  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
   return [
     work.jobs ? plural(work.jobs, "shell job") : "",
     work.subagents ? plural(work.subagents, "subagent") : "",
   ]
     .filter(Boolean)
     .join(" and ");
+}
+
+function leaving(one: boolean): string {
+  return `Leaving this session stops ${one ? "it" : "them"}. Continue?`;
 }
 
 /**
@@ -56,7 +63,6 @@ export function registerGuards(
         `${one ? "Its result" : "Their results"} will arrive on the branch you move to, not on the branch that started ${one ? "it" : "them"}. Move anyway?`,
     ),
   );
-  const leaving = (one: boolean) => `Leaving this session stops ${one ? "it" : "them"}. Continue?`;
   pi.on("session_before_switch", (_event, ctx) => confirm(ctx, leaving));
   pi.on("session_before_fork", (_event, ctx) => confirm(ctx, leaving));
 }

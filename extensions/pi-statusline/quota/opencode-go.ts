@@ -114,7 +114,7 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
       } catch (err) {
         if (err instanceof OpenCodeGoError) throw err;
         const message = err instanceof Error ? err.message : String(err);
-        throw new Error(`OpenCode Go quota fetch failed: ${message.slice(0, 200)}`);
+        throw new Error(`OpenCode Go quota fetch failed: ${message.slice(0, 200)}`, { cause: err });
       }
     },
   };

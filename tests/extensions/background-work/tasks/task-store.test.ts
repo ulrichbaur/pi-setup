@@ -103,14 +103,14 @@ test("jobs Pi never saw end become interrupted and are announced once", async ()
     const owns = (jobId: string) => jobId === ids.owned;
     const { rows, errors } = await interruptedTasks(root, session, owns);
     assert.deepEqual(errors, []);
-    assert.deepEqual(rows.map((row) => row.job.id).sort(), [ids.lost, ids.byWorker]);
+    assert.deepEqual(rows.map((row) => row.job.id).toSorted(), [ids.lost, ids.byWorker]);
     // A lost job ends at its last output.
     const saved = readJob(lost);
     assert.equal(saved.state, "interrupted");
     assert.equal(saved.finishedAt, lastOutput.toISOString());
     // Jobs that may still end on their own stay as they are.
-    for (const id of [ids.owned, ids.workerAlive]) {
-      assert.equal(readJob(jobDir(root, session, id)).finishedAt, undefined);
+    for (const jobId of [ids.owned, ids.workerAlive]) {
+      assert.equal(readJob(jobDir(root, session, jobId)).finishedAt, undefined);
     }
 
     for (const row of rows) markNoticeSent(row);
@@ -122,27 +122,29 @@ test("jobs Pi never saw end become interrupted and are announced once", async ()
   });
 });
 
+const at = (second: number) => `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z`;
+
+const fakeJobId = (n: number) => `${n}${n}${n}${n}${n}${n}${n}${n}-0000-4000-8000-000000000000`;
+
 test("running jobs come first, then history from the newest end", async () => {
   await withTempDir("background-order-", async (root) => {
-    const at = (second: number) => `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z`;
-    const id = (n: number) => `${n}${n}${n}${n}${n}${n}${n}${n}-0000-4000-8000-000000000000`;
-    record(root, id(1), {
+    record(root, fakeJobId(1), {
       state: "exited",
       createdAt: at(0),
       finishedAt: at(10),
     });
-    record(root, id(2), {
+    record(root, fakeJobId(2), {
       state: "exited",
       createdAt: at(0),
       finishedAt: at(30),
     });
     // A record without an end sorts by when it was created.
-    record(root, id(3), { state: "failed", createdAt: at(20) });
-    record(root, id(4), { state: "running", createdAt: at(0) });
+    record(root, fakeJobId(3), { state: "failed", createdAt: at(20) });
+    record(root, fakeJobId(4), { state: "running", createdAt: at(0) });
     const { rows } = await sessionTasks(root, session);
     assert.deepEqual(
       rows.map((row) => row.job.id),
-      [id(4), id(2), id(3), id(1)],
+      [fakeJobId(4), fakeJobId(2), fakeJobId(3), fakeJobId(1)],
     );
   });
 });

@@ -23,18 +23,27 @@ function question(header: string, labels = ["A", "B"]) {
   };
 }
 
+const withQuestions = (questions: unknown[]) => ({ questions });
+
 test("the schema allows 1 to 4 questions with 2 to 4 options each", () => {
-  const params = (questions: unknown[]) => ({ questions });
-  assert.ok(Value.Check(ParamsSchema, params([question("One")])));
+  assert.ok(Value.Check(ParamsSchema, withQuestions([question("One")])));
   assert.ok(
-    Value.Check(ParamsSchema, params(["A", "B", "C", "D"].map((header) => question(header)))),
+    Value.Check(
+      ParamsSchema,
+      withQuestions(["A", "B", "C", "D"].map((header) => question(header))),
+    ),
   );
-  assert.ok(!Value.Check(ParamsSchema, params([])));
+  assert.ok(!Value.Check(ParamsSchema, withQuestions([])));
   assert.ok(
-    !Value.Check(ParamsSchema, params(["A", "B", "C", "D", "E"].map((header) => question(header)))),
+    !Value.Check(
+      ParamsSchema,
+      withQuestions(["A", "B", "C", "D", "E"].map((header) => question(header))),
+    ),
   );
-  assert.ok(!Value.Check(ParamsSchema, params([question("One", ["A"])])));
-  assert.ok(!Value.Check(ParamsSchema, params([question("One", ["A", "B", "C", "D", "E"])])));
+  assert.ok(!Value.Check(ParamsSchema, withQuestions([question("One", ["A"])])));
+  assert.ok(
+    !Value.Check(ParamsSchema, withQuestions([question("One", ["A", "B", "C", "D", "E"])])),
+  );
 });
 
 test("valid params pass the extra checks", () => {

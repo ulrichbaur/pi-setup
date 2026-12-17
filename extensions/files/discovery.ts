@@ -94,7 +94,7 @@ export async function discoverFiles(
       ...(status ? { status } : {}),
     });
   }
-  return files.sort(
+  return files.toSorted(
     (a, b) =>
       Number(Boolean(b.status)) - Number(Boolean(a.status)) ||
       a.displayPath.localeCompare(b.displayPath),

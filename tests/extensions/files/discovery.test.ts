@@ -139,17 +139,18 @@ test("Git symlink entries retain their own paths and exclude directories and dev
   });
 });
 
+const broken = (stderr: string, code = 128) =>
+  ({
+    exec: async () => ({
+      code,
+      stdout: "",
+      stderr,
+      killed: false,
+      truncated: false,
+    }),
+  }) as Pick<ExtensionAPI, "exec">;
+
 test("Git runtime errors never silently fall back to an incomplete local listing", async () => {
-  const broken = (stderr: string, code = 128) =>
-    ({
-      exec: async () => ({
-        code,
-        stdout: "",
-        stderr,
-        killed: false,
-        truncated: false,
-      }),
-    }) as Pick<ExtensionAPI, "exec">;
   await assert.rejects(
     discoverFiles(broken("permission denied"), "/project"),
     /Git discovery failed.*permission denied/,

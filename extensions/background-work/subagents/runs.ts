@@ -54,7 +54,7 @@ export class RunRegistry {
 
   /** Runs with the newest first. */
   list(): SubagentRun[] {
-    return [...this.runs].reverse();
+    return this.runs.toReversed();
   }
 
   active(sessionId: string): SubagentRun | undefined {

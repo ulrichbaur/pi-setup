@@ -9,6 +9,8 @@ import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import type { SubagentDetails } from "../../../../extensions/background-work/subagents/types.ts";
 import { installFakePiPackage } from "../../../helpers.ts";
 
+function noop(): void {}
+
 // The extension reads its config and resolves the agent directory when it
 // loads, so both are set before the import.
 const agentDir = mkdtempSync(join(tmpdir(), "subagent-index-"));
@@ -80,7 +82,7 @@ function load(locate?: (source: string) => string | undefined) {
     content: Array<{ text: string }>;
     details: { runId: string; status: string };
   }>;
-  let delivered = () => {};
+  let delivered = noop;
   const arrived = new Promise<void>((resolve) => {
     delivered = resolve;
   });
@@ -326,7 +328,7 @@ test(
           { agent: "implementer", task: "fix b", scope: ["src/b"] },
         ],
       });
-      const scopes = registry.list().map((run) => run.result.scope);
+      const scopes = registry.list().map((subagent) => subagent.result.scope);
       assert.deepEqual(
         scopes.map((scope) => scope?.map((path) => relative(process.cwd(), path))),
         [["src/b"], ["src/a"]],
@@ -681,7 +683,9 @@ test("results of a shut-down session are never delivered", async () => {
   const { run, sent, handlers, registry } = load();
   await run({ agent: "scout", task: "look around" });
   handlers.session_shutdown();
-  await until(() => registry.list().every((run) => run.result.progress.status === "stopped"));
+  await until(() =>
+    registry.list().every((subagent) => subagent.result.progress.status === "stopped"),
+  );
   // Delivery follows in the same promise chain, before the next macrotask.
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(sent.length, 0);
@@ -720,13 +724,14 @@ test("background and foreground runs share one concurrency limit", async () => {
     assert.equal(second.result.progress.error, "Stopped by the user");
   } finally {
     // A failed assertion must not leave hanging children behind.
-    for (const run of registry.list()) registry.stop(run);
+    for (const subagent of registry.list()) registry.stop(subagent);
     await until(() =>
       registry
         .list()
         .every(
-          (run) =>
-            run.result.progress.status !== "running" && run.result.progress.status !== "pending",
+          (subagent) =>
+            subagent.result.progress.status !== "running" &&
+            subagent.result.progress.status !== "pending",
         ),
     );
     delete process.env.FAKE_PI_MODE;
@@ -1091,6 +1096,18 @@ test("a session start never restores a run as active", () => {
   assert.equal(registry.active("scout-00000001"), undefined);
 });
 
+const start = (branch: unknown[]) => {
+  const { handlers, sent } = load();
+  handlers.session_start(
+    {},
+    {
+      sessionManager: { getBranch: () => branch },
+      ui: { notify: () => {} },
+    },
+  );
+  return sent;
+};
+
 test("a session start reports interrupted launches once, without a turn", async () => {
   const sessionId = "scout-0000abcd";
   const sessions = join(agentDir, "subagents", "sessions");
@@ -1130,17 +1147,6 @@ test("a session start reports interrupted launches once, without a turn", async 
       },
     },
   };
-  const start = (branch: unknown[]) => {
-    const { handlers, sent } = load();
-    handlers.session_start(
-      {},
-      {
-        sessionManager: { getBranch: () => branch },
-        ui: { notify: () => {} },
-      },
-    );
-    return sent;
-  };
 
   const sent = start([launch, recorded]);
   // The message follows after the handler returns.
@@ -1169,6 +1175,18 @@ test("a session start reports interrupted launches once, without a turn", async 
   assert.equal(again.length, 0);
 });
 
+const near = (actual: number, expected: number) =>
+  assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
+
+const usage = (cost: number) => ({
+  input: 1,
+  output: 1,
+  cacheRead: 0,
+  cacheWrite: 0,
+  cost,
+  turns: 1,
+});
+
 test("the subagent cost total is the newest recorded usage of each run on the branch", async () => {
   const { run, handlers, costs, appended } = load();
   const lastCost = () => {
@@ -1176,16 +1194,6 @@ test("the subagent cost total is the newest recorded usage of each run on the br
     assert.equal(channel, "subagents:cost");
     return data.cost;
   };
-  const near = (actual: number, expected: number) =>
-    assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
-  const usage = (cost: number) => ({
-    input: 1,
-    output: 1,
-    cacheRead: 0,
-    cacheWrite: 0,
-    cost,
-    turns: 1,
-  });
   const recorded = (id: string, cost: number) => ({
     type: "custom",
     customType: USAGE_ENTRY_TYPE,
@@ -1229,7 +1237,7 @@ test("agent files outside the package never load", () => {
     const listed = [...description.matchAll(/(?:Available agents: |\), )([a-z]+) \(/g)].map(
       (match) => match[1],
     );
-    assert.deepEqual(listed.sort(), ["analyst", "implementer", "researcher", "scout"]);
+    assert.deepEqual(listed.toSorted(), ["analyst", "implementer", "researcher", "scout"]);
     assert.doesNotMatch(description, /knows this repo/);
   } finally {
     process.chdir(previous);

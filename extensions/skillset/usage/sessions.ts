@@ -34,7 +34,7 @@ export async function collectSkillUsage(
       result.errors.push({ sessionFile: directory, message: message(error) });
       return;
     }
-    for (const child of children.sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const child of children.toSorted((a, b) => a.name.localeCompare(b.name))) {
       const path = resolve(directory, child.name);
       if (child.isDirectory()) await visit(path);
       else if (child.isFile() && child.name.endsWith(".jsonl")) {
@@ -83,7 +83,7 @@ export async function collectSkillUsage(
   }
   result.events = [...unique.values()]
     .map(({ event }) => event)
-    .sort(
+    .toSorted(
       (a, b) =>
         a.timestamp.localeCompare(b.timestamp) ||
         JSON.stringify(a).localeCompare(JSON.stringify(b)),

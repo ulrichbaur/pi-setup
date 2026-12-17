@@ -67,9 +67,10 @@ test("active work comes first, newest first, then each kind's history", () => {
   assert.equal(sections.active[2].shortId, "a1f03");
 });
 
+const status = (id: string) =>
+  itemStatus(sectionItems(sections).find((item) => item.id === id) ?? assert.fail(id), NOW);
+
 test("both kinds read their status in words, with elapsed time", () => {
-  const status = (id: string) =>
-    itemStatus(sectionItems(sections).find((item) => item.id === id) ?? assert.fail(id), NOW);
   assert.deepEqual(status("analyst-9f8e7d6c"), { text: "Queued", tone: "dim" });
   assert.deepEqual(status("scout-1a2b3c4d"), {
     text: "Running · 2m 0s",
@@ -86,9 +87,10 @@ test("both kinds read their status in words, with elapsed time", () => {
   assert.equal(status(running.job.id).tone, "warning");
 });
 
+const title = (id: string) =>
+  itemTitle(sectionItems(sections).find((item) => item.id === id) ?? assert.fail(id));
+
 test("titles show the label or command, or the task's first line", () => {
-  const title = (id: string) =>
-    itemTitle(sectionItems(sections).find((item) => item.id === id) ?? assert.fail(id));
   assert.equal(title(running.job.id), "Build");
   assert.equal(title(failed.job.id), "npm test");
   assert.equal(title("analyst-9f8e7d6c"), "Review the diff");
@@ -130,8 +132,8 @@ test("completions name each entry's kind, jobs first", () => {
 });
 
 test("stopped and interrupted subagents read as neither success nor failure", () => {
-  const runs = [fakeRun("scout-00000011", "stopped"), fakeRun("scout-00000012", "interrupted")];
-  const [stopped, interrupted] = buildSections(undefined, runs).subagentHistory;
+  const ended = [fakeRun("scout-00000011", "stopped"), fakeRun("scout-00000012", "interrupted")];
+  const [stopped, interrupted] = buildSections(undefined, ended).subagentHistory;
   assert.deepEqual(itemStatus(stopped), {
     text: "Stopped · 0s",
     tone: "muted",
@@ -161,7 +163,7 @@ test("a subagent row shows its session's cost once it has one", () => {
 test("an old result without a session ID leaves no row and no error", () => {
   const old = { ...fakeRun("scout-00000031", "completed").result };
   delete (old as Partial<typeof old>).sessionId;
-  const runs = savedRuns([
+  const saved = savedRuns([
     {
       type: "message",
       message: {
@@ -171,15 +173,15 @@ test("an old result without a session ID leaves no row and no error", () => {
       },
     },
   ]);
-  const sections = buildSections(undefined, sessionRows(runs));
-  assert.deepEqual(sectionItems(sections), []);
-  assert.deepEqual(completions(sections, "s"), []);
+  const savedSections = buildSections(undefined, sessionRows(saved));
+  assert.deepEqual(sectionItems(savedSections), []);
+  assert.deepEqual(completions(savedSections, "s"), []);
 });
 
 test("an old launch and its delivered result show as one finished row", () => {
   const launch = fakeRun("scout-00000041", "pending").result;
   const delivered = fakeRun("scout-00000041", "completed").result;
-  const runs = savedRuns([
+  const saved = savedRuns([
     {
       type: "message",
       message: {
@@ -195,8 +197,8 @@ test("an old launch and its delivered result show as one finished row", () => {
     },
   ]);
   // The registry lists runs newest first.
-  const sections = buildSections(undefined, sessionRows([...runs].reverse()));
-  assert.deepEqual(sections.active, []);
-  assert.equal(sections.subagentHistory.length, 1);
-  assert.match(itemStatus(sections.subagentHistory[0]).text, /^Completed/);
+  const savedSections = buildSections(undefined, sessionRows(saved.toReversed()));
+  assert.deepEqual(savedSections.active, []);
+  assert.equal(savedSections.subagentHistory.length, 1);
+  assert.match(itemStatus(savedSections.subagentHistory[0]).text, /^Completed/);
 });

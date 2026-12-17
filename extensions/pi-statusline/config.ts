@@ -34,7 +34,7 @@ export async function loadConfig(path = CONFIG_PATH): Promise<StatuslineConfig> 
     // A missing config is an intentional, zero-setup state; other failures matter.
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return DEFAULT_CONFIG;
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`${path}: ${message}`);
+    throw new Error(`${path}: ${message}`, { cause: error });
   }
   return parseConfig(raw, path);
 }

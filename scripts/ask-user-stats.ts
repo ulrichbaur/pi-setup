@@ -150,7 +150,7 @@ async function collect(dir: string, since: string | undefined): Promise<Record<F
 
 function distribution(map: Map<number, number>): string {
   return [...map.entries()]
-    .sort(([a], [b]) => a - b)
+    .toSorted(([a], [b]) => a - b)
     .map(([key, value]) => `${key}: ${value}`)
     .join(", ");
 }

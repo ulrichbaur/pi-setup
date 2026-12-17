@@ -49,7 +49,7 @@ export async function sessionTasks(root: string, sessionId: string): Promise<Sna
       (b.job.finishedAt ?? b.job.createdAt).localeCompare(a.job.finishedAt ?? a.job.createdAt) ||
       a.job.id.localeCompare(b.job.id),
   );
-  return { rows, errors: errors.sort() };
+  return { rows, errors: errors.toSorted() };
 }
 
 /** A full job ID or a prefix of one, in lowercase. */

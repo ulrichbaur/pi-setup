@@ -151,10 +151,10 @@ export function computeContextBreakdown(ctx: ExtensionCommandContext): ContextBr
     messageCount += 1;
     if (entry.message.role !== "assistant") continue;
     turnCount += 1;
-    const { usage } = entry.message;
-    cacheRead += usage?.cacheRead ?? 0;
-    cacheWrite += usage?.cacheWrite ?? 0;
-    totalCost += usage?.cost?.total ?? 0;
+    const { usage: messageUsage } = entry.message;
+    cacheRead += messageUsage?.cacheRead ?? 0;
+    cacheWrite += messageUsage?.cacheWrite ?? 0;
+    totalCost += messageUsage?.cost?.total ?? 0;
   }
 
   const estimatedCategories: ContextCategory[] = [];
@@ -166,7 +166,7 @@ export function computeContextBreakdown(ctx: ExtensionCommandContext): ContextBr
   add("assistant", "Assistant text", assistantTokens, "success");
   add("thinking", "Thinking", thinkingTokens, "warning");
 
-  const sortedTools = [...toolTokens.entries()].sort((left, right) => right[1] - left[1]);
+  const sortedTools = [...toolTokens.entries()].toSorted((left, right) => right[1] - left[1]);
   sortedTools.forEach(([name, tokens], index) => {
     add(`tool:${name}`, `Tool: ${name}`, tokens, TOOL_COLORS[index % TOOL_COLORS.length]);
   });
@@ -333,7 +333,7 @@ export function renderContextOverlay(
   }
   const biggestTool = breakdown.categories
     .filter((category) => category.key.startsWith("tool:"))
-    .sort((left, right) => right.tokens - left.tokens)[0];
+    .toSorted((left, right) => right.tokens - left.tokens)[0];
   if (biggestTool && biggestTool.tokens > breakdown.contextWindow * 0.2) {
     const percentage = ((biggestTool.tokens / breakdown.contextWindow) * 100).toFixed(0);
     suggestions.push(

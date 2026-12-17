@@ -20,7 +20,7 @@ async function waitFor(pattern: RegExp): Promise<string> {
   while (Date.now() < deadline) {
     last = screen();
     if (pattern.test(last)) return last;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((done) => setTimeout(done, 100));
   }
   throw new Error(`Timed out waiting for ${pattern}. Screen:\n${last}`);
 }

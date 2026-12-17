@@ -69,7 +69,9 @@ export function buildSections(
   const tasks = (snapshot?.rows ?? []).map((row) => taskItem(row, snapshot as Snapshot));
   const agents = (runs ?? []).map(agentItem);
   return {
-    active: [...tasks, ...agents].filter(itemActive).sort((a, b) => startTime(b) - startTime(a)),
+    active: [...tasks, ...agents]
+      .filter(itemActive)
+      .toSorted((a, b) => startTime(b) - startTime(a)),
     shellHistory: tasks.filter((item) => !itemActive(item)),
     subagentHistory: agents.filter((item) => !itemActive(item)),
   };

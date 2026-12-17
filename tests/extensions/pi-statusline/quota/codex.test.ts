@@ -141,12 +141,13 @@ test("Codex labels model-specific windows by their actual duration", () => {
   assert.equal(result?.windows[0].label, "7d");
 });
 
+const resetsAt = (reset_at: number) =>
+  normalizeCodexUsage({
+    rate_limit: { primary_window: { used_percent: 10, reset_at } },
+  })?.windows[0].resetsAt?.toISOString();
+
 test("Codex reset times count the same in epoch seconds or milliseconds", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_700_000_000_000 });
-  const resetsAt = (reset_at: number) =>
-    normalizeCodexUsage({
-      rate_limit: { primary_window: { used_percent: 10, reset_at } },
-    })?.windows[0].resetsAt?.toISOString();
   const expected = new Date(1_700_000_600_000).toISOString();
   assert.equal(resetsAt(1_700_000_600), expected);
   assert.equal(resetsAt(1_700_000_600_000), expected);

@@ -155,7 +155,7 @@ test(
         assert.match(await runPi(resumePrompt, "--session", sessionFile), /job output/);
       } finally {
         server.closeAllConnections();
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await new Promise<void>((done) => server.close(() => done()));
       }
     });
   },

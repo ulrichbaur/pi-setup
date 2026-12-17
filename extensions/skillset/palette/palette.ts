@@ -11,7 +11,7 @@ export default function skillPalette(pi: ExtensionAPI): void {
         return;
       }
       // Pi's effective skills after discovery, in stable name order.
-      const skills = [...(ctx.getSystemPromptOptions().skills ?? [])].sort((left, right) =>
+      const skills = (ctx.getSystemPromptOptions().skills ?? []).toSorted((left, right) =>
         left.name.localeCompare(right.name),
       );
       if (skills.length === 0) {

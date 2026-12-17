@@ -34,6 +34,7 @@ export async function exportSkillUsage(
   } catch (error) {
     throw new Error(
       `Could not export skill usage to ${path}: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
     );
   }
 }

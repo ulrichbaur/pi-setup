@@ -86,10 +86,11 @@ test("tool results stay pending until their message arrives", () => {
   assert.equal(transcript.messages.length, 1);
 });
 
+const line = (value: unknown) => `${JSON.stringify(value)}\n`;
+
 test("a transcript loads every shown message of the session file", async () => {
   await withTempDir("subagent-transcript-", (directory) => {
     const path = join(directory, "session.jsonl");
-    const line = (value: unknown) => `${JSON.stringify(value)}\n`;
     const message = (role: string, text: string) =>
       line({ type: "message", message: { role, content: text } });
     writeFileSync(

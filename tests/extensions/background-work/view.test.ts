@@ -17,6 +17,8 @@ import { KEYS, keys } from "./fake-keys.ts";
 import { fakeRun } from "./subagents/fake-run.ts";
 import { record } from "./tasks/fake-jobs.ts";
 
+function noop(): void {}
+
 const theme = {
   fg: (_color: string, text: string) => text,
   bold: (text: string) => text,
@@ -47,7 +49,7 @@ async function setup(root: string, fields: Partial<ViewSources> = {}) {
   };
   const stopped: string[] = [];
   let acceptsStops = true;
-  let changed = () => {};
+  let changed = noop;
   let current = snapshot;
   const jobs = {
     stop: (id: string) => {
@@ -218,7 +220,7 @@ test("a change during a read of the job records leads to one more read", async (
     ],
     errors: [],
   });
-  let changed = () => {};
+  let changed = noop;
   const jobs = {
     stop: () => true,
     subscribe: (listener: () => void) => {

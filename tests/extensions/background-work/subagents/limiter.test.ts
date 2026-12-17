@@ -3,8 +3,10 @@ import { test } from "node:test";
 
 import { Limiter } from "../../../../extensions/background-work/subagents/limiter.ts";
 
+function noop(): void {}
+
 function gate() {
-  let open = () => {};
+  let open = noop;
   const opened = new Promise<void>((resolve) => {
     open = resolve;
   });

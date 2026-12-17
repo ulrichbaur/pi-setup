@@ -27,7 +27,7 @@ test("only the built-in agents load with configured models", () => {
     }),
     installed,
   );
-  assert.deepEqual(agents.map((agent) => agent.name).sort(), [
+  assert.deepEqual(agents.map((agent) => agent.name).toSorted(), [
     "analyst",
     "implementer",
     "researcher",

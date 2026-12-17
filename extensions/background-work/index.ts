@@ -30,6 +30,13 @@ async function registerFeature<T>(
   }
 }
 
+function sectionsOf(view: ViewSources, snapshot: Snapshot | undefined) {
+  return buildSections(
+    snapshot,
+    view.subagents ? sessionRows(view.subagents.registry.list()) : undefined,
+  );
+}
+
 /** Background shell tasks and subagents, shown together by /tasks. */
 export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
   const unavailable: string[] = [];
@@ -50,11 +57,6 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
     ...(subagents && { subagents }),
     unavailable,
   });
-  const sectionsOf = (view: ViewSources, snapshot: Snapshot | undefined) =>
-    buildSections(
-      snapshot,
-      view.subagents ? sessionRows(view.subagents.registry.list()) : undefined,
-    );
 
   async function openView(args: string, ctx: ExtensionContext): Promise<void> {
     if (ctx.mode !== "tui") {

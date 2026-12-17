@@ -19,6 +19,14 @@ import { startFakeModel, text } from "./fake-model.ts";
 const repo = resolve(import.meta.dirname, "../..");
 const hasTmux = spawnSync("tmux", ["-V"]).status === 0;
 
+const frame = (output: string) => {
+  const lines = output.split("\n");
+  const top = lines.findIndex((line) => /╭─+╮/.test(line));
+  const bottom = lines.findIndex((line) => /╰─+╯/.test(line));
+  assert.ok(top >= 0 && bottom > top, output);
+  return [lines[top].match(/╭─+╮/)?.[0], bottom - top + 1];
+};
+
 test(
   "/tasks manages jobs and announces results without interrupting tools",
   {
@@ -209,13 +217,6 @@ test(
         const tail = await screen(/^40 {2}line-40$/m);
         assert.match(tail, /Output \(following\) · lines 29–40 of 40/);
         assert.ok(tail.includes(`Log: …/${owner}/${liveId}/output.log`));
-        const frame = (output: string) => {
-          const lines = output.split("\n");
-          const top = lines.findIndex((line) => /╭─+╮/.test(line));
-          const bottom = lines.findIndex((line) => /╰─+╯/.test(line));
-          assert.ok(top >= 0 && bottom > top, output);
-          return [lines[top].match(/╭─+╮/)?.[0], bottom - top + 1];
-        };
         assert.deepEqual(frame(tail), frame(list));
         assert.equal(frame(tail)[1], 21);
         assert.deepEqual(
@@ -361,7 +362,7 @@ test(
         // Pi dies with the tmux server, and its workers stop the jobs.
         spawnSync("tmux", ["-S", socket, "kill-server"]);
         server.closeAllConnections();
-        await new Promise<void>((resolve) => server.close(() => resolve()));
+        await new Promise<void>((done) => server.close(() => done()));
       }
     });
   },

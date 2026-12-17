@@ -111,7 +111,7 @@ export function resolveTools(
   }
   return {
     extensions: [...extensions],
-    missing: [...missing].map(([source, tools]) => ({ source, tools })),
+    missing: [...missing].map(([source, missingTools]) => ({ source, tools: missingTools })),
   };
 }
 

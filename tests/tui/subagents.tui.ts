@@ -17,11 +17,11 @@ const PI_CLI = join(REPO, "node_modules/@earendil-works/pi-coding-agent/dist/cli
 const hasTmux = spawnSync("tmux", ["-V"]).status === 0;
 
 function deferred<T>() {
-  let resolve!: (value: T) => void;
+  let settle!: (value: T) => void;
   const promise = new Promise<T>((done) => {
-    resolve = done;
+    settle = done;
   });
-  return { promise, resolve };
+  return { promise, resolve: settle };
 }
 
 const busyChild = deferred<Reply>();
@@ -49,7 +49,7 @@ const script: Script = (messages) => {
     return { tool: "ls", args: { path: "." } };
   }
 
-  const scenario = [...users].reverse().find((user) => user.includes("SCENARIO"));
+  const scenario = users.toReversed().find((user) => user.includes("SCENARIO"));
   if (scenario?.includes("resumed")) {
     const told = messages.some((message) =>
       text(message.content).includes("Background subagent interrupted"),
@@ -143,7 +143,7 @@ async function waitFor(pattern: RegExp, timeoutMs = 20_000): Promise<string> {
   while (Date.now() < deadline) {
     last = screen();
     if (pattern.test(last)) return last;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((done) => setTimeout(done, 100));
   }
   throw new Error(`Timed out waiting for ${pattern}. Screen:\n${last}`);
 }
@@ -358,7 +358,7 @@ test(
     press("Escape");
     // The stopped result shows in the chat, but the parent stays idle.
     await waitFor(/^(?![\s\S]*Background work)[\s\S]*Error: Stopped by the user/);
-    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await new Promise((done) => setTimeout(done, 1_000));
     assert.doesNotMatch(screen(), /Parent reacted to the stop/);
   },
 );
@@ -402,18 +402,18 @@ test(
     await waitFor(/Subagents: 1 running/);
     // The child saves its session after its first model reply.
     const sessions = join(agentDir, "subagents", "sessions");
-    const before = new Set(readdirSync(sessions));
+    const existing = new Set(readdirSync(sessions));
     const deadline = Date.now() + 10_000;
-    while (readdirSync(sessions).every((name) => before.has(name))) {
+    while (readdirSync(sessions).every((name) => existing.has(name))) {
       if (Date.now() > deadline) throw new Error("No subagent session saved");
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((done) => setTimeout(done, 100));
     }
 
     press("C-d");
     const closed = Date.now() + 10_000;
     while (spawnSync("tmux", ["-S", socket, "has-session", "-t", "pi"]).status === 0) {
       if (Date.now() > closed) throw new Error("Pi did not exit");
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((done) => setTimeout(done, 100));
     }
 
     startPi("--continue");

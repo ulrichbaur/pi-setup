@@ -48,7 +48,7 @@ test("saved tool results and delivered messages become finished runs", () => {
     { type: "custom_message", customType: "other", details: {} },
   ]);
   assert.deepEqual(
-    runs.map(({ result }) => [result.sessionId, result.progress.status, result.progress.error]),
+    runs.map(({ result: saved }) => [saved.sessionId, saved.progress.status, saved.progress.error]),
     [
       ["scout-00000001", "completed", undefined],
       ["worker-00000003", "interrupted", "Interrupted when its session closed"],
@@ -75,9 +75,9 @@ test("background continuations restore by run ID rather than session ID", () => 
     },
   ]);
   assert.deepEqual(
-    restored.map(({ result, undelivered }) => [
-      resultKey(result),
-      result.progress.status,
+    restored.map(({ result: saved, undelivered }) => [
+      resultKey(saved),
+      saved.progress.status,
       Boolean(undelivered),
     ]),
     [

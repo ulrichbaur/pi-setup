@@ -153,20 +153,21 @@ test("computeContextBreakdown categorizes active context and session stats", () 
   }
 });
 
+const shell = (command: string, output: string, excluded: boolean) =>
+  entry("message", {
+    message: {
+      role: "bashExecution",
+      command,
+      output,
+      exitCode: 0,
+      cancelled: false,
+      truncated: false,
+      timestamp: 0,
+      excludeFromContext: excluded,
+    },
+  });
+
 test("computeContextBreakdown counts `!` shell output but not `!!` output", () => {
-  const shell = (command: string, output: string, excluded: boolean) =>
-    entry("message", {
-      message: {
-        role: "bashExecution",
-        command,
-        output,
-        exitCode: 0,
-        cancelled: false,
-        truncated: false,
-        timestamp: 0,
-        excludeFromContext: excluded,
-      },
-    });
   const contextEntries = [
     // "git diff\n" plus 39 characters is 48 characters, or 12 tokens.
     shell("git diff", "x".repeat(39), false),

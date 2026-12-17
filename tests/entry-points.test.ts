@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 async function collect(pattern: string): Promise<string[]> {
   const files: string[] = [];
   for await (const file of glob(pattern)) files.push(file);
-  return files.sort();
+  return files.toSorted();
 }
 
 test("every extension entry point loads and exports a default function", async () => {

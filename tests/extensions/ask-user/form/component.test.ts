@@ -147,6 +147,13 @@ test("each key press requests a render", () => {
   assert.equal(tui.renders, 2);
 });
 
+const executable = (path: string) => {
+  mkdirSync(join(path, ".."), { recursive: true });
+  writeFileSync(path, "#!/bin/sh\n");
+  chmodSync(path, 0o755);
+  return path;
+};
+
 test(
   "@ completion prefers Pi's own fd, then fd or fdfind on the PATH",
   {
@@ -157,12 +164,6 @@ test(
     const previous = {
       agentDir: process.env.PI_CODING_AGENT_DIR,
       path: process.env.PATH,
-    };
-    const executable = (path: string) => {
-      mkdirSync(join(path, ".."), { recursive: true });
-      writeFileSync(path, "#!/bin/sh\n");
-      chmodSync(path, 0o755);
-      return path;
     };
     try {
       process.env.PI_CODING_AGENT_DIR = join(root, "agent");

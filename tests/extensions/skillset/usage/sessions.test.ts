@@ -54,7 +54,7 @@ test("scans all files, reports malformed files and deduplicates native fork inhe
     const result = await collectSkillUsage(directory);
     assert.equal(result.sessionsAnalyzed, 5);
     const failed = (scan: typeof result) =>
-      scan.errors.map((error) => relative(directory, error.sessionFile)).sort();
+      scan.errors.map((error) => relative(directory, error.sessionFile)).toSorted();
     assert.deepEqual(failed(result), ["bad-header.jsonl", "bad-tail.jsonl", "wrong-header.jsonl"]);
     assert.equal(result.events.length, 4);
     assert.equal(result.events.filter((event) => event.sessionId === "origin").length, 1);
@@ -125,7 +125,7 @@ test("forks count an inherited invocation once, even without their parent file",
     await saveSession(join(directory, "grandchild.jsonl"), "grandchild", [invocation, own], child);
     const { events, errors } = await collectSkillUsage(directory);
     assert.deepEqual(errors, []);
-    assert.deepEqual(events.map((event) => [event.sessionId, event.entryId]).sort(), [
+    assert.deepEqual(events.map((event) => [event.sessionId, event.entryId]).toSorted(), [
       ["a", "stable"],
       ["child", "own"],
       ["root", "stable"],

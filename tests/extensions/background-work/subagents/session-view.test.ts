@@ -139,7 +139,7 @@ test("a continued session stays one row, live while running and whole once finis
         details: { results: [run.result] },
       },
     }));
-    const restored = sessionRows(savedRuns(entries).reverse());
+    const restored = sessionRows(savedRuns(entries).toReversed());
     assert.equal(restored.length, 1);
     assert.equal(restored[0].result.usage.cost, 0.05);
     continuous(transcriptView(restored[0].result, display)!.render(120).join("\n"));

@@ -95,7 +95,7 @@ export function createStatuslineRuntime(
           const quota = truncateToWidth(latestQuotaLine, avail, "");
           if (quota) lines.push(pad + quota);
           const statuses = [...footerData.getExtensionStatuses()]
-            .sort(([a], [b]) => a.localeCompare(b))
+            .toSorted(([a], [b]) => a.localeCompare(b))
             .map(([, text]) => text.replace(/\s+/g, " ").trim())
             .filter(Boolean)
             // Statuses use "·" inside, so a different mark separates them.

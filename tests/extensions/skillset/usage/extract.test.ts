@@ -58,19 +58,20 @@ test("recognized legacy wrapper without identifiable body has a null hash", () =
   assert.deepEqual(extract('<skill name="old" location="/missing">body</skill>'), []);
 });
 
+const run = (content: unknown) =>
+  extractSkillUsageEvents({
+    entries: [
+      {
+        type: "message",
+        timestamp: "2026-01-01",
+        message: { role: "user", content },
+      },
+    ],
+    project: "",
+    sessionId: null,
+  });
+
 test("handles a native text block with images but not prose in another text block", () => {
-  const run = (content: unknown) =>
-    extractSkillUsageEvents({
-      entries: [
-        {
-          type: "message",
-          timestamp: "2026-01-01",
-          message: { role: "user", content },
-        },
-      ],
-      project: "",
-      sessionId: null,
-    });
   assert.equal(run([{ type: "text", text: wrapper }, { type: "image" }]).length, 1);
   assert.equal(
     run([

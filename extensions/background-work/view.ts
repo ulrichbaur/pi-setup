@@ -224,10 +224,10 @@ export class BackgroundView {
     };
     const body: string[] = [];
     let selectedLine = 0;
-    const section = (title: string, sectionItems: Item[]) => {
-      if (!sectionItems.length) return;
+    const section = (title: string, entries: Item[]) => {
+      if (!entries.length) return;
       body.push(this.theme.fg("muted", title));
-      for (const item of sectionItems) {
+      for (const item of entries) {
         const selected = item.key === this.selected;
         if (selected) selectedLine = body.length;
         body.push(this.rowLine(item, widths, selected));

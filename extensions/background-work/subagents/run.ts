@@ -180,7 +180,7 @@ export function namedSkills(names: readonly string[], loaded: readonly NamedSkil
   return names.map((name) => {
     const skill = loaded.find((candidate) => candidate.name === name);
     if (!skill) {
-      const known = loaded.map((candidate) => candidate.name).sort();
+      const known = loaded.map((candidate) => candidate.name).toSorted();
       throw new Error(
         known.length
           ? `Skill ${name} is not loaded. Loaded skills: ${known.join(", ")}`
@@ -202,7 +202,7 @@ export function assertAvailableModel(
     throw new Error(`Model ${model} is not available: no model has credentials in Pi`);
   }
   const options = suggested.filter((name) => availableModels.has(name));
-  const shown = options.length ? options : [...availableModels].sort();
+  const shown = options.length ? options : [...availableModels].toSorted();
   throw new Error(
     `Model ${model} is not available. Use provider/id, for example: ${shown.join(", ")}`,
   );

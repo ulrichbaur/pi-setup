@@ -6,8 +6,8 @@ export const SCOPE_FLAG = "subagent-scope";
 export const EDITING_TOOLS = new Set(["edit", "write"]);
 
 /** Whether `path` is one of the scope's paths or lies below one of them. */
-export function inScope(path: string, scope: readonly string[]): boolean {
-  return scope.some((root) => {
+export function inScope(path: string, paths: readonly string[]): boolean {
+  return paths.some((root) => {
     const rel = relative(root, path);
     return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
   });
