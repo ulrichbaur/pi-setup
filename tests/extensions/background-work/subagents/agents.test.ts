@@ -54,9 +54,8 @@ test("only the built-in agents load with configured models", () => {
   assert.deepEqual(analyst.tools, ["read", "grep", "find", "ls", "bash", "ask_parent"]);
   assert.deepEqual(analyst.tools, scout.tools);
   assert.deepEqual(researcher.tools, ["web_search", "web_fetch", "batch_web_fetch", "ask_parent"]);
-  assert.equal(researcher.extensions.length, 3);
-  assert.deepEqual(researcher.extensions.slice(0, 2), [WEB_SEARCH_DIR, SMART_FETCH_DIR]);
-  assert.match(researcher.extensions[2], /ask-parent\.ts$/u);
+  assert.deepEqual(researcher.extensions.slice(0, -1), [WEB_SEARCH_DIR, SMART_FETCH_DIR]);
+  assert.match(researcher.extensions.at(-1) ?? "", /ask-parent\.ts$/u);
   assert.equal(scout.extensions.length, 1);
   assert.match(scout.extensions[0], /ask-parent\.ts$/u);
   assert.deepEqual(analyst.modelPreferences, ["provider/model"]);

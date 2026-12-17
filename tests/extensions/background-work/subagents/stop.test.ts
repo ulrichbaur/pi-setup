@@ -5,6 +5,8 @@ import { RunRegistry, stoppedBy } from "../../../../extensions/background-work/s
 import { stopTool } from "../../../../extensions/background-work/subagents/stop.ts";
 import { fakeRun } from "./fake-run.ts";
 
+const SHORT_WAIT_MS = 20;
+
 function backgroundRun(runId: string) {
   const run = fakeRun(`scout-${runId}`);
   run.result.runId = runId;
@@ -15,7 +17,7 @@ test("a run that outlasts the wait is reported as still stopping", async () => {
   const registry = new RunRegistry();
   const run = backgroundRun("run-1");
   registry.add(run);
-  const result = await stopTool(registry, 20).execute("stop", {
+  const result = await stopTool(registry, SHORT_WAIT_MS).execute("stop", {
     runId: "run-1",
   });
   assert.equal(stoppedBy(run), "parent");
@@ -65,7 +67,7 @@ test("a session stops its active run", async () => {
   const registry = new RunRegistry();
   const run = backgroundRun("run-4");
   registry.add(run);
-  const result = await stopTool(registry, 20).execute("stop", {
+  const result = await stopTool(registry, SHORT_WAIT_MS).execute("stop", {
     session: run.result.sessionId,
   });
   assert.equal(stoppedBy(run), "parent");

@@ -13,6 +13,12 @@ import {
 import { renderForm, SIDE_BY_SIDE_WIDTH } from "../../../../extensions/ask-user/form/view.ts";
 import { plainTheme, QUESTIONS } from "../fakes.ts";
 
+const TERMINAL_WIDTH = 80;
+const NARROW_WIDTH = 30;
+const MEDIUM_WIDTH = 60;
+const WIDE_WIDTH = 120;
+const LONG_TEXT_CHARS = 200;
+
 const editor = (width: number) => ["─".repeat(width)];
 
 const withPreview = [
@@ -26,7 +32,7 @@ const withPreview = [
 test("a question tab shows tabs, the question, options, and markers", () => {
   const state = createState(QUESTIONS);
   toggleOption(state, 1);
-  const text = renderForm(state, plainTheme, 80, editor).join("\n");
+  const text = renderForm(state, plainTheme, TERMINAL_WIDTH, editor).join("\n");
   assert.match(text, /● Storage {2}│ {2}○ Scope {2}│ {2}Review/u);
   assert.match(text, /Where should the cache live\?/u);
   assert.match(text, /› \[ \] 1\. Memory \(recommended\)/u);
@@ -41,7 +47,7 @@ test("the review tab lists answers and the actions", () => {
   setComment(state, 1, "later");
   nextTab(state);
   nextTab(state);
-  const text = renderForm(state, plainTheme, 80, editor).join("\n");
+  const text = renderForm(state, plainTheme, TERMINAL_WIDTH, editor).join("\n");
   assert.match(text, /Storage: Where should the cache live\?\n {2}Selected: Disk/u);
   assert.match(text, /Scope: .*\n {2}Comment: later/u);
   assert.match(text, /› Submit\n {2}Cancel/u);
@@ -50,7 +56,7 @@ test("the review tab lists answers and the actions", () => {
 test("an unanswered question shows No answer on the review tab", () => {
   const state = createState(QUESTIONS);
   state.tab = QUESTIONS.length;
-  assert.match(renderForm(state, plainTheme, 80, editor).join("\n"), /No answer/u);
+  assert.match(renderForm(state, plainTheme, TERMINAL_WIDTH, editor).join("\n"), /No answer/u);
 });
 
 test("the preview sits beside the options on a wide terminal", () => {
@@ -83,18 +89,18 @@ test("no line is wider than the terminal", () => {
   const long = [
     {
       header: "A very long header that does not fit",
-      question: "word ".repeat(40),
+      question: "word ".repeat(LONG_TEXT_CHARS / "word ".length),
       options: [
         {
-          label: "x".repeat(60),
-          description: "y ".repeat(60),
-          preview: "z".repeat(200),
+          label: "x".repeat(MEDIUM_WIDTH),
+          description: "y ".repeat(WIDE_WIDTH / "y ".length),
+          preview: "z".repeat(LONG_TEXT_CHARS),
         },
         { label: "Short" },
       ],
     },
   ];
-  for (const width of [30, 60, 120]) {
+  for (const width of [NARROW_WIDTH, MEDIUM_WIDTH, WIDE_WIDTH]) {
     const state = createState(long);
     for (const line of renderForm(state, plainTheme, width, editor)) {
       assert.ok(visibleWidth(line) <= width, `${width}: ${line}`);

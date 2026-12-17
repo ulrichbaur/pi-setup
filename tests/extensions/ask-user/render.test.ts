@@ -13,13 +13,16 @@ import {
 } from "../../../extensions/ask-user/render.ts";
 import { plainTheme, QUESTIONS } from "./fakes.ts";
 
+const RENDER_WIDTH = 200;
+
 const fixture = JSON.parse(readFileSync(new URL("pi-ask-call.json", import.meta.url), "utf8"));
 
 function result(text: string, details: unknown): AgentToolResult<unknown> {
   return { content: [{ type: "text", text }], details };
 }
 
-const draw = (component: unknown) => (component as Text).render(200).map((line) => line.trimEnd());
+const draw = (component: unknown) =>
+  (component as Text).render(RENDER_WIDTH).map((line) => line.trimEnd());
 
 test("a current call lists its headers and questions", () => {
   assert.deepEqual(callLines({ questions: QUESTIONS }, plainTheme), [

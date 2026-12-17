@@ -24,6 +24,9 @@ import { record, session } from "./fake-jobs.ts";
 const id = "00112233-4455-6677-8899-aabbccddeeff";
 const owner = "10112233-4455-6677-8899-aabbccddeeff";
 const otherSession = "20112233-4455-6677-8899-aabbccddeeff";
+const WORDS_PER_LOG_LINE = 14;
+const FAILED_CREATED_SECOND = 20;
+const LAST_FINISHED_SECOND = 30;
 
 test("a session lists only its own jobs", async () => {
   await withTempDir("background-session-", async (root) => {
@@ -53,7 +56,10 @@ test("a session lists only its own jobs", async () => {
 
 test("large logs can be paged backward and forward, and terminal controls are stripped", async () => {
   await withTempDir("background-output-", async (dir) => {
-    const lines = Array.from({ length: 2000 }, (_, i) => `${i}: ${"output".repeat(14)}`);
+    const lines = Array.from(
+      { length: 2000 },
+      (_, i) => `${i}: ${"output".repeat(WORDS_PER_LOG_LINE)}`,
+    );
     await writeFile(join(dir, "output.log"), `${lines.join("\n")}\n`);
     const index = new LogLineIndex();
     const tail = await readLogPage(dir, undefined, index);
@@ -68,11 +74,12 @@ test("large logs can be paged backward and forward, and terminal controls are st
     assert.deepEqual(forward, tail);
     await appendFile(join(dir, "output.log"), "partial");
     const page = await readLogPage(dir, undefined, index);
-    assert.equal(page.totalLines, 2001);
+    assert.equal(page.totalLines, lines.length + 1);
     await appendFile(join(dir, "output.log"), " line\n\n");
     const grown = await readLogPage(dir, undefined, index);
-    assert.equal(grown.totalLines, 2002);
-    assert.deepEqual(grown.lines.slice(-2), ["partial line", ""]);
+    const appended = ["partial line", ""];
+    assert.equal(grown.totalLines, lines.length + appended.length);
+    assert.deepEqual(grown.lines.slice(-appended.length), appended);
     assert.equal(terminalText("\u001B[31mred\u001B[0m\ttext\r\u0007"), "red    text");
   });
 });
@@ -128,27 +135,28 @@ test("jobs Pi never saw end become interrupted and are announced once", async ()
 
 const at = (second: number) => `2026-01-01T00:00:${String(second).padStart(2, "0")}.000Z`;
 
-const fakeJobId = (n: number) => `${n}${n}${n}${n}${n}${n}${n}${n}-0000-4000-8000-000000000000`;
+const fakeJobId = (digit: string) =>
+  `${digit}${digit}${digit}${digit}${digit}${digit}${digit}${digit}-0000-4000-8000-000000000000`;
 
 test("running jobs come first, then history from the newest end", async () => {
   await withTempDir("background-order-", async (root) => {
-    record(root, fakeJobId(1), {
+    record(root, fakeJobId("1"), {
       state: "exited",
       createdAt: at(0),
       finishedAt: at(10),
     });
-    record(root, fakeJobId(2), {
+    record(root, fakeJobId("2"), {
       state: "exited",
       createdAt: at(0),
-      finishedAt: at(30),
+      finishedAt: at(LAST_FINISHED_SECOND),
     });
     // A record without an end sorts by when it was created.
-    record(root, fakeJobId(3), { state: "failed", createdAt: at(20) });
-    record(root, fakeJobId(4), { state: "running", createdAt: at(0) });
+    record(root, fakeJobId("3"), { state: "failed", createdAt: at(FAILED_CREATED_SECOND) });
+    record(root, fakeJobId("4"), { state: "running", createdAt: at(0) });
     const { rows } = await sessionTasks(root, session);
     assert.deepEqual(
       rows.map((row) => row.job.id),
-      [fakeJobId(4), fakeJobId(2), fakeJobId(3), fakeJobId(1)],
+      [fakeJobId("4"), fakeJobId("2"), fakeJobId("3"), fakeJobId("1")],
     );
   });
 });

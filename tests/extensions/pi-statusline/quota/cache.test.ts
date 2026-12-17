@@ -13,6 +13,7 @@ const quota = (overrides: Partial<QuotaStatus> = {}): QuotaStatus => ({
 });
 
 test("quota cache reuses fresh values and deduplicates concurrent requests", async () => {
+  const ttlOkMs = 100;
   let now = 1000;
   let calls = 0;
   let release: ((status: QuotaStatus) => void) | undefined;
@@ -24,7 +25,7 @@ test("quota cache reuses fresh values and deduplicates concurrent requests", asy
       return pending;
     },
   };
-  const cached = withQuotaCache(adapter, { now: () => now, ttlOkMs: 100 });
+  const cached = withQuotaCache(adapter, { now: () => now, ttlOkMs });
 
   const first = cached.getQuota({});
   const second = cached.getQuota({});
@@ -33,12 +34,13 @@ test("quota cache reuses fresh values and deduplicates concurrent requests", asy
   release(quota());
   assert.equal(await first, await second);
 
-  now = 1050;
+  now += ttlOkMs / 2;
   await cached.getQuota({});
   assert.equal(calls, 1);
 });
 
 test("quota cache serves stale data after repeated failures and recovers", async () => {
+  const staleFailureLimit = 3;
   let now = 1;
   let fail = false;
   let calls = 0;
@@ -56,22 +58,23 @@ test("quota cache serves stale data after repeated failures and recovers", async
     now: () => now,
     ttlOkMs: 1,
     ttlRetryMs: 1,
-    staleFailureLimit: 3,
+    staleFailureLimit,
   });
 
   await cached.getQuota({});
   fail = true;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= staleFailureLimit; attempt++) {
     now += 2;
     // oxlint-disable-next-line no-await-in-loop -- Each attempt sees the clock and failures of the one before.
     const result = await cached.getQuota({});
-    assert.equal(result?.stale, attempt === 3 ? true : undefined);
+    assert.equal(result?.stale, attempt === staleFailureLimit ? true : undefined);
   }
   fail = false;
   now += 2;
   const recovered = await cached.getQuota({});
   assert.equal(recovered?.stale, undefined);
-  assert.equal(calls, 5);
+  // The first reading, each failed attempt, and the recovery.
+  assert.equal(calls, 1 + staleFailureLimit + 1);
 });
 
 test("quota cache reports a source that never answered", async () => {
@@ -146,7 +149,7 @@ test("quota cache aborts a hung request so later refreshes can run", async () =>
 
   const status = await cached.getQuota({});
   assert.match(status?.error ?? "", /^codex: .*timeout/iu);
-  now = 3;
+  now += 2;
   await cached.getQuota({});
   assert.equal(calls, 2);
 });
@@ -168,6 +171,8 @@ test("quota cache forwards Pi's abort signal to the adapter", async () => {
 });
 
 test("quota cache retries a failed source sooner than it refreshes a good one", async () => {
+  const ttlOkMs = 100;
+  const ttlRetryMs = 10;
   let now = 1000;
   let fail = false;
   let calls = 0;
@@ -182,16 +187,17 @@ test("quota cache retries a failed source sooner than it refreshes a good one", 
         return quota();
       },
     },
-    { now: () => now, ttlOkMs: 100, ttlRetryMs: 10, staleFailureLimit: 3 },
+    { now: () => now, ttlOkMs, ttlRetryMs, staleFailureLimit: 3 },
   );
   await cached.getQuota({});
-  now += 20;
+  now += 2 * ttlRetryMs;
   await cached.getQuota({});
   assert.equal(calls, 1, "a good reading waits for ttlOkMs");
   fail = true;
-  now += 100;
+  now += ttlOkMs;
   await cached.getQuota({});
-  now += 20;
+  now += 2 * ttlRetryMs;
   await cached.getQuota({});
-  assert.equal(calls, 3, "a failure retries after ttlRetryMs");
+  const expectedCalls = 3;
+  assert.equal(calls, expectedCalls, "a failure retries after ttlRetryMs");
 });

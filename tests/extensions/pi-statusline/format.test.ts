@@ -8,6 +8,12 @@ import {
   type StatuslineStyles,
 } from "../../../extensions/pi-statusline/format.ts";
 import type { QuotaStatus } from "../../../extensions/pi-statusline/quota/types.ts";
+import {
+  MS_PER_SECOND,
+  SECONDS_PER_DAY,
+  SECONDS_PER_HOUR,
+  SECONDS_PER_MINUTE,
+} from "../../../lib/units.ts";
 
 const same = (text: string) => text;
 const plain: StatuslineStyles = {
@@ -75,7 +81,8 @@ test("formats quota windows, stale data, and errors", () => {
   assert.equal(formatQuotaLine({ quota: quota({ windows: [] }) }, plain), "");
 });
 
-const line = (seconds: number) =>
+/** The quota line of a window that resets after the given time from now. */
+const line = ({ days = 0, hours = 0, minutes = 0, seconds = 0 }) =>
   formatQuotaLine(
     {
       quota: quota({
@@ -84,7 +91,13 @@ const line = (seconds: number) =>
             label: "5h",
             percentRemaining: 50,
             precision: 0,
-            resetsAt: new Date(seconds * 1000),
+            resetsAt: new Date(
+              (days * SECONDS_PER_DAY +
+                hours * SECONDS_PER_HOUR +
+                minutes * SECONDS_PER_MINUTE +
+                seconds) *
+                MS_PER_SECOND,
+            ),
           },
         ],
       }),
@@ -94,9 +107,9 @@ const line = (seconds: number) =>
 
 test("reset countdowns show the two largest units, and 0s once passed", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 0 });
-  assert.equal(line(2 * 86_400 + 3 * 3600 + 59), "5h: 50% ↺ 2d3h");
-  assert.equal(line(4 * 3600 + 5 * 60 + 7), "5h: 50% ↺ 4h5m");
-  assert.equal(line(6 * 60 + 30), "5h: 50% ↺ 6m");
-  assert.equal(line(42), "5h: 50% ↺ 42s");
-  assert.equal(line(-30), "5h: 50% ↺ 0s");
+  assert.equal(line({ days: 2, hours: 3, seconds: 59 }), "5h: 50% ↺ 2d3h");
+  assert.equal(line({ hours: 4, minutes: 5, seconds: 7 }), "5h: 50% ↺ 4h5m");
+  assert.equal(line({ minutes: 6, seconds: 30 }), "5h: 50% ↺ 6m");
+  assert.equal(line({ seconds: 42 }), "5h: 50% ↺ 42s");
+  assert.equal(line({ seconds: -30 }), "5h: 50% ↺ 0s");
 });

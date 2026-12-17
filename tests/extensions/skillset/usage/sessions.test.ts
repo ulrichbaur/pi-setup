@@ -6,6 +6,8 @@ import { test } from "node:test";
 
 import { collectSkillUsage } from "../../../../extensions/skillset/usage/sessions.ts";
 
+const OWNER_READ_WRITE_EXECUTE = 0o700;
+
 const invocation = {
   type: "message",
   id: "stable",
@@ -52,11 +54,13 @@ test("scans all files, reports malformed files and deduplicates native fork inhe
     await writeFile(join(directory, "bad-tail.jsonl"), `${JSON.stringify({ type: "session" })}\n{`);
     await writeFile(join(directory, "wrong-header.jsonl"), "{}\n");
     const result = await collectSkillUsage(directory);
-    assert.equal(result.sessionsAnalyzed, 5);
+    const analyzedSessions = 5;
+    assert.equal(result.sessionsAnalyzed, analyzedSessions);
     const failed = (scan: typeof result) =>
       scan.errors.map((error) => relative(directory, error.sessionFile)).toSorted();
     assert.deepEqual(failed(result), ["bad-header.jsonl", "bad-tail.jsonl", "wrong-header.jsonl"]);
-    assert.equal(result.events.length, 4);
+    const skillEvents = 4;
+    assert.equal(result.events.length, skillEvents);
     assert.equal(result.events.filter((event) => event.sessionId === "origin").length, 1);
     assert.equal(result.events.filter((event) => event.sessionId === "fork").length, 1);
     assert.equal(result.events.find((event) => event.sessionId === "legacy")?.entryId, null);
@@ -67,7 +71,7 @@ test("scans all files, reports malformed files and deduplicates native fork inhe
       `${original.raw}\n${JSON.stringify({ ...invocation, id: "another" })}`,
     );
     const collected = await collectSkillUsage(directory);
-    assert.equal(collected.events.length, 5);
+    assert.equal(collected.events.length, skillEvents + 1);
     await mkdir(join(directory, "nested"));
     await writeFile(join(directory, "nested", "broken.jsonl"), "null");
     assert.deepEqual(failed(await collectSkillUsage(directory)), [
@@ -155,7 +159,7 @@ test(
       assert.equal(result.errors[0]?.sessionFile, locked);
       assert.match(result.errors[0]?.message ?? "", /^EACCES/u);
     } finally {
-      await chmod(locked, 0o700).catch(() => {});
+      await chmod(locked, OWNER_READ_WRITE_EXECUTE).catch(() => {});
       await rm(directory, { recursive: true, force: true });
     }
   },

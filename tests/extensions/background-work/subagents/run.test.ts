@@ -54,7 +54,7 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
     thinkingLevel: "high",
     sessionArgs: ["--session-dir", "/sessions", "--session-id", "scout-1a2b3c4d"],
   });
-  assert.deepEqual(args.slice(0, 8), [
+  const modeAndSession = [
     "--mode",
     "rpc",
     "--session-dir",
@@ -63,17 +63,8 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
     "scout-1a2b3c4d",
     "--no-skills",
     "--no-extensions",
-  ]);
-  assert.ok(!args.includes("-p"));
-  assert.deepEqual(args.slice(-6), [
-    "--model",
-    "openai/gpt-5",
-    "--thinking",
-    "high",
-    "--append-system-prompt",
-    "/tmp/scout.md",
-  ]);
-  assert.deepEqual(args.slice(8, 16), [
+  ];
+  const resources = [
     "--tools",
     "read,web_search,web_fetch",
     "--extension",
@@ -82,7 +73,17 @@ test("child Pi processes run in RPC mode with the agent's settings", () => {
     "/agent/npm/node_modules/pi-smart-fetch",
     "--skill",
     "/skills/review/SKILL.md",
-  ]);
+  ];
+  const modelAndPrompt = [
+    "--model",
+    "openai/gpt-5",
+    "--thinking",
+    "high",
+    "--append-system-prompt",
+    "/tmp/scout.md",
+  ];
+  assert.deepEqual(args, [...modeAndSession, ...resources, ...modelAndPrompt]);
+  assert.ok(!args.includes("-p"));
   const minimal = {
     tools: [],
     extensions: [],

@@ -4,6 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+const DEFAULT_TIMEOUT_MS = 10_000;
+const DEFAULT_INTERVAL_MS = 25;
+
 export async function withTempDir<T>(
   prefix: string,
   fn: (directory: string) => T | Promise<T>,
@@ -38,8 +41,8 @@ export function installFakePiPackage(agentDir: string, name: string): string {
 export async function waitUntil<T>(
   check: () => T | false | null | undefined,
   {
-    timeoutMs = 10_000,
-    intervalMs = 25,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    intervalMs = DEFAULT_INTERVAL_MS,
     describe = () => "a condition",
   }: { timeoutMs?: number; intervalMs?: number; describe?: () => string } = {},
 ): Promise<T> {

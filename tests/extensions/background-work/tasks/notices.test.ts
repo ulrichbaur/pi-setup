@@ -52,7 +52,8 @@ test("each outcome reads as one sentence with the job's details", () => {
 });
 
 test("a notice ends with the tail of the job's output", () => {
-  assert.deepEqual(noticeText(row({}), "00112", "3 passed\n1 failed").split("\n").slice(3), [
+  const lines = noticeText(row({}), "00112", "3 passed\n1 failed").split("\n");
+  assert.deepEqual(lines.slice(lines.indexOf("End of output:")), [
     "End of output:",
     "3 passed",
     "1 failed",

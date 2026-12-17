@@ -10,6 +10,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { discoverFiles } from "../../../extensions/files/discovery.ts";
 import { withTempDir } from "../../helpers.ts";
 
+const GIT_FATAL_EXIT_CODE = 128;
+
 const execute = promisify(execFile);
 const pi = {
   async exec(command: string, args: string[], options: { cwd: string }) {
@@ -140,7 +142,7 @@ test("Git symlink entries retain their own paths and exclude directories and dev
   });
 });
 
-const broken = (stderr: string, code = 128) =>
+const broken = (stderr: string, code = GIT_FATAL_EXIT_CODE) =>
   ({
     exec: async () => ({
       code,

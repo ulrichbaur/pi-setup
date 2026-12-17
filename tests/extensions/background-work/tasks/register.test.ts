@@ -22,6 +22,7 @@ import { record } from "./fake-jobs.ts";
 const repo = resolve(import.meta.dirname, "../../../..");
 const piCli = join(repo, "node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
 const extension = join(repo, "extensions/background-work/index.ts");
+const NO_NOTICE_WAIT_MS = 200;
 
 test(
   "a job stops with Pi, ends as interrupted, and keeps its log for a resume",
@@ -255,7 +256,7 @@ test("a job end during shutdown reaches neither the closed pi nor its ctx", unix
       command: "exit 0",
     });
     await waitUntil(() => readJob(dir).finishedAt !== undefined);
-    await delay(200);
+    await delay(NO_NOTICE_WAIT_MS);
     assert.deepEqual(sent, []);
   });
 });
@@ -289,7 +290,7 @@ test("a job from another session is not announced in this one", unix, async () =
       command: "echo ours",
     });
     await waitUntil(() => sent.length === 1);
-    await delay(200);
+    await delay(NO_NOTICE_WAIT_MS);
     assert.equal(sent.length, 1);
     assert.match(
       String(((sent[0] ?? assert.fail("nothing sent"))[0] as { content: string }).content),
@@ -324,7 +325,7 @@ test("interrupted jobs are announced once, without starting a turn", unix, async
     );
     assert.deepEqual(options, { deliverAs: "steer", triggerTurn: false });
     start();
-    await delay(200);
+    await delay(NO_NOTICE_WAIT_MS);
     assert.equal(sent.length, 1);
   });
 });

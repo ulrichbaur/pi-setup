@@ -24,6 +24,7 @@ const MODES = [
 const STREAMED = "unfinished answer";
 const LINGER_MS = 1200;
 const LONG_LINES = 2500;
+const CRASH_EXIT_CODE = 3;
 
 // Tests that start the fake pass the mode as the first argument. The
 // extension starts it like Pi, with Pi's arguments; then FAKE_PI_MODE
@@ -83,7 +84,7 @@ const splitter = createLineSplitter((line) => {
   }
   if (mode === "crash") {
     process.stderr.write("boom\n");
-    process.exit(3);
+    process.exit(CRASH_EXIT_CODE);
   }
   send({
     id: record.id,
@@ -98,7 +99,7 @@ const splitter = createLineSplitter((line) => {
   if (mode === "exit-mid-run") {
     // Exit only once the accepted prompt has reached the parent.
     process.stderr.write("boom\n");
-    process.stdout.write("", () => process.exit(3));
+    process.stdout.write("", () => process.exit(CRASH_EXIT_CODE));
     return;
   }
   if (mode.startsWith("partial")) {

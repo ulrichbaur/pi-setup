@@ -9,6 +9,9 @@ import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 import type { SubagentDetails } from "../../../../extensions/background-work/subagents/types.ts";
 import { installFakePiPackage, waitUntil } from "../../../helpers.ts";
 
+const WIDTH = 80;
+const COST_TOLERANCE = 1e-12;
+
 function noop(): void {}
 
 // The extension reads its config and resolves the agent directory when it
@@ -242,7 +245,7 @@ test("a background run returns at once and delivers its result later", async () 
     invalidate: () => {},
     hideThinking: false,
   })
-    .render(80)
+    .render(WIDTH)
     .map((line) => line.trim());
   assert.match(row[0], /^⇢ scout scout-[0-9a-f]{8} started in the background$/u);
   assert.deepEqual(row.slice(1), ["Task: look around", "Follow it with /tasks."]);
@@ -834,7 +837,7 @@ test("a saved result without a session ID renders as plain text", () => {
     theme,
     { invalidate: () => {} },
   )
-    .render(80)
+    .render(WIDTH)
     .map((line) => line.trim());
   assert.deepEqual(lines, ["Old answer"]);
 });
@@ -856,7 +859,8 @@ test(
       const reported = costs.length;
       // The child still reports a notification and a cost while it stops.
       await waitUntil(() => live.result.progress.status === "stopped");
-      assert.equal(live.result.usage.cost, 0.01);
+      const stoppingCost = 0.01;
+      assert.equal(live.result.usage.cost, stoppingCost);
       assert.deepEqual(notices, []);
       assert.equal(costs.length, reported);
       assert.deepEqual(appended, []);
@@ -899,7 +903,8 @@ test(
       });
       const [first, second] = started.details.results;
       assert.ok(first.runId && second.runId && first.runId !== second.runId);
-      await new Promise((resolve) => setTimeout(resolve, 120));
+      const pastTimeLimitMs = 120;
+      await new Promise((resolve) => setTimeout(resolve, pastTimeLimitMs));
       const listed = await peek();
       assert.deepEqual(
         listed.details.map((entry) => entry.status),
@@ -914,7 +919,8 @@ test(
       const secondStatus = await peek({ runId: second.runId });
       assert.equal(secondStatus.details[0].status, "running");
       // The budget sends a notice; twice the budget stops the run.
-      await waitUntil(() => sent.length === 3);
+      const expectedMessages = 3;
+      await waitUntil(() => sent.length === expectedMessages);
       assert.equal(sent[1].message.customType, OVERRUN_MESSAGE_TYPE);
       const secondFinal = await peek({ runId: second.runId });
       const [final] = secondFinal.details;
@@ -1156,6 +1162,7 @@ test("a session start reports interrupted launches once, without a turn", async 
     },
   };
   // The run recorded one turn that cost 0.05 before Pi closed.
+  const recordedCost = 0.05;
   const recorded = {
     type: "custom",
     customType: USAGE_ENTRY_TYPE,
@@ -1166,7 +1173,7 @@ test("a session start reports interrupted launches once, without a turn", async 
         output: 1,
         cacheRead: 0,
         cacheWrite: 0,
-        cost: 0.05,
+        cost: recordedCost,
         turns: 1,
       },
     },
@@ -1188,7 +1195,7 @@ test("a session start reports interrupted launches once, without a turn", async 
   const details = message.details as SubagentDetails;
   assert.equal(details.interrupted, true);
   // The report carries the run's recorded cost.
-  assert.equal(details.results[0].usage.cost, 0.05);
+  assert.equal(details.results[0].usage.cost, recordedCost);
 
   // Once the message is saved, the launch has its result.
   const again = start([
@@ -1200,7 +1207,7 @@ test("a session start reports interrupted launches once, without a turn", async 
 });
 
 const near = (actual: number, expected: number) =>
-  assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} != ${expected}`);
+  assert.ok(Math.abs(actual - expected) < COST_TOLERANCE, `${actual} != ${expected}`);
 
 const usage = (cost: number) => ({
   input: 1,
@@ -1223,13 +1230,21 @@ test("the subagent cost total is the newest recorded usage of each run on the br
     customType: USAGE_ENTRY_TYPE,
     data: { id, usage: usage(cost) },
   });
-  const branch: unknown[] = [recorded("a", 0.01), recorded("b", 0.005), recorded("a", 0.02)];
+  const olderCostOfA = 0.01;
+  const costOfB = 0.005;
+  const newerCostOfA = 0.02;
+  const branchTotal = 0.025;
+  const branch: unknown[] = [
+    recorded("a", olderCostOfA),
+    recorded("b", costOfB),
+    recorded("a", newerCostOfA),
+  ];
   const ctx = {
     sessionManager: { getBranch: () => branch },
     ui: { notify: () => {} },
   };
   handlers.session_start({}, ctx);
-  near(lastCost(), 0.025);
+  near(lastCost(), branchTotal);
 
   // A run records its usage after each turn, before its result is saved.
   const result = await run({ agent: "scout", task: "look around" }, "print");
@@ -1239,7 +1254,7 @@ test("the subagent cost total is the newest recorded usage of each run on the br
     id: result.details.results[0].id,
     usage: result.details.results[0].usage,
   });
-  near(lastCost(), 0.025 + result.details.results[0].usage.cost);
+  near(lastCost(), branchTotal + result.details.results[0].usage.cost);
 
   // Another branch has its own runs.
   handlers.session_tree({}, { sessionManager: { getBranch: () => [] } });

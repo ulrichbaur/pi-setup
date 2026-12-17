@@ -3,6 +3,8 @@ import { createServer, type Server } from "node:http";
 // An OpenAI-compatible chat completions endpoint with scripted answers, so
 // real Pi can run in a test without cost or network.
 
+const HTTP_OK = 200;
+
 type Message = {
   role: string;
   content?: unknown;
@@ -53,7 +55,7 @@ export async function startFakeModel(script: Script): Promise<{ server: Server; 
         completion_tokens: 50,
         total_tokens: 1050,
       };
-      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.writeHead(HTTP_OK, { "content-type": "text/event-stream" });
       if ("text" in reply) {
         response.write(chunk({ role: "assistant", content: reply.text }, null));
         response.write(chunk({}, "stop", usage));

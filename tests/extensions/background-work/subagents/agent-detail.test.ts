@@ -31,11 +31,14 @@ function setup() {
   return { run, pane };
 }
 
+/** The output lines that fit beside the header and hints at a height of 10. */
+const OUTPUT_LINES = 8;
+
 test("the pane fits its height and scrolls by pages", () => {
   const { pane } = setup();
   const view = pane.render(100, 10);
-  // A header line and eight lines of output fit with the hints.
-  assert.equal(view.lines.length, 9);
+  // A header line and the output lines fit with the hints.
+  assert.equal(view.lines.length, 1 + OUTPUT_LINES);
   assert.match(view.lines[0], /scout scout-00000001 · running/u);
   assert.equal(view.lines.at(-1), " line 79");
   assert.match(view.hint, /x stop · Esc back/u);
@@ -55,6 +58,6 @@ test("x stops the run and shows a notice; Escape asks to go back", () => {
     error: false,
   });
   // The notice takes a row from the output.
-  assert.equal(view.lines.length, 8);
+  assert.equal(view.lines.length, 1 + OUTPUT_LINES - 1);
   assert.equal(pane.handleInput(KEYS.escape), "back");
 });

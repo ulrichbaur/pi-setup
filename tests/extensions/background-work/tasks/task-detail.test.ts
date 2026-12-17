@@ -13,6 +13,11 @@ import { withTempDir } from "../../../helpers.ts";
 import { keys } from "../fake-keys.ts";
 import { record, session } from "./fake-jobs.ts";
 
+const DISPLAY_ID_CHARS = 5;
+const RENDER_DELAY_MS = 50;
+const PANE_HEIGHT = 19;
+const HEADER_LINES = 4;
+
 const theme = {
   fg: (_color: string, text: string) => text,
   bold: (text: string) => text,
@@ -43,12 +48,12 @@ async function setup(root: string) {
         return true;
       },
       refresh: async () => {},
-      displayId: (id) => id.slice(0, 5),
+      displayId: (id) => id.slice(0, DISPLAY_ID_CHARS),
     },
   );
   const view = async () => {
-    await delay(50);
-    return pane.render(100, 19);
+    await delay(RENDER_DELAY_MS);
+    return pane.render(100, PANE_HEIGHT);
   };
   const type = (text: string) => {
     for (const key of text) {
@@ -62,16 +67,16 @@ test("the pane fits its height and follows the end of the log", async () => {
   await withTempDir("pi-task-detail-", async (root) => {
     const { view } = await setup(root);
     const { lines, hint, notice } = await view();
-    assert.ok(lines.length + 1 <= 19);
+    assert.ok(lines.length + 1 <= PANE_HEIGHT);
     assert.equal(notice, undefined);
-    assert.deepEqual(lines.slice(0, 4), [
+    assert.deepEqual(lines.slice(0, HEADER_LINES), [
       "Build",
       lines[1],
       "Command: make",
       `Log: …/${session}/${ID}/output.log`,
     ]);
     assert.match(lines[1], /^Running · \d+s · Task aaaaa$/u);
-    assert.equal(lines[4], "Output (following) · lines 29–40 of 40");
+    assert.equal(lines[HEADER_LINES], "Output (following) · lines 29–40 of 40");
     assert.equal(lines.at(-1), "40  line-40");
     assert.match(hint, /c full command · w wrap · \/\? search/u);
     assert.match(hint, /x stop · Esc back$/u);
@@ -95,13 +100,13 @@ test("keys expand the command, wrap, search, stop, and go back", async () => {
     pane.handleInput("\r");
     // Search starts at the first visible line, 29.
     const firstMatch = await view();
-    assert.match(firstMatch.lines[4], /Match on line 30$/u);
+    assert.match(firstMatch.lines[HEADER_LINES], /Match on line 30$/u);
     type("n");
     const nextMatch = await view();
-    assert.match(nextMatch.lines[4], /Match on line 31$/u);
+    assert.match(nextMatch.lines[HEADER_LINES], /Match on line 31$/u);
     type("N");
     const previousMatch = await view();
-    assert.match(previousMatch.lines[4], /Match on line 30$/u);
+    assert.match(previousMatch.lines[HEADER_LINES], /Match on line 30$/u);
 
     type("x");
     assert.deepEqual(stops, [ID]);

@@ -9,6 +9,7 @@ import {
 } from "../../../../extensions/background-work/subagents/rpc.ts";
 
 const FAKE_PI = join(import.meta.dirname, "fake-pi.ts");
+const CLEAN_EXIT_GRACE_MS = 5000;
 
 function startFake(mode: string): RpcChild {
   return new RpcChild(process.execPath, [FAKE_PI, mode], process.cwd());
@@ -61,7 +62,8 @@ test("a child that exits mid-command rejects it with its stderr", async () => {
     child.send({ type: "prompt", message: "Task: test" }),
     /Subagent process exited: boom/u,
   );
-  assert.equal(await child.exited, 3);
+  const crashExitCode = 3;
+  assert.equal(await child.exited, crashExitCode);
   await assert.rejects(child.send({ type: "get_state" }), /Subagent process has exited/u);
 });
 
@@ -81,6 +83,6 @@ test("close reports the signal it had to send", async () => {
 
   const polite = startFake("complete");
   await polite.send({ type: "prompt", message: "Task: test" });
-  assert.equal(await polite.close(5000), 0);
+  assert.equal(await polite.close(CLEAN_EXIT_GRACE_MS), 0);
   assert.equal(polite.forcedStop, undefined);
 });

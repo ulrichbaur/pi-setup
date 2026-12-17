@@ -12,10 +12,14 @@ import { RunRegistry } from "../../../extensions/background-work/subagents/runs.
 import type { JobRegistry } from "../../../extensions/background-work/tasks/registry.ts";
 import { readJob } from "../../../extensions/background-work/tasks/runner.ts";
 import { BackgroundView, type ViewSources } from "../../../extensions/background-work/view.ts";
+import { MS_PER_MINUTE } from "../../../lib/units.ts";
 import { withTempDir } from "../../helpers.ts";
 import { KEYS, keys } from "./fake-keys.ts";
 import { fakeRun } from "./subagents/fake-run.ts";
 import { record } from "./tasks/fake-jobs.ts";
+
+const ASYNC_SETTLE_MS = 50;
+const STOP_SETTLE_MS = 20;
 
 function noop(): void {}
 
@@ -31,7 +35,7 @@ async function setup(root: string, fields: Partial<ViewSources> = {}) {
   const live = record(root, JOB, {
     label: "Build",
     // A minute before the subagent, so the subagent is the newest.
-    startedAt: new Date(Date.now() - 60_000).toISOString(),
+    startedAt: new Date(Date.now() - MS_PER_MINUTE).toISOString(),
   });
   writeFileSync(join(live, "output.log"), "compiling\n");
   const past = record(root, PAST, {
@@ -108,14 +112,16 @@ test("the list shows active work, then each kind's history", async () => {
       .split("\n")
       .map((line) => line.replaceAll(/^│ | *│$/gu, "").trimEnd())
       .filter((line) => line && !/^[╭╰]/u.test(line));
-    assert.equal(lines[0], "Background work");
-    assert.equal(lines[1], "Active");
-    assert.match(lines[2], /^> agent {2}scout-1a2b3c4d {2}Running · \ds +task of scout-1a2b3c4d$/u);
-    assert.match(lines[3], /^ {2}task {3}a1f03 +Running · 1m 0s +Build$/u);
-    assert.equal(lines[4], "Shell history");
-    assert.match(lines[5], /^ {2}task {3}c2000 +Failed \(exit 2\) · 14s +true$/u);
-    assert.equal(lines[6], "Subagent history");
-    assert.match(lines[7], /^ {2}agent {2}scout-77aa01bc {2}Completed · 0s/u);
+    const [title, active, agentRow, taskRow, shellHistory, failedRow, subagentHistory, doneRow] =
+      lines;
+    assert.equal(title, "Background work");
+    assert.equal(active, "Active");
+    assert.match(agentRow, /^> agent {2}scout-1a2b3c4d {2}Running · \ds +task of scout-1a2b3c4d$/u);
+    assert.match(taskRow, /^ {2}task {3}a1f03 +Running · 1m 0s +Build$/u);
+    assert.equal(shellHistory, "Shell history");
+    assert.match(failedRow, /^ {2}task {3}c2000 +Failed \(exit 2\) · 14s +true$/u);
+    assert.equal(subagentHistory, "Subagent history");
+    assert.match(doneRow, /^ {2}agent {2}scout-77aa01bc {2}Completed · 0s/u);
     assert.equal(lines.at(-1), "↑↓ select · Enter details · x stop · Esc close");
     view.dispose();
   });
@@ -127,7 +133,7 @@ test("the cursor crosses sections and opens the matching pane", async () => {
     view.handleInput(KEYS.down);
     assert.match(screen(), /> task {3}a1f03/u);
     view.handleInput(KEYS.enter);
-    await delay(50);
+    await delay(ASYNC_SETTLE_MS);
     assert.match(screen(), /Command: true/u);
     assert.match(screen(), /1 {2}compiling/u);
     view.handleInput(KEYS.escape);
@@ -162,7 +168,7 @@ test("a stop the registry refuses shows why", async () => {
     refuseStops();
     view.handleInput(KEYS.down);
     view.handleInput("x");
-    await delay(20);
+    await delay(STOP_SETTLE_MS);
     assert.match(
       screen(),
       /Stop not accepted\. The job has ended or runs in another Pi process\./u,
@@ -176,10 +182,10 @@ test("an open job that disappears returns to the list with a notice", async () =
     const { view, screen, replaceJobs } = await setup(root);
     view.handleInput(KEYS.down);
     view.handleInput(KEYS.enter);
-    await delay(50);
+    await delay(ASYNC_SETTLE_MS);
     assert.match(screen(), /Command: true/u);
     replaceJobs({ rows: [], errors: [] });
-    await delay(50);
+    await delay(ASYNC_SETTLE_MS);
     assert.match(screen(), /Background work/u);
     assert.match(screen(), /The job is no longer available\./u);
     view.dispose();

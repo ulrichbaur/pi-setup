@@ -8,6 +8,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import files from "../../../extensions/files/index.ts";
 import { withTempDir } from "../../helpers.ts";
 
+const SCREEN_WIDTH = 120;
+
 type CommandHandler = (args: string, ctx: unknown) => Promise<void>;
 type ShortcutHandler = (ctx: unknown) => Promise<void>;
 type Build = (
@@ -114,7 +116,7 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
               },
               resolve,
             );
-            assert.match(component.render(120).join("\n"), /0 selected/u);
+            assert.match(component.render(SCREEN_WIDTH).join("\n"), /0 selected/u);
             component.handleInput("tab");
             component.handleInput("down");
             component.handleInput("tab");

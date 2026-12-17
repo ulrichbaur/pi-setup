@@ -147,10 +147,11 @@ test("a second form waits for a message the user wrote", async () => {
   assert.equal(fromUser.isError, undefined);
   assert.equal(forms(), 2);
 
+  const formsBefore = forms();
   emit("input", { source: "rpc", text: "and on" });
   const fromRpc = await run();
   assert.equal(fromRpc.isError, undefined);
-  assert.equal(forms(), 3);
+  assert.equal(forms(), formsBefore + 1);
 });
 
 test("a cancelled form also uses up the message", async () => {

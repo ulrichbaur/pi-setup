@@ -18,6 +18,8 @@ import { waitUntil, withTempDir } from "../../../helpers.ts";
 import { running, session } from "./fake-jobs.ts";
 
 const options = { skip: process.platform === "win32", timeout: 20_000 };
+const END_WAIT_MS = 8000;
+const STOP_GRACE_MS = 300;
 const registryUrl = new URL(
   "../../../../extensions/background-work/tasks/registry.ts",
   import.meta.url,
@@ -35,18 +37,19 @@ function alive(pid: number): boolean {
 test("a job records its output and exit status", options, async () => {
   await withTempDir("pi-bg-registry-", async (root) => {
     const registry = new JobRegistry();
+    const exitCode = 7;
     const changes: string[] = [];
     registry.subscribe((job) => changes.push(job.state));
     const { job, dir } = await registry.start(root, session, {
       cwd: root,
-      command: String.raw`printf 'out\n'; printf 'err\n' >&2; exit 7`,
+      command: String.raw`printf 'out\n'; printf 'err\n' >&2; exit ${exitCode}`,
     });
     assert.equal(job.timeoutMs, DEFAULT_TIMEOUT_MS);
     assert.ok(registry.owns(job.id));
     await waitUntil(() => readJob(dir).finishedAt !== undefined);
     const finished = readJob(dir);
     assert.equal(finished.state, "exited");
-    assert.equal(finished.exitCode, 7);
+    assert.equal(finished.exitCode, exitCode);
     assert.equal(readFileSync(join(dir, "output.log"), "utf8"), "out\nerr\n");
     assert.equal(registry.owns(job.id), false);
     assert.deepEqual(registry.active(), []);
@@ -57,7 +60,9 @@ test("a job records its output and exit status", options, async () => {
 
 test("a stop escalates past a child that ignores SIGTERM", options, async () => {
   await withTempDir("pi-bg-registry-", async (root) => {
-    const registry = new JobRegistry({ stopGraceMs: 300 });
+    const toleranceMs = 50;
+    const outputQuietMs = 150;
+    const registry = new JobRegistry({ stopGraceMs: STOP_GRACE_MS });
     const dir = await running(
       registry,
       root,
@@ -69,14 +74,14 @@ test("a stop escalates past a child that ignores SIGTERM", options, async () => 
     const startedAt = Date.now();
     assert.equal(registry.stop(readJob(dir).id), true);
     assert.equal(readJob(dir).state, "stopping");
-    const job = await registry.waitForEnd(readJob(dir).id, 8000);
+    const job = await registry.waitForEnd(readJob(dir).id, END_WAIT_MS);
     assert.equal(job?.state, "stopped");
     // The child outlasts SIGTERM, so it ends only at the grace period.
-    assert.ok(Date.now() - startedAt >= 250);
+    assert.ok(Date.now() - startedAt >= STOP_GRACE_MS - toleranceMs);
     assert.equal(alive(child), false);
     await delay(100);
     const final = readFileSync(output, "utf8");
-    await delay(150);
+    await delay(outputQuietMs);
     assert.equal(readFileSync(output, "utf8"), final);
   });
 });
@@ -84,13 +89,14 @@ test("a stop escalates past a child that ignores SIGTERM", options, async () => 
 test("a stop ends as soon as the job's processes exit", options, async () => {
   await withTempDir("pi-bg-registry-", async (root) => {
     const registry = new JobRegistry();
+    const promptEndMs = 2000;
     const dir = await running(registry, root, "sleep 30");
     const startedAt = Date.now();
     assert.equal(registry.stop(readJob(dir).id), true);
-    const job = await registry.waitForEnd(readJob(dir).id, 8000);
+    const job = await registry.waitForEnd(readJob(dir).id, END_WAIT_MS);
     assert.equal(job?.state, "stopped");
     assert.equal(job?.signal, "SIGTERM");
-    assert.ok(Date.now() - startedAt < 2000);
+    assert.ok(Date.now() - startedAt < promptEndMs);
   });
 });
 
@@ -116,7 +122,7 @@ test("a timeout is recorded apart from a stop", options, async () => {
       command: "sleep 60",
       timeoutMs: 50,
     });
-    const ended = await registry.waitForEnd(job.id, 8000);
+    const ended = await registry.waitForEnd(job.id, END_WAIT_MS);
     assert.equal(ended?.state, "timed_out");
   });
 });
@@ -185,7 +191,7 @@ test(
       // The handover is taken once.
       assert.notEqual(takeOver(), first);
       second.stop(readJob(dir).id);
-      const ended = await second.waitForEnd(readJob(dir).id, 8000);
+      const ended = await second.waitForEnd(readJob(dir).id, END_WAIT_MS);
       assert.equal(ended?.state, "stopped");
     });
   },
@@ -238,7 +244,7 @@ test("SIGTERM to the worker ends the job, which Pi records", options, async () =
     const { id, workerPid } = readJob(dir);
     assert.ok(workerPid);
     process.kill(workerPid, "SIGTERM");
-    const job = await registry.waitForEnd(id, 8000);
+    const job = await registry.waitForEnd(id, END_WAIT_MS);
     // Pi did not ask for this stop, so the job counts as killed from outside.
     assert.equal(job?.state, "exited");
     assert.equal(job?.signal, "SIGTERM");
@@ -288,7 +294,7 @@ test("a worker that dies on its own fails the job", options, async () => {
     const dir = await running(registry, root, "sleep 2");
     const { id, workerPid } = readJob(dir);
     process.kill(workerPid as number, "SIGKILL");
-    const job = await registry.waitForEnd(id, 8000);
+    const job = await registry.waitForEnd(id, END_WAIT_MS);
     assert.equal(job?.state, "failed");
     assert.equal(job?.error, "The job worker ended unexpectedly (SIGKILL)");
     assert.equal(readJob(dir).state, "failed");
@@ -303,7 +309,7 @@ test("a worker that dies during a stop says the job may still run", options, asy
     const { id, workerPid } = readJob(dir);
     assert.equal(registry.stop(id), true);
     process.kill(workerPid as number, "SIGKILL");
-    const job = await registry.waitForEnd(id, 8000);
+    const job = await registry.waitForEnd(id, END_WAIT_MS);
     assert.equal(job?.state, "failed");
     assert.match(job?.error ?? "", /ended while stopping the job \(SIGKILL\)/u);
     assert.match(job?.error ?? "", /Some of its processes may still run\./u);

@@ -65,7 +65,7 @@ test("active work comes first, newest first, then each kind's history", () => {
   assert.deepEqual(ids(sections.active), ["analyst-9f8e7d6c", "scout-1a2b3c4d", running.job.id]);
   assert.deepEqual(ids(sections.shellHistory), [failed.job.id]);
   assert.deepEqual(ids(sections.subagentHistory), ["scout-77aa01bc"]);
-  assert.equal(sectionItems(sections).length, 5);
+  assert.equal(sectionItems(sections).length, snapshot.rows.length + runs.length);
   assert.equal(sections.active[2].shortId, "a1f03");
 });
 

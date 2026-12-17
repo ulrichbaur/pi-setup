@@ -9,6 +9,9 @@ import {
   createStatusSnapshot,
 } from "../../../extensions/pi-statusline/statusline.ts";
 
+const TICK_MS = 30_000;
+const FOOTER_WIDTH = 200;
+
 const quota = (overrides: Partial<QuotaStatus> = {}): QuotaStatus => ({
   windows: [{ label: "5h", percentRemaining: 75, precision: 0 }],
   ...overrides,
@@ -23,6 +26,12 @@ const assistant = (cost: number, input: number, cacheRead: number, cacheWrite = 
 });
 
 test("snapshot derives context, token totals, cost, and latest cache-hit rate", () => {
+  const firstCost = 0.1;
+  const firstInput = 80;
+  const firstCacheRead = 20;
+  const latestCost = 0.2;
+  const latestInput = 25;
+  const latestCacheRead = 75;
   const ctx = {
     model: { provider: "codex", id: "gpt", contextWindow: 200_000 },
     getContextUsage: () => ({
@@ -32,9 +41,9 @@ test("snapshot derives context, token totals, cost, and latest cache-hit rate", 
     }),
     sessionManager: {
       getBranch: () => [
-        assistant(0.1, 80, 20),
+        assistant(firstCost, firstInput, firstCacheRead),
         { type: "message", message: { role: "user" } },
-        assistant(0.2, 25, 75),
+        assistant(latestCost, latestInput, latestCacheRead),
       ],
     },
   } as unknown as ExtensionContext;
@@ -44,10 +53,11 @@ test("snapshot derives context, token totals, cost, and latest cache-hit rate", 
     ctx,
   );
   assert.deepEqual(snapshot.context, { tokens: 10_000, maxTokens: 200_000 });
-  assert.equal(snapshot.inputTokens, 105);
+  assert.equal(snapshot.inputTokens, firstInput + latestInput);
   assert.equal(snapshot.outputTokens, 0);
-  assert.ok(Math.abs((snapshot.sessionCost ?? 0) - 0.3) < Number.EPSILON);
-  assert.equal(snapshot.cacheHitRate, 75);
+  const expectedCost = 0.3;
+  assert.ok(Math.abs((snapshot.sessionCost ?? 0) - expectedCost) < Number.EPSILON);
+  assert.equal(snapshot.cacheHitRate, (latestCacheRead / (latestInput + latestCacheRead)) * 100);
 });
 
 test("statusline installs one footer, rerenders, and restores it on shutdown", async () => {
@@ -138,6 +148,8 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 test("statusline redraws while idle and refreshes once a window resets", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 0 });
+  // Each reading's window resets halfway between two ticks.
+  const resetAfterMs = TICK_MS + TICK_MS / 2;
   const footerCalls: unknown[] = [];
   let renders = 0;
   let calls = 0;
@@ -150,7 +162,7 @@ test("statusline redraws while idle and refreshes once a window resets", async (
           {
             label: "5h",
             percentRemaining: 75,
-            resetsAt: new Date(Date.now() + 45_000),
+            resetsAt: new Date(Date.now() + resetAfterMs),
           },
         ],
       });
@@ -171,24 +183,24 @@ test("statusline redraws while idle and refreshes once a window resets", async (
   );
 
   // 30 s: the reset at 45 s has not passed, so the tick only redraws.
-  t.mock.timers.tick(30_000);
+  t.mock.timers.tick(TICK_MS);
   await flush();
   assert.equal(renders, 1);
   assert.equal(calls, 1);
 
   // 60 s: the reset has passed, so the tick refreshes once.
-  t.mock.timers.tick(30_000);
+  t.mock.timers.tick(TICK_MS);
   await flush();
   assert.equal(calls, 2);
 
   // 90 s: the refreshed window resets at 105 s, so no further refresh.
-  t.mock.timers.tick(30_000);
+  t.mock.timers.tick(TICK_MS);
   await flush();
   assert.equal(calls, 2);
 
   runtime.dispose(ctx);
   const rendersAfterDispose = renders;
-  t.mock.timers.tick(60_000);
+  t.mock.timers.tick(2 * TICK_MS);
   assert.equal(renders, rendersAfterDispose);
 });
 
@@ -255,7 +267,7 @@ function footerText(footerCalls: unknown[]): string {
       getExtensionStatuses: () => new Map(),
     },
   )
-    .render(200)
+    .render(FOOTER_WIDTH)
     .join("\n");
 }
 
@@ -386,7 +398,8 @@ test("a reported subagent cost survives later updates and redraws", async () => 
     },
   );
 
-  runtime.setSubagentCost(0.045);
+  const subagentCost = 0.045;
+  runtime.setSubagentCost(subagentCost);
   assert.equal(renders, 1);
   assert.match(component.render(100)[1], /sub \$0\.045/u);
   await runtime.update(ctx);

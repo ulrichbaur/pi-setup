@@ -18,6 +18,10 @@ import { startFakeModel, text } from "./fake-model.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
 const hasTmux = spawnSync("tmux", ["-V"]).status === 0;
+// Wider than the 120-column window, so the line wraps.
+const WRAPPING_LINE_WORDS = 25;
+const SHORT_PREFIX_CHARS = 5;
+const NO_WAKE_WAIT_MS = 300;
 
 const frame = (output: string) => {
   const lines = output.split("\n");
@@ -142,7 +146,7 @@ test(
       });
       writeFileSync(
         join(pastDir, "output.log"),
-        `past output\n${"long ".repeat(25)}wrapped tail\n`,
+        `past output\n${"long ".repeat(WRAPPING_LINE_WORDS)}wrapped tail\n`,
       );
       const tmux = (...args: string[]) =>
         execFileSync("tmux", ["-S", socket, ...args], { encoding: "utf8" });
@@ -228,10 +232,15 @@ test(
         assert.match(tail, /Output \(following\) · lines 29–40 of 40/u);
         assert.ok(tail.includes(`Log: …/${owner}/${liveId}/output.log`));
         assert.deepEqual(frame(tail), frame(list));
-        assert.equal(frame(tail)[1], 21);
+        const viewRows = 21;
+        const firstFollowedLine = 29;
+        assert.equal(frame(tail)[1], viewRows);
         assert.deepEqual(
           tail.match(/^\d+ {2}line-\d+$/gmu),
-          Array.from({ length: 12 }, (_, i) => `${i + 29}  line-${i + 29}`),
+          Array.from(
+            { length: 12 },
+            (_, i) => `${i + firstFollowedLine}  line-${i + firstFollowedLine}`,
+          ),
         );
         press("u");
         await screen(/Output \(paused\) · lines 17–28 of 40/u);
@@ -332,15 +341,17 @@ test(
 
         command("Start the idle case");
         await screen(/Idle case started/u);
-        assert.equal(modelCalls, 4);
+        const callsAfterIdleStart = 4;
+        assert.equal(modelCalls, callsAfterIdleStart);
         writeFileSync(join(project, "idle-go"), "");
         await screen(/Completion woke the idle agent/u);
-        assert.equal(modelCalls, 5);
+        const callsAfterIdleWake = 5;
+        assert.equal(modelCalls, callsAfterIdleWake);
         await screen(/Background task \(Idle case\) completed · exit 0\./u);
 
         // A second job with the same short prefix makes the prefix ambiguous.
         record("00112233-5455-6677-8899-aabbccddeeff", { label: "Other job" });
-        tmux("send-keys", "-t", "tasks", "-l", `/tasks ${pastId.slice(0, 5)}`);
+        tmux("send-keys", "-t", "tasks", "-l", `/tasks ${pastId.slice(0, SHORT_PREFIX_CHARS)}`);
         await screen(/00112233-4\s+task · Failed \(exit 2\)[^\n]*Past job/u);
         // Escape and Enter in one write arrive as Alt+Enter, so wait for the
         // menu to close before submitting.
@@ -359,7 +370,8 @@ test(
         command("Start the steer case");
         await screen(/Steer case started/u);
         const steerDir = jobDir(store, owner, started["Steer case"]);
-        assert.equal(modelCalls, 7);
+        const callsAfterSteerStart = 7;
+        assert.equal(modelCalls, callsAfterSteerStart);
         command("Run the foreground check");
         await waitUntil(() => existsSync(join(project, "tool-started")), {
           timeoutMs: 5000,
@@ -374,11 +386,13 @@ test(
           describe: () => "the steer case to end",
         });
         assert.equal(readJob(steerDir).state, "exited");
-        await delay(300);
-        assert.equal(modelCalls, 8);
+        await delay(NO_WAKE_WAIT_MS);
+        const callsDuringForegroundTool = 8;
+        assert.equal(modelCalls, callsDuringForegroundTool);
         writeFileSync(join(project, "tool-release"), "");
         await screen(/Steering arrived after the tool finished/u);
-        assert.equal(modelCalls, 9);
+        const callsAfterSteer = 9;
+        assert.equal(modelCalls, callsAfterSteer);
       } finally {
         // Pi dies with the tmux server, and its workers stop the jobs.
         spawnSync("tmux", ["-S", socket, "kill-server"]);

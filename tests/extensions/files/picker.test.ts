@@ -72,7 +72,10 @@ async function pick(
   );
 }
 
-const screen = (component: PickerComponent) => component.render(120).join("\n");
+const SCREEN_WIDTH = 120;
+const NARROW_WIDTH = 28;
+
+const screen = (component: PickerComponent) => component.render(SCREEN_WIDTH).join("\n");
 
 test("toggles multiple checkboxes without closing and preserves hidden selections across filtering", async () => {
   const selected = await pick((component, done) => {
@@ -84,7 +87,8 @@ test("toggles multiple checkboxes without closing and preserves hidden selection
     component.handleInput("\t");
     assert.match(screen(component), /0 selected/u);
     component.handleInput("\t");
-    for (const char of "beta") {
+    const query = "beta";
+    for (const char of query) {
       component.handleInput(char);
     }
     assert.doesNotMatch(screen(component), /alpha.ts/u);
@@ -92,7 +96,7 @@ test("toggles multiple checkboxes without closing and preserves hidden selection
     component.handleInput("\t");
     assert.match(screen(component), /2 selected/u);
     assert.match(screen(component), /\[x\] beta.ts/u);
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < query.length; i += 1) {
       component.handleInput("\u007F");
     }
     assert.match(screen(component), /\[x\] alpha.ts/u);
@@ -135,10 +139,11 @@ test("Space edits the query, empty results keep checked files, and cancel return
 
 test("Enter on an empty unselected result stays open, query cursor movement preserves highlight", async () => {
   const result = await pick((component, done) => {
-    component.handleInput("zzzz");
+    const query = "zzzz";
+    component.handleInput(query);
     component.handleInput("\r");
     assert.equal(done(), false);
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < query.length; i += 1) {
       component.handleInput("\u007F");
     }
     component.handleInput("\u001B[B");
@@ -160,14 +165,14 @@ test("paging scrolls the list and focus propagates to the search input at narrow
     assert.match(screen(component), /→ \[ \] file-12/u);
     component.handleInput("\t");
     assert.match(screen(component), /1 selected/u);
-    for (const line of component.render(28)) {
-      assert.ok(visibleWidth(line) <= 28);
+    for (const line of component.render(NARROW_WIDTH)) {
+      assert.ok(visibleWidth(line) <= NARROW_WIDTH);
     }
     component.handleInput("\u001B[5~");
     assert.match(screen(component), /→ \[ \] file-0/u);
     component.handleInput("\r");
   }, inventory);
-  assert.deepEqual(result, [inventory[12]]);
+  assert.deepEqual(result, [inventory.find((file) => file.displayPath === "file-12")]);
 });
 
 test("Up on the first file wraps to the last, and Down back to the first", async () => {

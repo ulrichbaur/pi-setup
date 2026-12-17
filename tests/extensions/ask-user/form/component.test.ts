@@ -13,6 +13,10 @@ import {
 } from "../../../../extensions/ask-user/form/component.ts";
 import { fakeTui, KEYS, plainTheme, QUESTIONS } from "../fakes.ts";
 
+const TERMINAL_WIDTH = 80;
+const WIDE_TERMINAL_WIDTH = 120;
+const EXECUTABLE_MODE = 0o755;
+
 function open() {
   const results: FormResult[] = [];
   const tui = fakeTui();
@@ -37,7 +41,7 @@ test("selecting, commenting, and submitting returns the answers", () => {
   type("only in CI");
   press(KEYS.enter);
   assert.equal(form.state.tab, 2);
-  assert.match(form.render(80).join("\n"), /Selected: Memory, Disk/u);
+  assert.match(form.render(TERMINAL_WIDTH).join("\n"), /Selected: Memory, Disk/u);
   press(KEYS.enter);
   assert.deepEqual(results, [
     {
@@ -69,7 +73,7 @@ test("a dirty form needs a second press, and another key disarms it", () => {
   const { form, results, press } = open();
   press(KEYS.space, KEYS.ctrlC);
   assert.equal(form.state.cancelArmed, true);
-  assert.match(form.render(120).join("\n"), /again to cancel/u);
+  assert.match(form.render(WIDE_TERMINAL_WIDTH).join("\n"), /again to cancel/u);
   press(KEYS.down);
   assert.equal(form.state.cancelArmed, false);
   press(KEYS.escape);
@@ -138,11 +142,11 @@ test("with text, arrows and Tab edit, and Up on the first line leaves", () => {
 
 test("the comment editor is focused only on the comment row", () => {
   const { form, press } = open();
-  assert.ok(!form.render(80).join("\n").includes(CURSOR_MARKER));
+  assert.ok(!form.render(TERMINAL_WIDTH).join("\n").includes(CURSOR_MARKER));
   press(KEYS.down, KEYS.down);
-  assert.ok(form.render(80).join("\n").includes(CURSOR_MARKER));
+  assert.ok(form.render(TERMINAL_WIDTH).join("\n").includes(CURSOR_MARKER));
   form.focused = false;
-  assert.ok(!form.render(80).join("\n").includes(CURSOR_MARKER));
+  assert.ok(!form.render(TERMINAL_WIDTH).join("\n").includes(CURSOR_MARKER));
 });
 
 test("each key press requests a render", () => {
@@ -154,7 +158,7 @@ test("each key press requests a render", () => {
 const executable = (path: string) => {
   mkdirSync(join(path, ".."), { recursive: true });
   writeFileSync(path, "#!/bin/sh\n");
-  chmodSync(path, 0o755);
+  chmodSync(path, EXECUTABLE_MODE);
   return path;
 };
 

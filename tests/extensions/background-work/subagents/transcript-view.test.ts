@@ -9,6 +9,8 @@ import {
 } from "../../../../extensions/background-work/subagents/transcript-view.ts";
 import type { TranscriptMessage } from "../../../../extensions/background-work/subagents/transcript.ts";
 
+const WIDTH = 80;
+
 initTheme("dark");
 
 // Strips colors, links, and prompt marks, trims lines, and drops empty ones.
@@ -67,7 +69,7 @@ test("a transcript shows messages and each tool call with its result", () => {
       content: [{ type: "text", text: "Streaming now" }],
     },
   });
-  const lines = plain(view.render(80));
+  const lines = plain(view.render(WIDTH));
   try {
     assert.deepEqual(lines, [
       "Task: list files",
@@ -82,7 +84,7 @@ test("a transcript shows messages and each tool call with its result", () => {
   } finally {
     releaseTranscript(messages);
   }
-  assert.ok(plain(view.render(80)).includes("Stopped"));
+  assert.ok(plain(view.render(WIDTH)).includes("Stopped"));
 });
 
 test("a tool call of an aborted message shows why it has no result", () => {
@@ -94,7 +96,7 @@ test("a tool call of an aborted message shows why it has no result", () => {
     },
   ];
   const lines = plain(
-    renderTranscript(messages, { cwd: "/repo", invalidate: () => {} }).render(80),
+    renderTranscript(messages, { cwd: "/repo", invalidate: () => {} }).render(WIDTH),
   );
   assert.ok(lines.includes("Operation aborted"), lines.join("\n"));
 });
@@ -116,7 +118,7 @@ test("thinking blocks follow the setting, also on cached messages", () => {
         cwd: "/repo",
         invalidate: () => {},
         hideThinking,
-      }).render(80),
+      }).render(WIDTH),
     ).join("\n");
 
   assert.match(render(false), /Weighing the options/u);

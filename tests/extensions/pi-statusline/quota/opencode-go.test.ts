@@ -6,6 +6,11 @@ import {
   parseOpenCodeGoUsage,
 } from "../../../../extensions/pi-statusline/quota/opencode-go.ts";
 
+const HTTP_OK = 200;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
+
 const SAMPLE_USAGE = {
   usage: {
     rolling: {
@@ -26,7 +31,7 @@ const SAMPLE_USAGE = {
   },
 };
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown, status = HTTP_OK): Response {
   return Response.json(body, {
     status,
     headers: { "content-type": "application/json" },
@@ -166,7 +171,7 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
   const adapter = createOpenCodeGoQuotaAdapter();
   const ctx = contextWithKey("secret");
 
-  globalThis.fetch = async () => json({ type: "error" }, 401);
+  globalThis.fetch = async () => json({ type: "error" }, HTTP_UNAUTHORIZED);
   const rejected = await adapter.getQuota(ctx);
   assert.equal(rejected?.error, "opencode-go: API key rejected or expired");
 
@@ -179,25 +184,26 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
           message: "OpenCode Go subscription required.",
         },
       },
-      403,
+      HTTP_FORBIDDEN,
     );
   const required = await adapter.getQuota(ctx);
   assert.equal(required?.error, "opencode-go: OpenCode Go subscription required");
 
-  globalThis.fetch = async () => json({ type: "error", error: { type: "SomethingNew" } }, 403);
+  globalThis.fetch = async () =>
+    json({ type: "error", error: { type: "SomethingNew" } }, HTTP_FORBIDDEN);
   const denied = await adapter.getQuota(ctx);
   assert.equal(denied?.error, "opencode-go: access denied (SomethingNew)");
 
   globalThis.fetch = async () =>
     new Response("<html>blocked</html>", {
-      status: 403,
+      status: HTTP_FORBIDDEN,
       headers: { "content-type": "text/html" },
     });
   await assert.rejects(adapter.getQuota(ctx), {
     message: "OpenCode Go usage error 403",
   });
 
-  globalThis.fetch = async () => new Response("", { status: 404 });
+  globalThis.fetch = async () => new Response("", { status: HTTP_NOT_FOUND });
   await assert.rejects(adapter.getQuota(ctx), {
     message: "OpenCode Go usage error 404",
   });

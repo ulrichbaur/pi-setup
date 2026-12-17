@@ -13,8 +13,14 @@ import { sessionRows } from "../../../../extensions/background-work/subagents/se
 import { transcriptView } from "../../../../extensions/background-work/subagents/transcript-view.ts";
 import { emptyTranscript } from "../../../../extensions/background-work/subagents/transcript.ts";
 import { BackgroundView } from "../../../../extensions/background-work/view.ts";
+import { BYTES_PER_MIB } from "../../../../lib/units.ts";
 import { keys } from "../fake-keys.ts";
 import { fakeRun } from "./fake-run.ts";
+
+const WIDTH = 120;
+const WARNING_WIDTH = 200;
+const TERMINAL_ROWS = 40;
+const MAX_TRANSCRIPT_BYTES = 10 * BYTES_PER_MIB;
 
 initTheme("dark");
 const theme = {
@@ -103,7 +109,7 @@ test("a continued session stays one row, live while running and whole once finis
     const registry = new RunRegistry();
     registry.add(fixture.first);
     const overlay = view(registry, 100);
-    const screen = () => overlay.render(120).join("\n");
+    const screen = () => overlay.render(WIDTH).join("\n");
     screen();
     overlay.handleInput("\r");
     registry.add(fixture.resumed);
@@ -142,16 +148,17 @@ test("a continued session stays one row, live while running and whole once finis
     }));
     const restored = sessionRows(savedRuns(entries).toReversed());
     assert.equal(restored.length, 1);
-    assert.equal(restored[0].result.usage.cost, 0.05);
+    const sessionCost = 0.05;
+    assert.equal(restored[0].result.usage.cost, sessionCost);
     continuous(
       (transcriptView(restored[0].result, display) ?? assert.fail("no transcript view"))
-        .render(120)
+        .render(WIDTH)
         .join("\n"),
     );
     // An expanded result of either run shows the whole session too.
     continuous(
       (transcriptView(fixture.first.result, display) ?? assert.fail("no transcript view"))
-        .render(120)
+        .render(WIDTH)
         .join("\n"),
     );
   } finally {
@@ -162,12 +169,13 @@ test("a continued session stays one row, live while running and whole once finis
 test("session rows deduplicate saved results of the same run", () => {
   const original = fakeRun("scout-12345678", "completed");
   original.result.id = "run-original";
-  original.result.usage.cost = 0.02;
+  const runCost = 0.02;
+  original.result.usage.cost = runCost;
   const duplicate = { ...original, result: { ...original.result } };
   const rows = sessionRows([original, duplicate, fakeRun("scout-87654321")]);
   assert.equal(rows.length, 2);
-  assert.equal(rows[0].result.usage.cost, 0.02);
-  assert.equal(original.result.usage.cost, 0.02);
+  assert.equal(rows[0].result.usage.cost, runCost);
+  assert.equal(original.result.usage.cost, runCost);
 });
 
 test("unreadable and oversized history shows a visible warning", () => {
@@ -175,13 +183,16 @@ test("unreadable and oversized history shows a visible warning", () => {
   try {
     const registry = new RunRegistry();
     registry.add(fixture.first);
-    const overlay = view(registry, 40);
+    const overlay = view(registry, TERMINAL_ROWS);
     overlay.handleInput("\r");
-    writeFileSync(fixture.path, " ".repeat(10 * 1024 * 1024 + 1));
-    assert.match(overlay.render(200).join("\n"), /Transcript unavailable: .*exceeds 10 MiB/u);
+    writeFileSync(fixture.path, " ".repeat(MAX_TRANSCRIPT_BYTES + 1));
+    assert.match(
+      overlay.render(WARNING_WIDTH).join("\n"),
+      /Transcript unavailable: .*exceeds 10 MiB/u,
+    );
     rmSync(fixture.path);
     assert.match(
-      overlay.render(200).join("\n"),
+      overlay.render(WARNING_WIDTH).join("\n"),
       /Transcript unavailable: .*session file no longer exists/u,
     );
   } finally {

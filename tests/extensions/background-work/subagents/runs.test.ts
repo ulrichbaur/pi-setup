@@ -4,6 +4,10 @@ import { test } from "node:test";
 import { RunRegistry, stoppedBy } from "../../../../extensions/background-work/subagents/runs.ts";
 import { fakeRun } from "./fake-run.ts";
 
+const MAX_FINISHED_RUNS = 50;
+const EXTRA_FINISHED_RUNS = 5;
+const SESSION_ID_DIGITS = 8;
+
 test("the registry lists runs newest first and finds active sessions", () => {
   const registry = new RunRegistry();
   let changes = 0;
@@ -24,11 +28,11 @@ test("only the newest finished runs stay in the list", () => {
   const registry = new RunRegistry();
   const live = fakeRun("scout-live0000");
   registry.add(live);
-  for (let index = 0; index < 55; index += 1) {
-    registry.add(fakeRun(`scout-${String(index).padStart(8, "0")}`, "failed"));
+  for (let index = 0; index < MAX_FINISHED_RUNS + EXTRA_FINISHED_RUNS; index += 1) {
+    registry.add(fakeRun(`scout-${String(index).padStart(SESSION_ID_DIGITS, "0")}`, "failed"));
   }
   const runs = registry.list();
-  assert.equal(runs.length, 51);
+  assert.equal(runs.length, MAX_FINISHED_RUNS + 1);
   assert.ok(runs.includes(live));
   assert.equal(runs[0].result.sessionId, "scout-00000054");
 });

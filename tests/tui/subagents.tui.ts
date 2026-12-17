@@ -14,6 +14,7 @@ import { type Reply, type Script, startFakeModel, text } from "./fake-model.ts";
 
 const REPO = resolve(import.meta.dirname, "..", "..");
 const PI_CLI = join(REPO, "node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
+const DEFAULT_WAIT_MS = 20_000;
 const hasTmux = spawnSync("tmux", ["-V"]).status === 0;
 
 function deferred<T>() {
@@ -154,7 +155,7 @@ function agentRows(screenText: string): number {
   return screenText.match(/agent {2}scout-[0-9a-f]{8}/gu)?.length ?? 0;
 }
 
-function waitFor(pattern: RegExp, timeoutMs = 20_000): Promise<string> {
+function waitFor(pattern: RegExp, timeoutMs = DEFAULT_WAIT_MS): Promise<string> {
   let last = "";
   return waitUntil(
     () => {
@@ -333,7 +334,8 @@ test(
     type("/tasks");
     press("Enter");
     const list = await waitFor(/Subagent history/u);
-    assert.equal(agentRows(list), 3);
+    const sessionsSoFar = 3;
+    assert.equal(agentRows(list), sessionsSoFar);
     assert.match(list, /agent {2}scout-\w+ +Completed/u);
     assert.doesNotMatch(list, /open session/u);
     press("Enter");
@@ -364,7 +366,8 @@ test(
     type("/tasks");
     press("Enter");
     // The running subagent is first, under Active.
-    assert.equal(agentRows(await waitFor(/Active/u)), 4);
+    const sessionsSoFar = 4;
+    assert.equal(agentRows(await waitFor(/Active/u)), sessionsSoFar);
     press("Enter");
     const live = await waitFor(/Read-only · PgUp\/PgDn scroll · x stop/u);
     assert.match(live, /ls/u);

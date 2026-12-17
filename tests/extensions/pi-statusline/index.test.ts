@@ -6,6 +6,9 @@ import { after, test } from "node:test";
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+const READ_ONLY_DIR_MODE = 0o500;
+const PRIVATE_DIR_MODE = 0o700;
+
 // The config path is resolved when the module loads, so the agent directory
 // is set before the import.
 const agentDir = mkdtempSync(join(tmpdir(), "pi-statusline-"));
@@ -144,11 +147,11 @@ test(
   },
   async () => {
     const { commands, notices, ctx, reloads } = await load(valid, [DOWN, ENTER]);
-    chmodSync(agentDir, 0o500);
+    chmodSync(agentDir, READ_ONLY_DIR_MODE);
     try {
       await registered(commands, "statusline")("", ctx);
     } finally {
-      chmodSync(agentDir, 0o700);
+      chmodSync(agentDir, PRIVATE_DIR_MODE);
     }
     assert.equal(notices.length, 1);
     const [text, level] = notices[0] ?? assert.fail("no notice");

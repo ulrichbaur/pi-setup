@@ -15,6 +15,7 @@ import { withTempDir } from "../../../helpers.ts";
 import { session } from "./fake-jobs.ts";
 
 const otherSession = "10112233-4455-6677-8899-aabbccddeeff";
+const FRACTIONAL_TIMEOUT_MS = 1.5;
 
 test("a new job is recorded below its session, not yet started", async () => {
   await withTempDir("pi-bg-runner-", async (root) => {
@@ -43,7 +44,7 @@ test("an invalid job spec is rejected before anything is written", async () => {
       /absolute cwd/u,
     );
     assert.throws(() => createJob(root, session, { cwd: root, command: "  " }), /a command/u);
-    for (const timeoutMs of [0, 1.5, MAX_TIMER_MS + 1]) {
+    for (const timeoutMs of [0, FRACTIONAL_TIMEOUT_MS, MAX_TIMER_MS + 1]) {
       assert.throws(
         () => createJob(root, session, { cwd: root, command: "true", timeoutMs }),
         /timeoutMs must be null or an integer/u,

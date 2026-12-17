@@ -10,7 +10,12 @@ import {
   sessionArguments,
   sessionName,
 } from "../../../../extensions/background-work/subagents/sessions.ts";
+import { MS_PER_DAY } from "../../../../lib/units.ts";
 import { withTempDir } from "../../../helpers.ts";
+
+const NAME_TASK_LENGTH = 60;
+const RETENTION_DAYS = 90;
+const LONG_EXPIRED_DAYS = 400;
 
 test("session ids carry the agent name", () => {
   const id = newSessionId("code-review", () => "0a1b2c3d");
@@ -24,7 +29,10 @@ test("session ids carry the agent name", () => {
 
 test("session names show the agent and the start of the task", () => {
   assert.equal(sessionName("scout", "  Find\n the parser "), "scout: Find the parser");
-  assert.equal(sessionName("scout", "x".repeat(70)), `scout: ${"x".repeat(60)}…`);
+  assert.equal(
+    sessionName("scout", "x".repeat(NAME_TASK_LENGTH + 10)),
+    `scout: ${"x".repeat(NAME_TASK_LENGTH)}…`,
+  );
 });
 
 test("new sessions get an id and name; resumed sessions open their file", () => {
@@ -41,22 +49,21 @@ test("new sessions get an id and name; resumed sessions open their file", () => 
 test("cleanup deletes only session files past the retention period", async () => {
   await withTempDir("subagent-prune-", async (directory) => {
     const now = Date.now();
-    const day = 24 * 60 * 60 * 1000;
     const file = (name: string, ageDays: number) => {
       const path = join(directory, name);
       writeFileSync(path, "{}\n");
-      const time = new Date(now - ageDays * day);
+      const time = new Date(now - ageDays * MS_PER_DAY);
       utimesSync(path, time, time);
       return path;
     };
-    const old = file("old.jsonl", 91);
-    const recent = file("recent.jsonl", 89);
-    const other = file("notes.txt", 400);
+    const old = file("old.jsonl", RETENTION_DAYS + 1);
+    const recent = file("recent.jsonl", RETENTION_DAYS - 1);
+    const other = file("notes.txt", LONG_EXPIRED_DAYS);
 
-    assert.equal(await pruneSessions(90, directory, now), 1);
+    assert.equal(await pruneSessions(RETENTION_DAYS, directory, now), 1);
     assert.equal(existsSync(old), false);
     assert.equal(existsSync(recent), true);
     assert.equal(existsSync(other), true);
   });
-  assert.equal(await pruneSessions(90, "/nonexistent/subagent-sessions"), 0);
+  assert.equal(await pruneSessions(RETENTION_DAYS, "/nonexistent/subagent-sessions"), 0);
 });

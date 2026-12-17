@@ -5,15 +5,22 @@ import {
   createCodexQuotaAdapter,
   normalizeCodexUsage,
 } from "../../../../extensions/pi-statusline/quota/codex.ts";
+import { MS_PER_MINUTE, MS_PER_SECOND, SECONDS_PER_DAY } from "../../../../lib/units.ts";
+
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_NOT_FOUND = 404;
+const DAYS_PER_WEEK = 7;
 
 test("Codex normalization maps windows, clamps usage, and accepts reset formats", () => {
+  const primaryResetMs = MS_PER_MINUTE;
+  const secondaryResetMs = 2 * MS_PER_MINUTE;
   const before = Date.now();
   const result = normalizeCodexUsage({
     rate_limit: {
-      primary_window: { used_percent: -5, reset_after_seconds: 60 },
+      primary_window: { used_percent: -5, reset_after_seconds: primaryResetMs / MS_PER_SECOND },
       secondary_window: {
         used_percent: 120,
-        reset_at: Math.floor((before + 120_000) / 1000),
+        reset_at: Math.floor((before + secondaryResetMs) / MS_PER_SECOND),
       },
     },
   });
@@ -27,8 +34,12 @@ test("Codex normalization maps windows, clamps usage, and accepts reset formats"
       { label: "7d", percentRemaining: 0 },
     ],
   );
-  assert.ok((result?.windows[0].resetsAt?.getTime() ?? 0) >= before + 59_000);
-  assert.ok((result?.windows[1].resetsAt?.getTime() ?? 0) >= before + 118_000);
+  assert.ok(
+    (result?.windows[0].resetsAt?.getTime() ?? 0) >= before + primaryResetMs - MS_PER_SECOND,
+  );
+  assert.ok(
+    (result?.windows[1].resetsAt?.getTime() ?? 0) >= before + secondaryResetMs - 2 * MS_PER_SECOND,
+  );
   assert.equal(
     normalizeCodexUsage({
       rate_limit: { primary_window: { used_percent: null } },
@@ -74,13 +85,14 @@ test("Codex adapter sends the registry token and its account ID", async (t) => {
   const originalFetch = globalThis.fetch;
   t.after(() => (globalThis.fetch = originalFetch));
   const adapter = createCodexQuotaAdapter();
+  const usedPercent = 25;
 
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
     const headers = new Headers(init?.headers);
     assert.equal(headers.get("authorization"), `Bearer ${TOKEN}`);
     assert.equal(headers.get("chatgpt-account-id"), "acct");
     return Response.json({
-      rate_limit: { primary_window: { used_percent: 25 } },
+      rate_limit: { primary_window: { used_percent: usedPercent } },
     });
   }) as typeof fetch;
   const status = await adapter.getQuota({
@@ -91,7 +103,7 @@ test("Codex adapter sends the registry token and its account ID", async (t) => {
       },
     },
   });
-  assert.equal(status?.windows[0].percentRemaining, 75);
+  assert.equal(status?.windows[0].percentRemaining, 100 - usedPercent);
 });
 
 /** Replaces fetch for one test and restores it afterwards. */
@@ -113,7 +125,8 @@ test("Codex returns an error status for failures a retry cannot fix", async (t) 
 
   // A retired URL answers 404, so one 401 means the login was rejected.
   let calls = 0;
-  globalThis.fetch = async () => ({ ok: false, status: calls++ === 0 ? 404 : 401 }) as Response;
+  globalThis.fetch = async () =>
+    ({ ok: false, status: calls++ === 0 ? HTTP_NOT_FOUND : HTTP_UNAUTHORIZED }) as Response;
   const rejected = await adapter.getQuota(ctx);
   assert.equal(rejected?.error, "codex: login rejected, re-run pi login");
 });
@@ -127,7 +140,7 @@ test("Codex throws for failures that may pass, so the cache retries", async (t) 
     message: "Codex returned invalid JSON",
   });
 
-  globalThis.fetch = async () => ({ ok: false, status: 404 }) as Response;
+  globalThis.fetch = async () => ({ ok: false, status: HTTP_NOT_FOUND }) as Response;
   await assert.rejects(adapter.getQuota(ctx), /request failed \(404\)/u);
 });
 
@@ -136,7 +149,7 @@ test("Codex labels model-specific windows by their actual duration", () => {
     rate_limit: {
       primary_window: {
         used_percent: 0,
-        limit_window_seconds: 7 * 24 * 60 * 60,
+        limit_window_seconds: DAYS_PER_WEEK * SECONDS_PER_DAY,
       },
     },
   });
@@ -149,8 +162,10 @@ const resetsAt = (reset_at: number) =>
   })?.windows[0].resetsAt?.toISOString();
 
 test("Codex reset times count the same in epoch seconds or milliseconds", (t) => {
-  t.mock.timers.enable({ apis: ["Date"], now: 1_700_000_000_000 });
-  const expected = new Date(1_700_000_600_000).toISOString();
-  assert.equal(resetsAt(1_700_000_600), expected);
-  assert.equal(resetsAt(1_700_000_600_000), expected);
+  const nowMs = 1_700_000_000_000;
+  const resetMs = nowMs + 10 * MS_PER_MINUTE;
+  t.mock.timers.enable({ apis: ["Date"], now: nowMs });
+  const expected = new Date(resetMs).toISOString();
+  assert.equal(resetsAt(resetMs / MS_PER_SECOND), expected);
+  assert.equal(resetsAt(resetMs), expected);
 });

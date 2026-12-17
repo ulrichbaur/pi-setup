@@ -8,13 +8,14 @@ import { waitUntil, withTempDir } from "../../../helpers.ts";
 import { record, running, session } from "./fake-jobs.ts";
 
 const options = { skip: process.platform === "win32", timeout: 20_000 };
+const ID_PREFIX_CHARS = 8;
 
 test("a running job stops by unique prefix and the tool waits for it", options, async () => {
   await withTempDir("pi-bg-stop-", async (root) => {
     const registry = new JobRegistry();
     const dir = await running(registry, root, "sleep 30");
     const { id } = readJob(dir);
-    const outcome = await stopTask(registry, root, session, id.slice(0, 8), {});
+    const outcome = await stopTask(registry, root, session, id.slice(0, ID_PREFIX_CHARS), {});
     assert.equal(outcome.alreadyEnded, false);
     assert.equal(outcome.job.state, "stopped");
     assert.ok(outcome.job.finishedAt);
@@ -63,12 +64,13 @@ test("aborting the wait still stops the job", options, async () => {
   await withTempDir("pi-bg-stop-", async (root) => {
     const registry = new JobRegistry();
     const dir = await running(registry, root, "sleep 30");
+    const returnWithinMs = 2000;
     const startedAt = Date.now();
     const outcome = await stopTask(registry, root, session, readJob(dir).id, {
       signal: AbortSignal.abort(),
       waitMs: 10_000,
     });
-    assert.ok(Date.now() - startedAt < 2000, "the call did not wait");
+    assert.ok(Date.now() - startedAt < returnWithinMs, "the call did not wait");
     assert.equal(outcome.alreadyEnded, false);
     assert.equal(outcome.job.finishedAt, undefined);
     await waitUntil(() => readJob(dir).finishedAt !== undefined);

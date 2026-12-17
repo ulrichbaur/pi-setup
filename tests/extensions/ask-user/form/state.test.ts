@@ -15,6 +15,8 @@ import {
   toggleOption,
 } from "../../../../extensions/ask-user/form/state.ts";
 
+const MISSING_OPTION_INDEX = 9;
+
 const questions = [
   {
     header: "Storage",
@@ -37,7 +39,7 @@ test("the cursor stops at the first option and at the comment field", () => {
   }
   assert.ok(onCommentRow(state));
   moveCursor(state, 1);
-  assert.equal(state.cursors[0], 3);
+  assert.equal(state.cursors[0], questions[0].options.length);
 });
 
 test("tabs stop at the first question and at the review tab", () => {
@@ -60,7 +62,7 @@ test("answers keep option order and trim comments", () => {
   assert.equal(isDirty(state), false);
   toggleOption(state, 2);
   toggleOption(state, 0);
-  toggleOption(state, 9);
+  toggleOption(state, MISSING_OPTION_INDEX);
   assert.ok(isAnswered(state, 0));
   setComment(state, 1, "  only in CI  ");
   assert.ok(isAnswered(state, 1));

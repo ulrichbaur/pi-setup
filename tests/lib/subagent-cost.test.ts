@@ -13,6 +13,8 @@ test("cost events carry one finite, non-negative cost", () => {
 });
 
 test("costs below one cent keep four decimals", () => {
-  assert.equal(formatCost(0.0045), "$0.0045");
-  assert.equal(formatCost(1.2345), "$1.234");
+  const costBelowCent = 0.0045;
+  const costAboveCent = 1.2345;
+  assert.equal(formatCost(costBelowCent), "$0.0045");
+  assert.equal(formatCost(costAboveCent), "$1.234");
 });

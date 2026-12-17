@@ -22,6 +22,7 @@ test("an empty session has no jobs", async () => {
 
 test("the list shows each job without output, unreadable records last", async () => {
   await withTempDir("pi-bg-status-", async (root) => {
+    const finishedElapsedMs = 41_210;
     const finishedDir = record(root, FINISHED, {
       label: "Test suite",
       command: "npm test",
@@ -45,14 +46,14 @@ test("the list shows each job without output, unreadable records last", async ()
       command: "npm test",
       state: "exited",
       exitCode: 1,
-      elapsedMs: 41_210,
+      elapsedMs: finishedElapsedMs,
       timeoutMs: 1_800_000,
       logPath: join(finishedDir, "output.log"),
     });
     // A running job's elapsed time runs to now.
     assert.equal(live.jobId, RUNNING);
     assert.equal(live.state, "running");
-    assert.ok((live.elapsedMs ?? 0) > 41_210);
+    assert.ok((live.elapsedMs ?? 0) > finishedElapsedMs);
     assert.equal(unreadable.jobId, BROKEN);
     assert.equal(unreadable.state, "unreadable");
     assert.match(unreadable.error ?? "", /JSON/u);
@@ -61,21 +62,24 @@ test("the list shows each job without output, unreadable records last", async ()
 
 test("one job shows the last 20 lines of its log, capped in size", async () => {
   await withTempDir("pi-bg-status-", async (root) => {
+    const commandCapChars = 200;
+    const tailLines = 20;
+    const tailCapChars = 4000;
     const dir = record(root, FINISHED, {
-      command: "x".repeat(300),
+      command: "x".repeat(commandCapChars + 100),
       state: "exited",
       exitCode: 0,
       finishedAt: "2026-01-01T00:00:00.000Z",
     });
-    const lines = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`);
+    const lines = Array.from({ length: tailLines + 10 }, (_, i) => `line ${i + 1}`);
     writeFileSync(join(dir, "output.log"), `${lines.join("\n")}\n`);
     const [job] = await taskStatus(root, session, "aaaa");
-    assert.equal(job.command?.length, 200);
-    assert.equal(job.outputTail, lines.slice(-20).join("\n"));
+    assert.equal(job.command?.length, commandCapChars);
+    assert.equal(job.outputTail, lines.slice(-tailLines).join("\n"));
 
     writeFileSync(join(dir, "output.log"), "y".repeat(10_000));
     const [long] = await taskStatus(root, session, FINISHED);
-    assert.equal(long.outputTail, "y".repeat(4000));
+    assert.equal(long.outputTail, "y".repeat(tailCapChars));
   });
 });
 
