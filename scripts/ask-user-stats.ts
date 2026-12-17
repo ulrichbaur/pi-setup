@@ -9,6 +9,8 @@ import { parseArgs } from "node:util";
 
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
+import { parseJson } from "../lib/json.ts";
+
 type Format = "pi-ask" | "current";
 
 interface Counts {
@@ -108,12 +110,7 @@ async function collect(dir: string, since: string | undefined): Promise<Record<F
       if (line === "") {
         continue;
       }
-      let entry: unknown;
-      try {
-        entry = JSON.parse(line);
-      } catch {
-        continue;
-      }
+      const entry = parseJson(line);
       if (!isRecord(entry) || !isRecord(entry.message)) {
         continue;
       }

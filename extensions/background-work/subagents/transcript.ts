@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 
 import { isRecord } from "../../../lib/is-record.ts";
+import { parseJson } from "../../../lib/json.ts";
 import { BYTES_PER_MIB } from "../../../lib/units.ts";
 import type { RpcRecord } from "./rpc.ts";
 
@@ -173,12 +174,7 @@ function parseMessageEntries(text: string): unknown[] {
     if (!line.trim()) {
       continue;
     }
-    let entry: unknown;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
+    const entry = parseJson(line);
     if (isRecord(entry) && entry.type === "message") {
       messages.push(entry.message);
     }
@@ -191,14 +187,17 @@ const MAX_TRANSCRIPT_BYTES = MAX_TRANSCRIPT_MIB * BYTES_PER_MIB;
 
 const fileCache = new Map<string, { mtimeMs: number; size: number; messages: unknown[] }>();
 
-/** The shown messages of a whole session file. */
-export function loadTranscript(path: string): TranscriptMessage[] {
-  let stats: { mtimeMs: number; size: number };
+function sessionFileStats(path: string): { mtimeMs: number; size: number } {
   try {
-    stats = statSync(path);
+    return statSync(path);
   } catch {
     throw new Error(`${path}: session file no longer exists`);
   }
+}
+
+/** The shown messages of a whole session file. */
+export function loadTranscript(path: string): TranscriptMessage[] {
+  const stats = sessionFileStats(path);
   if (stats.size > MAX_TRANSCRIPT_BYTES) {
     throw new Error(`${path}: transcript exceeds 10 MiB; inspect the session file directly`);
   }

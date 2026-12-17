@@ -1,7 +1,7 @@
 import type { KeybindingsManager, Theme } from "@earendil-works/pi-coding-agent";
 import { matchesKey, type TUI, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
-import type { DetailPane } from "./pane.ts";
+import type { DetailPane, PaneView } from "./pane.ts";
 import {
   buildSections,
   type Item,
@@ -302,15 +302,11 @@ export class BackgroundView {
 
   render(width: number): string[] {
     const height = this.height();
-    let lines: string[];
-    let hint: string;
-    let notice: { text: string; error: boolean } | undefined;
-    if (this.detail) {
-      const view = this.detail.pane.render(width, height - 2);
-      ({ lines, hint, notice } = view);
-    } else {
-      ({ lines, hint } = this.list(height - 2));
-    }
+    const pane: PaneView = this.detail
+      ? this.detail.pane.render(width, height - 2)
+      : this.list(height - 2);
+    const { lines, hint } = pane;
+    let { notice } = pane;
     // A view error comes before the pane's notice, an unreadable record after.
     const unreadable = this.snapshot?.errors[0];
     if (this.error) {

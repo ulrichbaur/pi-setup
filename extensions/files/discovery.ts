@@ -45,58 +45,68 @@ async function localFiles(directory: string): Promise<string[]> {
 }
 
 /** Uses Git membership when available, otherwise walks the working directory. */
+type ExecResult = Awaited<ReturnType<ExtensionAPI["exec"]>>;
+
+/** The tracked and untracked files below `gitRoot`, and the Git status of the changed ones. */
+async function gitFiles(
+  pi: Pick<ExtensionAPI, "exec">,
+  cwd: string,
+  gitRoot: string,
+): Promise<{ candidates: string[]; statuses: Map<string, string> }> {
+  if (!gitRoot) {
+    throw new Error(`Git returned no repository root for ${cwd}`);
+  }
+  const listed = await pi.exec(
+    "git",
+    ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    { cwd: gitRoot },
+  );
+  if (listed.code !== 0) {
+    throw new Error(
+      `Git file listing failed in ${gitRoot}: ${listed.stderr.trim() || `exit ${listed.code}`}`,
+    );
+  }
+  const status = await pi.exec("git", ["status", "--porcelain=1", "-z", "--untracked-files=all"], {
+    cwd: gitRoot,
+  });
+  if (status.code !== 0) {
+    throw new Error(
+      `Git status failed in ${gitRoot}: ${status.stderr.trim() || `exit ${status.code}`}`,
+    );
+  }
+  const statuses = new Map<string, string>();
+  for (const record of parseGitStatusOutput(status.stdout)) {
+    statuses.set(path.resolve(gitRoot, record.path), record.status.replaceAll(/\s/gu, ""));
+  }
+  const candidates = [
+    ...new Set([
+      ...listed.stdout
+        .split("\0")
+        .filter(Boolean)
+        .map((file) => path.resolve(gitRoot, file)),
+      ...statuses.keys(),
+    ]),
+  ];
+  return { candidates, statuses };
+}
+
+/** The files below `cwd` when it is outside a Git repository; any other Git failure throws. */
+async function nonGitFiles(cwd: string, root: ExecResult): Promise<string[]> {
+  if (root.code !== GIT_FATAL_EXIT || !/not a git repository/iu.test(root.stderr)) {
+    throw new Error(`Git discovery failed in ${cwd}: ${root.stderr.trim() || `exit ${root.code}`}`);
+  }
+  return localFiles(cwd);
+}
+
 export async function discoverFiles(
   pi: Pick<ExtensionAPI, "exec">,
   cwd: string,
 ): Promise<PickerFile[]> {
   const root = await pi.exec("git", ["rev-parse", "--show-toplevel"], { cwd });
-  let candidates: string[];
-  const statuses = new Map<string, string>();
-  if (root.code === 0) {
-    const gitRoot = root.stdout.trim();
-    if (!gitRoot) {
-      throw new Error(`Git returned no repository root for ${cwd}`);
-    }
-    const listed = await pi.exec(
-      "git",
-      ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-      { cwd: gitRoot },
-    );
-    if (listed.code !== 0) {
-      throw new Error(
-        `Git file listing failed in ${gitRoot}: ${listed.stderr.trim() || `exit ${listed.code}`}`,
-      );
-    }
-    const status = await pi.exec(
-      "git",
-      ["status", "--porcelain=1", "-z", "--untracked-files=all"],
-      { cwd: gitRoot },
-    );
-    if (status.code !== 0) {
-      throw new Error(
-        `Git status failed in ${gitRoot}: ${status.stderr.trim() || `exit ${status.code}`}`,
-      );
-    }
-    for (const record of parseGitStatusOutput(status.stdout)) {
-      statuses.set(path.resolve(gitRoot, record.path), record.status.replaceAll(/\s/gu, ""));
-    }
-    candidates = [
-      ...new Set([
-        ...listed.stdout
-          .split("\0")
-          .filter(Boolean)
-          .map((file) => path.resolve(gitRoot, file)),
-        ...statuses.keys(),
-      ]),
-    ];
-  } else {
-    if (root.code !== GIT_FATAL_EXIT || !/not a git repository/iu.test(root.stderr)) {
-      throw new Error(
-        `Git discovery failed in ${cwd}: ${root.stderr.trim() || `exit ${root.code}`}`,
-      );
-    }
-    candidates = await localFiles(cwd);
-  }
+  const { candidates, statuses } =
+    root.code === 0
+      ? await gitFiles(pi, cwd, root.stdout.trim())
+      : { candidates: await nonGitFiles(cwd, root), statuses: new Map<string, string>() };
   const present = await Promise.all(
     candidates.map((file) => isFile(file, statuses.get(file)?.includes("D"))),
   );

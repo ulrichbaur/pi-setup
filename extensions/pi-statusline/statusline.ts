@@ -301,19 +301,19 @@ function readBranchUsage(ctx: ExtensionContext): {
   let input = 0;
   let output = 0;
   let cost = 0;
-  let latest: AssistantMessage["usage"] | undefined;
-  for (const entry of ctx.sessionManager.getBranch()) {
-    if (entry.type !== "message" || entry.message.role !== "assistant") {
-      continue;
-    }
-    const { usage } = entry.message as AssistantMessage;
+  const usages = ctx.sessionManager
+    .getBranch()
+    .flatMap((entry) =>
+      entry.type === "message" && entry.message.role === "assistant"
+        ? [(entry.message as AssistantMessage).usage]
+        : [],
+    );
+  for (const usage of usages) {
     input += usage?.input ?? 0;
     output += usage?.output ?? 0;
     cost += usage?.cost?.total ?? 0;
-    if (usage) {
-      latest = usage;
-    }
   }
+  const latest = usages.findLast((usage) => usage !== undefined);
   const promptTokens = (latest?.input ?? 0) + (latest?.cacheRead ?? 0) + (latest?.cacheWrite ?? 0);
   const cacheHitRate =
     promptTokens > 0 ? ((latest?.cacheRead ?? 0) / promptTokens) * 100 : undefined;

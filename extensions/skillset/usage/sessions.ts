@@ -1,4 +1,3 @@
-import type { Dirent } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
@@ -21,15 +20,18 @@ type Loaded = { session: Session } | { error: SkillUsageCollection["errors"][num
  * sessions and errors in name order, directories first in place.
  */
 async function loadSessions(directory: string, sessionsDirectory: string): Promise<Loaded[]> {
-  let children: Dirent[];
-  try {
-    children = await readdir(directory, { withFileTypes: true });
-  } catch (error) {
+  const listing = await readdir(directory, { withFileTypes: true }).then(
+    (children) => ({ children }),
+    (error: unknown) => ({ error }),
+  );
+  if ("error" in listing) {
+    const { error } = listing;
     if (directory === sessionsDirectory && (error as NodeJS.ErrnoException).code === "ENOENT") {
       return [];
     }
     return [{ error: { sessionFile: directory, message: message(error) } }];
   }
+  const { children } = listing;
   const loaded = await Promise.all(
     children
       .toSorted((left, right) => left.name.localeCompare(right.name))

@@ -17,17 +17,9 @@ const PI_CLI = join(REPO, "node_modules/@earendil-works/pi-coding-agent/dist/cli
 const DEFAULT_WAIT_MS = 20_000;
 const hasTmux = spawnSync("tmux", ["-V"]).status === 0;
 
-function deferred<T>() {
-  let settle!: (value: T) => void;
-  const promise = new Promise<T>((done) => {
-    settle = done;
-  });
-  return { promise, resolve: settle };
-}
-
-const busyChild = deferred<Reply>();
-const busyParent = deferred<Reply>();
-const busyParentStreaming = deferred<void>();
+const busyChild = Promise.withResolvers<Reply>();
+const busyParent = Promise.withResolvers<Reply>();
+const busyParentStreaming = Promise.withResolvers<void>();
 
 // The parent sees SCENARIO prompts; the child uses the built-in scout role.
 const script: Script = (messages) => {

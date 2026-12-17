@@ -41,6 +41,15 @@ function announces(mode: string): boolean {
   return mode === "tui" || mode === "rpc";
 }
 
+/** The path prefix of the session's job folders, or why the session ID cannot have any. */
+function sessionPrefix(root: string, sessionId: string): string | Error {
+  try {
+    return `${sessionDir(root, sessionId)}${sep}`;
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+}
+
 export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
   // A reload hands over the previous runtime's registry with its jobs.
   const registry = takeOver();
@@ -227,12 +236,10 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
     const sessionId = ctx.sessionManager.getSessionId();
     const root = storageRoot();
     // Each session announces only its own jobs.
-    let own: string;
-    try {
-      own = `${sessionDir(root, sessionId)}${sep}`;
-    } catch (error) {
+    const own = sessionPrefix(root, sessionId);
+    if (own instanceof Error) {
       ctx.ui.notify(
-        `Background tasks unavailable for this session: ${terminalText(String(error))}`,
+        `Background tasks unavailable for this session: ${terminalText(String(own))}`,
         "error",
       );
       return;

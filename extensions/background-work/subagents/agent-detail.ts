@@ -69,25 +69,29 @@ export class AgentDetail implements DetailPane {
     return "handled";
   }
 
+  /** The run's transcript, its output while no transcript exists, or why neither can be shown. */
+  private transcriptLines(run: SubagentRun, width: number): string[] {
+    try {
+      const transcript = transcriptView(run.result, {
+        invalidate: () => this.tui.requestRender(),
+        hideThinking: this.options.hideThinking(),
+      });
+      return transcript
+        ? [...transcript.render(width)]
+        : (run.result.output || "(no output yet)").split("\n").map((line) => ` ${line}`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return [this.theme.fg("warning", ` Transcript unavailable: ${message}`)];
+    }
+  }
+
   render(width: number, height: number): PaneView {
     const run = this.run();
     if (!run) {
       return { lines: [], hint: "" };
     }
     const header = agentRowText(run, this.theme);
-    let lines: string[];
-    try {
-      const transcript = transcriptView(run.result, {
-        invalidate: () => this.tui.requestRender(),
-        hideThinking: this.options.hideThinking(),
-      });
-      lines = transcript
-        ? [...transcript.render(width)]
-        : (run.result.output || "(no output yet)").split("\n").map((line) => ` ${line}`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      lines = [this.theme.fg("warning", ` Transcript unavailable: ${message}`)];
-    }
+    const lines = this.transcriptLines(run, width);
     if (run.result.progress.error) {
       lines.push(this.theme.fg("error", ` Error: ${run.result.progress.error}`));
     }

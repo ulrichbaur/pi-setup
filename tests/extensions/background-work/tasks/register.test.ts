@@ -37,7 +37,7 @@ test(
 
       const prompt = "Start the test job";
       const resumePrompt = "Read the background job log";
-      let logPath: string | undefined;
+      const logPaths: string[] = [];
       const { server, port } = await startFakeModel((messages) => {
         const last = messages.at(-1);
         if (last?.role === "user" && text(last.content) === prompt) {
@@ -50,7 +50,10 @@ test(
           };
         }
         if (last?.role === "tool" && text(last.content).includes("Submitted background job")) {
-          logPath = text(last.content).match(/^Output log: (.+)$/mu)?.[1];
+          const logPath = text(last.content).match(/^Output log: (.+)$/mu)?.[1];
+          if (logPath) {
+            logPaths.push(logPath);
+          }
           // Pi exits after this reply, so the reply waits until the job runs.
           return waitUntil(() => existsSync(join(cwd, "job.pid")), {
             timeoutMs: 5000,
@@ -124,6 +127,7 @@ test(
           return output;
         };
         assert.match(await runPi(prompt), /Job submitted/u);
+        const [logPath] = logPaths;
         assert.ok(logPath, "Pi did not return a log path");
         const files = await readdir(sessions);
         assert.equal(files.length, 1);

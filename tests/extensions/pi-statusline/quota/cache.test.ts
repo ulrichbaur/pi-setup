@@ -16,8 +16,7 @@ test("quota cache reuses fresh values and deduplicates concurrent requests", asy
   const ttlOkMs = 100;
   let now = 1000;
   let calls = 0;
-  let release: ((status: QuotaStatus) => void) | undefined;
-  const pending = new Promise<QuotaStatus>((resolve) => (release = resolve));
+  const { promise: pending, resolve: release } = Promise.withResolvers<QuotaStatus>();
   const adapter: QuotaAdapter = {
     provider: "codex",
     getQuota: async () => {
@@ -30,7 +29,6 @@ test("quota cache reuses fresh values and deduplicates concurrent requests", asy
   const first = cached.getQuota({});
   const second = cached.getQuota({});
   assert.equal(calls, 1);
-  assert.ok(release);
   release(quota());
   assert.equal(await first, await second);
 
@@ -156,15 +154,18 @@ test("quota cache aborts a hung request so later refreshes can run", async () =>
 
 test("quota cache forwards Pi's abort signal to the adapter", async () => {
   const controller = new AbortController();
-  let received: AbortSignal | undefined;
+  const signals: AbortSignal[] = [];
   const cached = withQuotaCache({
     provider: "codex",
     getQuota: async ({ signal }) => {
-      received = signal;
+      if (signal) {
+        signals.push(signal);
+      }
       return quota();
     },
   });
   await cached.getQuota({ signal: controller.signal });
+  const [received] = signals;
   assert.equal(received?.aborted, false);
   controller.abort();
   assert.equal(received?.aborted, true);

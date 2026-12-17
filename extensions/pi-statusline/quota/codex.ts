@@ -62,14 +62,12 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
         "chatgpt-account-id": credentials.accountId,
       };
 
-      let lastStatus: number | undefined;
-      let rejected = false;
+      const failures: number[] = [];
       for (const url of CODEX_USAGE_URLS) {
         // oxlint-disable-next-line no-await-in-loop -- The next URL is tried only after this one fails.
         const response = await fetch(url, { headers, signal: ctx.signal });
         if (!response.ok) {
-          lastStatus = response.status;
-          rejected ||= response.status === HTTP_UNAUTHORIZED;
+          failures.push(response.status);
           continue;
         }
         // A parse error quotes the body, so replace it with a fixed message.
@@ -89,10 +87,10 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
         );
       }
       // A retired URL answers 404, so one 401 from either URL means the login was rejected.
-      if (rejected) {
+      if (failures.includes(HTTP_UNAUTHORIZED)) {
         return { windows: [], error: "codex: login rejected, re-run pi login" };
       }
-      throw new Error(`Codex usage request failed (${lastStatus})`);
+      throw new Error(`Codex usage request failed (${failures.at(-1)})`);
     },
   };
 }

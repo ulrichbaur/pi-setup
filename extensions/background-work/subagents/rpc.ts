@@ -5,6 +5,7 @@ import { StringDecoder } from "node:string_decoder";
 import type { RpcCommand } from "@earendil-works/pi-coding-agent";
 
 import { isRecord } from "../../../lib/is-record.ts";
+import { parseJson } from "../../../lib/json.ts";
 
 const DEFAULT_GRACE_MS = 3000;
 
@@ -166,12 +167,7 @@ export class RpcChild {
     if (!line.trim()) {
       return;
     }
-    let record: unknown;
-    try {
-      record = JSON.parse(line);
-    } catch {
-      return;
-    }
+    const record = parseJson(line);
     if (!isRecord(record)) {
       return;
     }

@@ -103,10 +103,7 @@ test("statusline installs one footer, rerenders, and restores it on shutdown", a
 
 test("statusline installs its footer before quota I/O completes", async () => {
   const footerCalls: unknown[] = [];
-  let resolveQuota!: (status: QuotaStatus) => void;
-  const pendingQuota = new Promise<QuotaStatus>((resolve) => {
-    resolveQuota = resolve;
-  });
+  const { promise: pendingQuota, resolve: resolveQuota } = Promise.withResolvers<QuotaStatus>();
   const adapter: QuotaAdapter = {
     provider: "codex",
     getQuota: () => pendingQuota,
@@ -198,11 +195,13 @@ test("statusline redraws while idle and refreshes once a window resets", async (
 
 test("cancelling a turn does not cancel quota requests; shutdown does", async () => {
   const turn = new AbortController();
-  let received: AbortSignal | undefined;
+  const signals: AbortSignal[] = [];
   const adapter: QuotaAdapter = {
     provider: "codex",
     async getQuota({ signal }) {
-      received = signal;
+      if (signal) {
+        signals.push(signal);
+      }
       return quota();
     },
   };
@@ -212,6 +211,7 @@ test("cancelling a turn does not cancel quota requests; shutdown does", async ()
     signal: turn.signal,
   } as ExtensionContext;
   await runtime.update(ctx);
+  const [received] = signals;
 
   turn.abort();
   assert.equal(received?.aborted, false);
@@ -220,11 +220,13 @@ test("cancelling a turn does not cancel quota requests; shutdown does", async ()
 });
 
 test("quota adapters receive the active model's base URL", async () => {
-  let received: string | undefined;
+  const received: string[] = [];
   const adapter: QuotaAdapter = {
     provider: "codex",
     async getQuota({ baseUrl }) {
-      received = baseUrl;
+      if (baseUrl) {
+        received.push(baseUrl);
+      }
       return quota();
     },
   };
@@ -236,7 +238,7 @@ test("quota adapters receive the active model's base URL", async () => {
   } as ExtensionContext;
   await runtime.update(ctx);
   runtime.dispose(ctx);
-  assert.equal(received, "https://example.com/v1");
+  assert.deepEqual(received, ["https://example.com/v1"]);
 });
 
 /** Renders the installed footer and returns its text. */
@@ -284,13 +286,10 @@ test("Pi's openai-codex provider gets the Codex quota; others get none", async (
 });
 
 test("a quota that arrives after a model switch does not replace the new one", async () => {
-  let resolveCodex!: (status: QuotaStatus) => void;
+  const codexReply = Promise.withResolvers<QuotaStatus>();
   const codex: QuotaAdapter = {
     provider: "codex",
-    getQuota: () =>
-      new Promise((resolve) => {
-        resolveCodex = resolve;
-      }),
+    getQuota: () => codexReply.promise,
   };
   const go: QuotaAdapter = {
     provider: "opencode-go",
@@ -303,7 +302,7 @@ test("a quota that arrives after a model switch does not replace the new one", a
   });
   const slow = runtime.update(withProvider(ctx, "openai-codex"));
   await runtime.update(withProvider(ctx, "opencode-go"));
-  resolveCodex(windowNamed("5h"));
+  codexReply.resolve(windowNamed("5h"));
   await slow;
   const text = footerText(footerCalls);
   assert.match(text, /30d:/u);
@@ -327,14 +326,12 @@ test("switching back shows a provider's last quota until a new one arrives", asy
   await runtime.update(withProvider(ctx, "opencode-go"));
   assert.match(footerText(footerCalls), /30d:/u);
 
-  let answer!: (status: QuotaStatus | undefined) => void;
-  codexReply = new Promise((resolve) => {
-    answer = resolve;
-  });
+  const lateReply = Promise.withResolvers<QuotaStatus | undefined>();
+  codexReply = lateReply.promise;
   const back = runtime.update(withProvider(ctx, "openai-codex"));
   assert.match(footerText(footerCalls), /5h:/u);
   // A refresh with no reading keeps the last one.
-  answer(undefined);
+  lateReply.resolve(undefined);
   await back;
   assert.match(footerText(footerCalls), /5h:/u);
   runtime.dispose(ctx);

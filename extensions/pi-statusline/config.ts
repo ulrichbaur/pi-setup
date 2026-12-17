@@ -26,19 +26,23 @@ export const DEFAULT_CONFIG: StatuslineConfig = {
 const AGENT_DIR = getAgentDir();
 export const CONFIG_PATH = join(AGENT_DIR, "pi-statusline.json");
 
-export async function loadConfig(path = CONFIG_PATH): Promise<StatuslineConfig> {
-  let raw: unknown;
+/** The parsed config file, or undefined when it does not exist. */
+async function readConfigFile(path: string): Promise<unknown> {
   try {
-    raw = JSON.parse(await readFile(path, "utf8"));
+    return JSON.parse(await readFile(path, "utf8"));
   } catch (error) {
     // A missing config is an intentional, zero-setup state; other failures matter.
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return DEFAULT_CONFIG;
+      return undefined;
     }
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`${path}: ${message}`, { cause: error });
   }
-  return parseConfig(raw, path);
+}
+
+export async function loadConfig(path = CONFIG_PATH): Promise<StatuslineConfig> {
+  const raw = await readConfigFile(path);
+  return raw === undefined ? DEFAULT_CONFIG : parseConfig(raw, path);
 }
 
 // Preserve defaults when a config only overrides selected nested quota settings.

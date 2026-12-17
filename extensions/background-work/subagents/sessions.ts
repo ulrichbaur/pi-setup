@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
 import { isRecord } from "../../../lib/is-record.ts";
+import { parseJson } from "../../../lib/json.ts";
 import { MS_PER_DAY } from "../../../lib/units.ts";
 
 /** Four random bytes give the eight hex digits of a session ID. */
@@ -39,26 +40,27 @@ export function sessionName(agent: string, task: string): string {
   return `${agent}: ${start.length > NAME_TASK_LENGTH ? `${start.slice(0, NAME_TASK_LENGTH)}…` : start}`;
 }
 
+/** The names in `directory`, or none when it cannot be read. */
+function listDirectory(directory: string): string[] {
+  try {
+    return readdirSync(directory);
+  } catch {
+    return [];
+  }
+}
+
 export function findSession(id: string, directory: string = SESSIONS_DIR): string | undefined {
   if (!sessionAgent(id)) {
     return undefined;
   }
-  let names: string[];
-  try {
-    names = readdirSync(directory);
-  } catch {
-    return undefined;
-  }
-  const name = names.find((candidate) => candidate.endsWith(`_${id}.jsonl`));
+  const name = listDirectory(directory).find((candidate) => candidate.endsWith(`_${id}.jsonl`));
   return name ? join(directory, name) : undefined;
 }
 
 export function readSessionCwd(path: string): string {
   const [firstLine] = readFileSync(path, "utf8").split("\n", 1);
-  let header: unknown;
-  try {
-    header = JSON.parse(firstLine);
-  } catch {
+  const header = parseJson(firstLine);
+  if (header === undefined) {
     throw new Error(`${path}: session header is not valid JSON`);
   }
   if (!isRecord(header) || header.type !== "session" || typeof header.cwd !== "string") {
@@ -82,15 +84,12 @@ export async function pruneSessions(
   directory: string = SESSIONS_DIR,
   now: number = Date.now(),
 ): Promise<number> {
-  let names: string[];
-  try {
-    names = await readdir(directory);
-  } catch (error) {
+  const names = await readdir(directory).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return 0;
+      return [];
     }
     throw error;
-  }
+  });
   const deleted = await Promise.all(
     names
       .filter((candidate) => candidate.endsWith(".jsonl"))

@@ -46,15 +46,13 @@ export function stopTool(registry: RunRegistry, waitMs = STOP_WAIT_MS) {
       const { result } = run;
       const runId = result.runId as string;
       const name = `${result.agent} (run ID: ${runId}, session: ${result.sessionId})`;
-      let text: string;
+      let text = `Background subagent ${name} had already ended: ${result.progress.status}.`;
       if (isActive(run)) {
         registry.stop(run, "parent");
         await waitForEnd(registry, run, waitMs, signal);
         text = isActive(run)
           ? `Stop requested for background subagent ${name}. It is still stopping. Its result message follows when it ends.`
           : `Stopped background subagent ${name}: ${result.progress.status}. Its result message follows.`;
-      } else {
-        text = `Background subagent ${name} had already ended: ${result.progress.status}.`;
       }
       return {
         content: [{ type: "text" as const, text }],
