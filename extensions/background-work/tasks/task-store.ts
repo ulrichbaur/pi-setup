@@ -142,7 +142,7 @@ export function displayJobId(id: string, { rows, errors }: Snapshot): string {
 
 export function terminalText(text: string): string {
   return stripVTControlCharacters(text.replaceAll("\t", "    ")).replace(
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: Strip terminal controls not covered by the VT parser.
+    // oxlint-disable-next-line no-control-regex -- Strip terminal controls not covered by the VT parser.
     /[\x00-\x1f\x7f-\x9f]/g,
     "",
   );

@@ -15,7 +15,7 @@ initTheme("dark");
 const plain = (lines: readonly string[]) =>
   lines
     .join("\n")
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escapes.
+    // oxlint-disable-next-line no-control-regex -- terminal escapes.
     .replace(/\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b]*\x1b\\|\x1b\]133;[A-Z]\x07?/g, "")
     .split("\n")
     .map((line) => line.trim())
