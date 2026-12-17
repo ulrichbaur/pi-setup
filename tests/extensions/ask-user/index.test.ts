@@ -1,16 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
-import type {
-  ExtensionAPI,
-  ExtensionUIContext,
-  ToolDefinition,
-} from "@earendil-works/pi-coding-agent";
-import type { TSchema } from "typebox";
+import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 
 import type { AskForm } from "../../../extensions/ask-user/form/component.ts";
 import askUser, { BLOCKED_TEXT, NO_TUI_TEXT } from "../../../extensions/ask-user/index.ts";
 import { CANCELLED_TEXT, type Details } from "../../../extensions/ask-user/result.ts";
+import { fakePi } from "../../helpers.ts";
 import { fakeTui, KEYS, plainTheme, QUESTIONS } from "./fakes.ts";
 
 const DEFAULT_PARAMS = { questions: QUESTIONS };
@@ -22,24 +18,10 @@ type RunResult = {
   terminate?: boolean;
 };
 type CustomFactory = Parameters<ExtensionUIContext["custom"]>[0];
-type Handler = (event: unknown, ctx: unknown) => unknown;
 
 function load() {
-  let tool: ToolDefinition<TSchema, Details> | undefined;
-  const handlers = new Map<string, Handler>();
-  let active = ["read", "ask_user", "bash"];
-  askUser({
-    registerTool(definition: ToolDefinition<TSchema, Details>) {
-      tool = definition;
-    },
-    on(name: string, handler: Handler) {
-      handlers.set(name, handler);
-    },
-    getActiveTools: () => active,
-    setActiveTools(names: string[]) {
-      active = names;
-    },
-  } as unknown as ExtensionAPI);
+  const pi = fakePi({ activeTools: ["read", "ask_user", "bash"] });
+  askUser(pi.api);
 
   let forms = 0;
   // Each opened form receives these keys, then the test sees the result.
@@ -58,24 +40,16 @@ function load() {
         }),
     },
   });
-  const registered = tool ?? assert.fail("ask_user was not registered");
   const run = (params: unknown = DEFAULT_PARAMS, mode = "tui", signal?: AbortSignal) =>
-    registered.execute(
-      "call",
-      params as never,
-      signal,
-      undefined,
-      ctx(mode) as never,
-    ) as Promise<RunResult>;
-  const emit = (name: string, event: unknown, mode = "tui") =>
-    handlers.get(name)?.(event, ctx(mode));
+    pi.executeTool("ask_user", params, ctx(mode), signal) as Promise<RunResult>;
+  const emit = (name: string, event: unknown, mode = "tui") => pi.emit(name, event, ctx(mode));
 
   return {
-    tool: registered,
+    tool: pi.tools.get("ask_user") ?? assert.fail("ask_user was not registered"),
     run,
     emit,
     forms: () => forms,
-    active: () => active,
+    active: pi.activeTools,
     setScript: (keys: string[]) => {
       script = keys;
     },

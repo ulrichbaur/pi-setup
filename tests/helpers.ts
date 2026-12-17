@@ -1,8 +1,16 @@
+import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+
+import {
+  createEventBus,
+  type ExtensionAPI,
+  type RegisteredCommand,
+  type ToolDefinition,
+} from "@earendil-works/pi-coding-agent";
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_INTERVAL_MS = 25;
@@ -58,4 +66,111 @@ export async function waitUntil<T>(
     // oxlint-disable-next-line no-await-in-loop -- Polling waits between checks.
     await delay(intervalMs);
   }
+}
+
+type Handler = (event: unknown, ctx: unknown) => unknown;
+type Command = Omit<RegisteredCommand, "name" | "sourceInfo">;
+type Shortcut = Parameters<ExtensionAPI["registerShortcut"]>[1];
+type Flag = Parameters<ExtensionAPI["registerFlag"]>[1];
+type Renderer = Parameters<ExtensionAPI["registerMessageRenderer"]>[1];
+
+interface FakePiOptions {
+  activeTools?: string[];
+  flags?: Record<string, boolean | string>;
+  exec?: ExtensionAPI["exec"];
+  settings?: ReturnType<ExtensionAPI["getSettings"]>;
+  thinkingLevel?: ReturnType<ExtensionAPI["getThinkingLevel"]>;
+}
+
+/**
+ * A stand-in for the ExtensionAPI an extension registers with. It records the
+ * registrations, calls them the way Pi does, and records what the extension
+ * sends. It supports only the members tests use; any other member throws.
+ */
+export function fakePi(options: FakePiOptions = {}) {
+  const tools = new Map<string, ToolDefinition>();
+  const commands = new Map<string, Command>();
+  const shortcuts = new Map<string, Shortcut>();
+  const renderers = new Map<string, Renderer>();
+  const flags = new Map<string, Flag>();
+  const handlers = new Map<string, Handler[]>();
+  const sent: Parameters<ExtensionAPI["sendMessage"]>[] = [];
+  const entries: [customType: string, data: unknown][] = [];
+  let activeTools = options.activeTools ?? [];
+
+  const members: Record<string, unknown> = {
+    registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
+    registerCommand: (name: string, command: Command) => commands.set(name, command),
+    registerShortcut: (key: string, shortcut: Shortcut) => shortcuts.set(key, shortcut),
+    registerFlag: (name: string, flag: Flag) => flags.set(name, flag),
+    getFlag: (name: string) => options.flags?.[name],
+    registerMessageRenderer: (customType: string, renderer: Renderer) =>
+      renderers.set(customType, renderer),
+    on(event: string, handler: Handler) {
+      handlers.set(event, [...(handlers.get(event) ?? []), handler]);
+      return () =>
+        handlers.set(
+          event,
+          (handlers.get(event) ?? []).filter((other) => other !== handler),
+        );
+    },
+    events: createEventBus(),
+    getActiveTools: () => [...activeTools],
+    setActiveTools(names: string[]) {
+      activeTools = [...names];
+    },
+    sendMessage: (...args: Parameters<ExtensionAPI["sendMessage"]>) => sent.push(args),
+    appendEntry: (customType: string, data: unknown) => entries.push([customType, data]),
+    getSettings: () => options.settings ?? {},
+    getThinkingLevel: () => options.thinkingLevel ?? "off",
+    ...(options.exec && { exec: options.exec }),
+  };
+  const api = new Proxy(members, {
+    get(target, property) {
+      // Symbols and `then` are probed by Node and promises, not by extensions.
+      if (typeof property === "symbol" || property === "then") {
+        return undefined;
+      }
+      if (!(property in target)) {
+        throw new Error(`fakePi does not support pi.${property}`);
+      }
+      return target[property];
+    },
+  }) as unknown as ExtensionAPI;
+
+  return {
+    api,
+    tools,
+    commands,
+    shortcuts,
+    renderers,
+    flags,
+    sent,
+    entries,
+    activeTools: () => [...activeTools],
+    /** The events that have at least one handler. */
+    subscribed: () => [...handlers].filter(([, list]) => list.length > 0).map(([event]) => event),
+    /**
+     * Calls the handlers of `event` in registration order, awaiting each, as
+     * Pi does ("Handlers run in extension load order, then registration
+     * order", extensions.md). Unlike Pi, a handler that throws stops the
+     * dispatch, so the test sees the error. Returns the handlers' results.
+     */
+    async emit(event: string, payload: unknown, ctx: unknown): Promise<unknown[]> {
+      const results: unknown[] = [];
+      for (const handler of handlers.get(event) ?? []) {
+        // oxlint-disable-next-line no-await-in-loop -- Pi awaits each handler before the next.
+        results.push(await handler(payload, ctx));
+      }
+      return results;
+    },
+    runCommand(name: string, args: string, ctx: unknown) {
+      const command = commands.get(name) ?? assert.fail(`no command ${name}`);
+      return command.handler(args, ctx as never);
+    },
+    executeTool(name: string, params: unknown, ctx: unknown, signal?: AbortSignal) {
+      const tool = tools.get(name) ?? assert.fail(`no tool ${name}`);
+      return tool.execute("call", params as never, signal, undefined, ctx as never);
+    },
+  };
 }

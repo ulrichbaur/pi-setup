@@ -3,18 +3,14 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import type {
-  ExtensionAPI,
-  ExtensionCommandContext,
-  SessionEntry,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionCommandContext, SessionEntry } from "@earendil-works/pi-coding-agent";
 
 import saveMarkdown, {
   assistantMarkdown,
   latestAssistantMarkdown,
   markdownTarget,
 } from "../../extensions/save-md.ts";
-import { withTempDir } from "../helpers.ts";
+import { fakePi, withTempDir } from "../helpers.ts";
 
 const assistant = (content: unknown): SessionEntry =>
   ({
@@ -105,17 +101,12 @@ test("/save-md writes Markdown and refuses to overwrite", () =>
     );
   }));
 
-/** Registers /save-md and returns its handler. */
+/** Registers /save-md and returns a function that runs it. */
 function saveMdCommand() {
-  let command: ((args: string, ctx: ExtensionCommandContext) => Promise<void>) | undefined;
-  saveMarkdown({
-    registerCommand: (name: string, definition: { handler: typeof command }) => {
-      assert.equal(name, "save-md");
-      command = definition.handler;
-    },
-  } as unknown as ExtensionAPI);
-  assert.ok(command);
-  return command;
+  const pi = fakePi();
+  saveMarkdown(pi.api);
+  assert.deepEqual([...pi.commands.keys()], ["save-md"]);
+  return (args: string, ctx: ExtensionCommandContext) => pi.runCommand("save-md", args, ctx);
 }
 
 test("/save-md with no assistant Markdown reports it and writes nothing", () =>

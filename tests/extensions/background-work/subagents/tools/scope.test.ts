@@ -1,31 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
 import scope, {
   inScope,
   parseScope,
+  SCOPE_FLAG,
   scopeOverlap,
 } from "../../../../../extensions/background-work/subagents/tools/scope.ts";
+import { fakePi } from "../../../../helpers.ts";
 
-type Handler = (
-  event: { toolName: string; input: unknown },
-  ctx: { cwd: string },
-) => { block: boolean; reason: string } | undefined;
+type Verdict = { block: boolean; reason: string } | undefined;
 
 function load(flag: string | undefined) {
-  let handler: Handler | undefined;
-  scope({
-    registerFlag: () => {},
-    getFlag: () => flag,
-    on: (event: string, fn: Handler) => {
-      if (event === "tool_call") {
-        handler = fn;
-      }
-    },
-  } as unknown as ExtensionAPI);
-  return (toolName: string, input: unknown) => handler?.({ toolName, input }, { cwd: "/repo" });
+  const pi = fakePi(flag === undefined ? {} : { flags: { [SCOPE_FLAG]: flag } });
+  scope(pi.api);
+  return async (toolName: string, input: unknown) => {
+    const [verdict] = await pi.emit("tool_call", { toolName, input }, { cwd: "/repo" });
+    return verdict as Verdict;
+  };
 }
 
 test("a path is in scope when it is a scope path or lies below one", () => {
@@ -46,26 +38,30 @@ test("only a JSON array of absolute paths is a scope", () => {
   }
 });
 
-test("edit and write may change only paths in the scope", () => {
+test("edit and write may change only paths in the scope", async () => {
   const call = load(JSON.stringify(["/repo/src"]));
-  assert.equal(call("edit", { path: "src/a.ts" }), undefined);
-  assert.equal(call("write", { path: "/repo/src/new.ts" }), undefined);
-  assert.equal(call("read", { path: "/etc/passwd" }), undefined);
-  assert.equal(call("bash", { command: "touch lib/a.ts" }), undefined);
-  const outside = call("edit", { path: "lib/a.ts" });
+  assert.equal(await call("edit", { path: "src/a.ts" }), undefined);
+  assert.equal(await call("write", { path: "/repo/src/new.ts" }), undefined);
+  assert.equal(await call("read", { path: "/etc/passwd" }), undefined);
+  assert.equal(await call("bash", { command: "touch lib/a.ts" }), undefined);
+  const outside = await call("edit", { path: "lib/a.ts" });
   assert.equal(outside?.block, true);
   assert.match(
     outside?.reason ?? "",
     /^lib\/a\.ts is outside your scope \(\/repo\/src\)\. Report the change you need/u,
   );
-  assert.equal(call("write", {})?.block, true);
+  const pathless = await call("write", {});
+  assert.equal(pathless?.block, true);
 });
 
-test("without a readable scope, every edit is refused", () => {
-  for (const flag of [undefined, "not json"]) {
-    const call = load(flag);
-    assert.match(call("edit", { path: "src/a.ts" })?.reason ?? "", /no readable scope/u);
-  }
+test("without a readable scope, every edit is refused", async () => {
+  await Promise.all(
+    [undefined, "not json"].map(async (flag) => {
+      const call = load(flag);
+      const refused = await call("edit", { path: "src/a.ts" });
+      assert.match(refused?.reason ?? "", /no readable scope/u);
+    }),
+  );
 });
 
 test("scopes overlap when a path in one equals or contains a path in the other", () => {

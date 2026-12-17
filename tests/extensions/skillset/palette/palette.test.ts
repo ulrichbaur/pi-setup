@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
 import skillPalette from "../../../../extensions/skillset/palette/palette.ts";
+import { fakePi } from "../../../helpers.ts";
 
-type CommandHandler = (args: string, ctx: unknown) => Promise<void>;
-
-function unregistered(): never {
-  assert.fail("the command was not registered");
-}
 type PaletteFactory = (
   tui: unknown,
   theme: unknown,
@@ -33,19 +27,13 @@ async function open(
     skills = [skill("zeta", "database migration"), skill("alpha", "frontend deployment")],
   } = {},
 ) {
-  let handler: CommandHandler = unregistered;
+  const pi = fakePi();
   let editor = "draft";
   let rendered = "";
   const notices: [string, string][] = [];
-  skillPalette({
-    registerCommand(_name: string, command: { handler: CommandHandler }) {
-      ({ handler } = command);
-    },
-    on() {
-      assert.fail("palette must not register background hooks");
-    },
-  } as unknown as ExtensionAPI);
-  await handler("", {
+  skillPalette(pi.api);
+  assert.deepEqual(pi.subscribed(), [], "palette must not register background hooks");
+  await pi.runCommand("skill", "", {
     mode,
     getSystemPromptOptions: () => ({ skills }),
     ui: {

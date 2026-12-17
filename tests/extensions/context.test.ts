@@ -2,12 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type {
-  ExtensionAPI,
-  ExtensionCommandContext,
-  SessionEntry,
-  Theme,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionCommandContext, SessionEntry, Theme } from "@earendil-works/pi-coding-agent";
 import { visibleWidth } from "@earendil-works/pi-tui";
 
 import contextExtension, {
@@ -15,6 +10,7 @@ import contextExtension, {
   computeContextBreakdown,
   renderContextOverlay,
 } from "../../extensions/context.ts";
+import { fakePi } from "../helpers.ts";
 
 const CONTEXT_WINDOW_TOKENS = 10_000;
 const ASSISTANT_CACHE_READ_TOKENS = 40;
@@ -332,22 +328,12 @@ test("renderContextOverlay fills the width inside its border and suggests fixes"
 });
 
 test("/context reports that non-TUI modes cannot show the overlay", async () => {
-  let command: ((args: string, ctx: ExtensionCommandContext) => Promise<void>) | undefined;
-  contextExtension({
-    registerCommand(
-      name: string,
-      definition: {
-        handler: (args: string, ctx: ExtensionCommandContext) => Promise<void>;
-      },
-    ) {
-      assert.equal(name, "context");
-      command = definition.handler;
-    },
-  } as unknown as ExtensionAPI);
-  assert.ok(command);
+  const pi = fakePi();
+  contextExtension(pi.api);
+  assert.deepEqual([...pi.commands.keys()], ["context"]);
 
   const notifications: string[] = [];
-  await command("", {
+  await pi.runCommand("context", "", {
     mode: "print",
     ui: {
       notify(message: string) {
@@ -359,15 +345,10 @@ test("/context reports that non-TUI modes cannot show the overlay", async () => 
 });
 
 test("/context before any usage tells the user to send a message", async () => {
-  let command: ((args: string, ctx: ExtensionCommandContext) => Promise<void>) | undefined;
-  contextExtension({
-    registerCommand(_name: string, definition: { handler: NonNullable<typeof command> }) {
-      command = definition.handler;
-    },
-  } as unknown as ExtensionAPI);
-  assert.ok(command);
+  const pi = fakePi();
+  contextExtension(pi.api);
   const notices: [string, string][] = [];
-  await command("", {
+  await pi.runCommand("context", "", {
     mode: "tui",
     getContextUsage: () => undefined,
     ui: {

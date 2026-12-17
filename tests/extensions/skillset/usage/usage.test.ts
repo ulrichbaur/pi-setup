@@ -4,19 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
 import skillUsage, { exportSkillUsage } from "../../../../extensions/skillset/usage/usage.ts";
+import { fakePi } from "../../../helpers.ts";
 
 const PERMISSION_BITS = 0o777;
 const OWNER_READ_WRITE = 0o600;
 const OWNER_READ_WRITE_EXECUTE = 0o700;
-
-type CommandHandler = (args: string, ctx: unknown) => Promise<void>;
-
-function unregistered(): never {
-  assert.fail("the command was not registered");
-}
 
 test("exports immutable unique timestamped reports beneath the configured agent directory", async () => {
   const directory = await mkdtemp(join(tmpdir(), "skill-export-"));
@@ -25,17 +18,11 @@ test("exports immutable unique timestamped reports beneath the configured agent 
   try {
     await mkdir(join(directory, "sessions"));
     await writeFile(join(directory, "sessions", "bad.jsonl"), "broken");
-    let handler: CommandHandler = unregistered;
-    skillUsage({
-      registerCommand(_name: string, command: { handler: CommandHandler }) {
-        ({ handler } = command);
-      },
-      on() {
-        assert.fail("no background hooks");
-      },
-    } as unknown as ExtensionAPI);
+    const pi = fakePi();
+    skillUsage(pi.api);
+    assert.deepEqual(pi.subscribed(), [], "no background hooks");
     const notifications: [string, string][] = [];
-    await handler("", {
+    await pi.runCommand("usage", "", {
       hasUI: true,
       ui: {
         notify(text: string, level: string) {
@@ -65,7 +52,7 @@ test("exports immutable unique timestamped reports beneath the configured agent 
       ),
     );
     const rejected: [string, string][] = [];
-    await handler("extra", {
+    await pi.runCommand("usage", "extra", {
       hasUI: true,
       ui: {
         notify(text: string, level: string) {

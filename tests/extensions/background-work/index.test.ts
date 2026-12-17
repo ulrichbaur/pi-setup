@@ -4,9 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
-import { installFakePiPackage } from "../../helpers.ts";
+import { fakePi, installFakePiPackage } from "../../helpers.ts";
 
 // The features resolve the agent directory when they load, so it is set
 // before the import.
@@ -17,35 +15,9 @@ installFakePiPackage(agentDir, "pi-web-search");
 process.env.PI_CODING_AGENT_DIR = agentDir;
 const { default: backgroundWork } = await import("../../../extensions/background-work/index.ts");
 
-type Handler = (event: unknown, ctx: unknown) => unknown;
-
 async function load() {
-  const tools: string[] = [];
-  const starts: Handler[] = [];
-  const commands: Record<string, (args: string, ctx: unknown) => unknown> = {};
-  const pi = {
-    registerTool: ({ name }: { name: string }) => tools.push(name),
-    registerCommand: (
-      name: string,
-      command: { handler: (args: string, ctx: unknown) => unknown },
-    ) => {
-      commands[name] = command.handler;
-    },
-    registerShortcut: () => {},
-    registerMessageRenderer: () => {},
-    sendMessage: () => {},
-    appendEntry: () => {},
-    getSettings: () => ({}),
-    getActiveTools: () => tools,
-    setActiveTools: () => {},
-    events: { emit: () => {}, on: () => () => {} },
-    on: (event: string, handler: Handler) => {
-      if (event === "session_start") {
-        starts.push(handler);
-      }
-    },
-  } as unknown as ExtensionAPI;
-  await backgroundWork(pi);
+  const pi = fakePi();
+  await backgroundWork(pi.api);
   const notices: string[] = [];
   const ctx = {
     mode: "tui",
@@ -58,11 +30,8 @@ async function load() {
       setStatus: () => {},
     },
   };
-  for (const handler of starts) {
-    // oxlint-disable-next-line no-await-in-loop -- Pi runs handlers in registration order.
-    await handler({}, ctx);
-  }
-  return { tools, notices, commands };
+  await pi.emit("session_start", {}, ctx);
+  return { tools: [...pi.tools.keys()], notices, pi };
 }
 
 test("a broken subagent config leaves the shell tasks working", async () => {
@@ -93,10 +62,10 @@ test("/tasks opens when the job records cannot be read", async () => {
   // A file where the session's job folder belongs makes reading it fail.
   mkdirSync(join(agentDir, "background-tasks"), { recursive: true });
   writeFileSync(join(agentDir, "background-tasks", sessionId), "");
-  const { commands } = await load();
+  const { pi } = await load();
   const notices: string[] = [];
   let screen = "";
-  await commands.tasks("", {
+  await pi.runCommand("tasks", "", {
     mode: "tui",
     sessionManager: { getSessionId: () => sessionId },
     ui: {

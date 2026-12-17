@@ -7,15 +7,13 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
-import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
-
 import { registerTasks } from "../../../../extensions/background-work/tasks/register.ts";
 import {
   DEFAULT_TIMEOUT_MS,
   jobDir,
   readJob,
 } from "../../../../extensions/background-work/tasks/runner.ts";
-import { waitUntil, withTempDir } from "../../../helpers.ts";
+import { fakePi, waitUntil, withTempDir } from "../../../helpers.ts";
 import { startFakeModel, text } from "../../../tui/fake-model.ts";
 import { record } from "./fake-jobs.ts";
 
@@ -163,7 +161,7 @@ test(
 
 /**
  * Registers the task feature with a fake Pi in the given mode and starts its
- * session. Once `close` runs, the fake throws like a closed Pi runtime.
+ * session. Once `close` runs, the session's ctx throws like a stale one.
  */
 async function withFeature(
   mode: string,
@@ -172,10 +170,7 @@ async function withFeature(
     sessionId: string;
     registry: Awaited<ReturnType<typeof registerTasks>>["registry"];
     jobs: () => string;
-    handlers: Record<string, (event: unknown, ctx?: unknown) => void>;
-    tools: Record<string, ToolDefinition>;
-    active: () => string[];
-    sent: [unknown, unknown][];
+    pi: ReturnType<typeof fakePi>;
     close: () => void;
   }) => Promise<void>,
 ): Promise<void> {
@@ -189,29 +184,13 @@ async function withFeature(
           throw new Error("This extension ctx is stale");
         }
       };
-      const handlers: Record<string, (event: unknown, ctx?: unknown) => void> = {};
-      const sent: [unknown, unknown][] = [];
-      const tools: Record<string, ToolDefinition> = {};
-      let active = ["read", "task_start", "task_stop", "task_status", "bash"];
-      const pi = {
-        registerTool: (tool: ToolDefinition) => {
-          tools[tool.name] = tool;
-        },
-        getActiveTools: () => active,
-        setActiveTools: (names: string[]) => {
-          active = names;
-        },
-        on: (event: string, handler: (event: unknown, ctx?: unknown) => void) => {
-          handlers[event] = handler;
-        },
-        sendMessage: (message: unknown, options: unknown) => {
-          stale();
-          sent.push([message, options]);
-        },
-      } as unknown as ExtensionAPI;
-      const { registry, root: jobs } = await registerTasks(pi);
+      const pi = fakePi({
+        activeTools: ["read", "task_start", "task_stop", "task_status", "bash"],
+      });
+      const { registry, root: jobs } = await registerTasks(pi.api);
       const sessionId = "00112233-4455-6677-8899-aabbccddeeff";
-      handlers.session_start(
+      await pi.emit(
+        "session_start",
         {},
         {
           mode,
@@ -224,10 +203,7 @@ async function withFeature(
         sessionId,
         registry,
         jobs,
-        handlers,
-        tools,
-        active: () => active,
-        sent,
+        pi,
         close: () => {
           closed = true;
         },
@@ -245,10 +221,10 @@ async function withFeature(
 const unix = { skip: process.platform === "win32", timeout: 20_000 };
 
 test("a job end during shutdown reaches neither the closed pi nor its ctx", unix, async () => {
-  await withFeature("tui", async ({ root, sessionId, registry, jobs, handlers, sent, close }) => {
+  await withFeature("tui", async ({ root, sessionId, registry, jobs, pi, close }) => {
     // The notice starts its read; then the session shuts down.
     registry.onEnd(() => {
-      handlers.session_shutdown({ reason: "quit" });
+      void pi.emit("session_shutdown", { reason: "quit" }, {});
       close();
     });
     const { dir } = await registry.start(jobs(), sessionId, {
@@ -257,18 +233,18 @@ test("a job end during shutdown reaches neither the closed pi nor its ctx", unix
     });
     await waitUntil(() => readJob(dir).finishedAt !== undefined);
     await delay(NO_NOTICE_WAIT_MS);
-    assert.deepEqual(sent, []);
+    assert.deepEqual(pi.sent, []);
   });
 });
 
 test("in RPC mode, a job end is announced with its output and starts a turn", unix, async () => {
-  await withFeature("rpc", async ({ root, sessionId, registry, jobs, sent }) => {
+  await withFeature("rpc", async ({ root, sessionId, registry, jobs, pi }) => {
     await registry.start(jobs(), sessionId, {
       cwd: root,
       command: "echo built",
     });
-    await waitUntil(() => sent.length === 1);
-    const [[message, options]] = sent;
+    await waitUntil(() => pi.sent.length === 1);
+    const [[message, options]] = pi.sent;
     assert.match(
       String((message as { content: string }).content),
       /completed · exit 0\.[\s\S]*\nEnd of output:\nbuilt$/u,
@@ -278,7 +254,7 @@ test("in RPC mode, a job end is announced with its output and starts a turn", un
 });
 
 test("a job from another session is not announced in this one", unix, async () => {
-  await withFeature("rpc", async ({ root, sessionId, registry, jobs, sent }) => {
+  await withFeature("rpc", async ({ root, sessionId, registry, jobs, pi }) => {
     // After /new, a job of the previous session can end in this runtime.
     const other = await registry.start(jobs(), "ffeeddcc-bbaa-9988-7766-554433221100", {
       cwd: root,
@@ -289,25 +265,26 @@ test("a job from another session is not announced in this one", unix, async () =
       cwd: root,
       command: "echo ours",
     });
-    await waitUntil(() => sent.length === 1);
+    await waitUntil(() => pi.sent.length === 1);
     await delay(NO_NOTICE_WAIT_MS);
-    assert.equal(sent.length, 1);
+    assert.equal(pi.sent.length, 1);
     assert.match(
-      String(((sent[0] ?? assert.fail("nothing sent"))[0] as { content: string }).content),
+      String(((pi.sent[0] ?? assert.fail("nothing sent"))[0] as { content: string }).content),
       /\nEnd of output:\nours$/u,
     );
   });
 });
 
 test("interrupted jobs are announced once, without starting a turn", unix, async () => {
-  await withFeature("rpc", async ({ sessionId, jobs, handlers, sent }) => {
+  await withFeature("rpc", async ({ sessionId, jobs, pi }) => {
     // A job Pi never saw end, from a run of Pi that has closed.
     const dir = record(jobs(), "c3000000-0000-4000-8000-000000000003", {
       label: "Lost",
       startedAt: new Date().toISOString(),
     });
     const start = () =>
-      handlers.session_start(
+      pi.emit(
+        "session_start",
         {},
         {
           mode: "rpc",
@@ -315,18 +292,18 @@ test("interrupted jobs are announced once, without starting a turn", unix, async
           ui: { notify: () => {}, setStatus: () => {} },
         },
       );
-    start();
+    await start();
     await waitUntil(() => readJob(dir).noticeSent === true);
-    assert.equal(sent.length, 1);
-    const [[message, options]] = sent;
+    assert.equal(pi.sent.length, 1);
+    const [[message, options]] = pi.sent;
     assert.match(
       String((message as { content: string }).content),
       /^Background task \(Lost\) interrupted when Pi closed/iu,
     );
     assert.deepEqual(options, { deliverAs: "steer", triggerTurn: false });
-    start();
+    await start();
     await delay(NO_NOTICE_WAIT_MS);
-    assert.equal(sent.length, 1);
+    assert.equal(pi.sent.length, 1);
   });
 });
 
@@ -334,13 +311,11 @@ test(
   "task_start runs without a limit at timeoutMs 0, in a cwd relative to Pi's",
   unix,
   async () => {
-    await withFeature("rpc", async ({ root, sessionId, tools }) => {
+    await withFeature("rpc", async ({ root, sessionId, pi }) => {
       await mkdir(join(root, "sub"));
-      const started = await tools.task_start.execute(
-        "call",
+      const started = await pi.executeTool(
+        "task_start",
         { command: "true", timeoutMs: 0, cwd: "sub" },
-        undefined,
-        undefined,
         {
           mode: "rpc",
           cwd: root,
@@ -348,7 +323,7 @@ test(
             getSessionFile: () => join(root, "session.jsonl"),
             getSessionId: () => sessionId,
           },
-        } as never,
+        },
       );
       const dir = dirname((started.details as { logPath: string }).logPath);
       const job = readJob(dir);
@@ -367,21 +342,21 @@ test("the task tools are offered only where a notice reports a job's end", unix,
     ["json", false],
   ] as const) {
     // oxlint-disable-next-line no-await-in-loop -- Each mode sets PI_CODING_AGENT_DIR for this process.
-    await withFeature(mode, async ({ root, sessionId, tools, active }) => {
+    await withFeature(mode, async ({ root, sessionId, pi }) => {
       assert.deepEqual(
-        active(),
+        pi.activeTools(),
         announced ? ["read", "task_start", "task_stop", "task_status", "bash"] : ["read", "bash"],
         mode,
       );
       const call = (name: string, params: Record<string, unknown>) =>
-        tools[name].execute("call", params, undefined, undefined, {
+        pi.executeTool(name, params, {
           mode,
           cwd: root,
           sessionManager: {
             getSessionFile: () => join(root, "session.jsonl"),
             getSessionId: () => sessionId,
           },
-        } as never);
+        });
       if (!announced) {
         await Promise.all(
           (
@@ -412,13 +387,13 @@ test("the task tools are offered only where a notice reports a job's end", unix,
 test("a quit leaves jobs to their workers, other shutdowns stop them", unix, async () => {
   for (const reason of ["quit", "new", "resume", "fork"]) {
     // oxlint-disable-next-line no-await-in-loop -- Each case sets PI_CODING_AGENT_DIR for this process.
-    await withFeature("tui", async ({ root, sessionId, registry, jobs, handlers }) => {
+    await withFeature("tui", async ({ root, sessionId, registry, jobs, pi }) => {
       const { job, dir } = await registry.start(jobs(), sessionId, {
         cwd: root,
         command: "sleep 30",
       });
       await waitUntil(() => readJob(dir).state === "running");
-      handlers.session_shutdown({ reason });
+      await pi.emit("session_shutdown", { reason }, {});
       // On quit, Pi's exit closes the worker's channel, and the worker
       // records the end. This test process stays, so it stops the job.
       assert.equal(readJob(dir).state, reason === "quit" ? "running" : "stopping", reason);

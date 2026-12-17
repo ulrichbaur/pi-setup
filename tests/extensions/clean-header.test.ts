@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type ExtensionAPI, type Theme, VERSION } from "@earendil-works/pi-coding-agent";
+import { type Theme, VERSION } from "@earendil-works/pi-coding-agent";
 
 import cleanHeader, { cleanHeaderText } from "../../extensions/clean-header.ts";
+import { fakePi } from "../helpers.ts";
 
 const theme = {
   fg(_color: string, text: string) {
@@ -29,16 +30,13 @@ test("cleanHeaderText keeps the compact startup header to two lines", () => {
   assert.match(lines[1], /more/u);
 });
 
-test("the header is replaced only in the terminal UI", () => {
-  let start: ((event: unknown, ctx: unknown) => void) | undefined;
-  cleanHeader({
-    on: (_event: string, handler: typeof start) => {
-      start = handler;
-    },
-  } as unknown as ExtensionAPI);
+test("the header is replaced only in the terminal UI", async () => {
+  const pi = fakePi();
+  cleanHeader(pi.api);
   const headers: string[] = [];
   for (const mode of ["tui", "rpc", "print", "json"]) {
-    start?.({}, { mode, ui: { setHeader: () => headers.push(mode) } });
+    // oxlint-disable-next-line no-await-in-loop -- Pi starts one session at a time.
+    await pi.emit("session_start", {}, { mode, ui: { setHeader: () => headers.push(mode) } });
   }
   assert.deepEqual(headers, ["tui"]);
 });

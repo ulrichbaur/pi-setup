@@ -4,15 +4,13 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
 
-import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
+import type { Theme } from "@earendil-works/pi-coding-agent";
 
 import type { SubagentDetails } from "../../../../extensions/background-work/subagents/types.ts";
-import { installFakePiPackage, waitUntil } from "../../../helpers.ts";
+import { fakePi, installFakePiPackage, waitUntil } from "../../../helpers.ts";
 
 const WIDTH = 80;
 const COST_TOLERANCE = 1e-12;
-
-function noop(): void {}
 
 // The extension reads its config and resolves the agent directory when it
 // loads, so both are set before the import.
@@ -55,85 +53,37 @@ const theme = {
   bold: (text: string) => text,
 } as unknown as Theme;
 
-type Sent = { message: Record<string, unknown>; options: unknown };
-type Handler = (event?: unknown, ctx?: unknown) => void;
+type SubagentTool = {
+  description: string;
+  renderResult: (...args: unknown[]) => { render: (width: number) => string[] };
+};
+type RunResult = { content: { text: string }[]; details: SubagentDetails };
+type Peeked = {
+  content: { text: string }[];
+  details: {
+    runId: string;
+    status: string;
+    elapsedMs: number;
+    error?: string;
+    result?: string;
+  }[];
+};
+type Halted = {
+  content: { text: string }[];
+  details: { runId: string; status: string };
+};
+
+const COST_CHANNEL = "subagents:cost";
 
 function load(locate?: (source: string) => string | undefined) {
   let closed = false;
-  const sent: Sent[] = [];
   const costs: unknown[] = [];
-  const appended: { type: string; customType: string; data: unknown }[] = [];
-  const handlers: Record<string, Handler> = {};
-  let tool: {
-    description: string;
-    execute: (...args: unknown[]) => Promise<{
-      content: { text: string }[];
-      details: SubagentDetails;
-    }>;
-    renderResult: (...args: unknown[]) => { render: (width: number) => string[] };
-  };
-  let peek: (params: { runId?: string; session?: string }) => Promise<{
-    details: {
-      runId: string;
-      status: string;
-      elapsedMs: number;
-      error?: string;
-      result?: string;
-    }[];
-  }>;
-  let halt: (params: { runId: string }) => Promise<{
-    content: { text: string }[];
-    details: { runId: string; status: string };
-  }>;
-  let delivered = noop;
-  const arrived = new Promise<void>((resolve) => {
-    delivered = resolve;
-  });
-  const pi = {
-    registerTool: (definition: typeof tool & { name: string }) => {
-      if (definition.name === "subagent_status") {
-        peek = (params) =>
-          definition.execute("status", params) as unknown as ReturnType<typeof peek>;
-      } else if (definition.name === "subagent_stop") {
-        halt = (params) => definition.execute("stop", params) as unknown as ReturnType<typeof halt>;
-      } else {
-        tool = definition;
-      }
-    },
-    registerMessageRenderer: () => {},
-    appendEntry: (customType: string, data: unknown) => {
-      if (closed) {
-        throw new Error("This extension ctx is stale");
-      }
-      appended.push({ type: "custom", customType, data });
-    },
-    events: {
-      // Like Pi's, the API throws once its runtime is closed.
-      emit: (channel: string, data: unknown) => {
-        if (closed) {
-          throw new Error("This extension ctx is stale");
-        }
-        costs.push([channel, data]);
-      },
-      on: () => () => {},
-    },
-    // Pi runs every handler of an event in registration order.
-    on: (event: string, handler: Handler) => {
-      const previous = handlers[event];
-      handlers[event] = previous
-        ? (data, ctx) => {
-            previous(data, ctx);
-            handler(data, ctx);
-          }
-        : handler;
-    },
-    sendMessage: (message: Record<string, unknown>, options: unknown) => {
-      sent.push({ message, options });
-      delivered();
-    },
-  } as unknown as ExtensionAPI;
+  const pi = fakePi();
+  pi.api.events.on(COST_CHANNEL, (data) => costs.push([COST_CHANNEL, data]));
   const registry = new RunRegistry();
-  subagents(pi, registry, locate);
+  subagents(pi.api, registry, locate);
+  const tool = (pi.tools.get("subagent") ??
+    assert.fail("subagent was not registered")) as unknown as SubagentTool;
   const notices: string[] = [];
   const levels: string[] = [];
   const ctx = {
@@ -157,7 +107,7 @@ function load(locate?: (source: string) => string | undefined) {
   };
   // The terminal runs subagents in the background; print mode waits.
   const run = (params: Record<string, unknown>, mode = "tui", signal?: AbortSignal) =>
-    tool.execute("call", params, signal, undefined, { ...ctx, mode });
+    pi.executeTool("subagent", params, { ...ctx, mode }, signal) as Promise<RunResult>;
   return {
     run,
     notices,
@@ -166,27 +116,30 @@ function load(locate?: (source: string) => string | undefined) {
     close: () => {
       closed = true;
     },
-    peek: (params: { runId?: string; session?: string } = {}) => peek(params),
-    halt: (params: { runId: string }) => halt(params),
-    sent,
-    arrived,
-    handlers,
+    peek: (params: { runId?: string; session?: string } = {}) =>
+      pi.executeTool("subagent_status", params, ctx) as Promise<Peeked>,
+    halt: (params: { runId: string }) =>
+      pi.executeTool("subagent_stop", params, ctx) as Promise<Halted>,
+    sent: pi.sent,
+    arrived: () => waitUntil(() => pi.sent.length > 0, { describe: () => "a sent message" }),
+    emit: pi.emit,
     registry,
     costs,
-    appended,
+    appended: pi.entries,
     description: () => tool.description,
     renderResult: (...args: unknown[]) => tool.renderResult(...args),
   };
 }
 
 test("without pi-smart-fetch the researcher is unavailable", async () => {
-  const { handlers, description, run } = load(() => undefined);
+  const { emit, description, run } = load(() => undefined);
   assert.doesNotMatch(description(), /researcher/u);
   assert.match(description(), /scout \(/u);
   const reason =
     "Subagent researcher unavailable: web_search needs the Pi package npm:pi-web-search, which is not installed. Install it with: pi install npm:pi-web-search; web_fetch, batch_web_fetch need the Pi package npm:pi-smart-fetch, which is not installed. Install it with: pi install npm:pi-smart-fetch";
   const notices: [string, string][] = [];
-  handlers.session_start(
+  await emit(
+    "session_start",
     {},
     {
       sessionManager: { getBranch: () => [] },
@@ -250,8 +203,8 @@ test("a background run returns at once and delivers its result later", async () 
   assert.match(row[0], /^⇢ scout scout-[0-9a-f]{8} started in the background$/u);
   assert.deepEqual(row.slice(1), ["Task: look around", "Follow it with /tasks."]);
 
-  await arrived;
-  const [{ message, options }] = sent;
+  await arrived();
+  const [[message, options]] = sent;
   assert.deepEqual(options, { triggerTurn: true, deliverAs: "steer" });
   assert.equal(message.customType, RESULT_MESSAGE_TYPE);
   assert.equal(message.display, true);
@@ -307,18 +260,22 @@ test("a named model runs with the thinking level its settings give it", async ()
 });
 
 test("a task can name only skills that Pi loaded for the session", async () => {
-  const { run, handlers, registry } = load();
-  handlers.before_agent_start({
-    systemPromptOptions: {
-      skills: [
-        {
-          name: "review",
-          filePath: "/skills/review/SKILL.md",
-          description: "Review code",
-        },
-      ],
+  const { run, emit, registry } = load();
+  await emit(
+    "before_agent_start",
+    {
+      systemPromptOptions: {
+        skills: [
+          {
+            name: "review",
+            filePath: "/skills/review/SKILL.md",
+            description: "Review code",
+          },
+        ],
+      },
     },
-  });
+    {},
+  );
   await assert.rejects(run({ agent: "analyst", task: "review", skills: ["reviw"] }, "print"), {
     message: "Skill reviw is not loaded. Loaded skills: review",
   });
@@ -334,7 +291,7 @@ test(
   },
   async () => {
     process.env.FAKE_PI_MODE = "hang";
-    const { run, registry, handlers } = load();
+    const { run, registry, emit } = load();
     try {
       await assert.rejects(run({ agent: "implementer", task: "fix" }), {
         message: "implementer needs a scope: the files and directories it may change",
@@ -356,7 +313,7 @@ test(
       // Agents that do not edit are not limited by it.
       await run({ agent: "scout", task: "look around" });
     } finally {
-      handlers.session_shutdown({ reason: "quit" });
+      await emit("session_shutdown", { reason: "quit" }, {});
       delete process.env.FAKE_PI_MODE;
     }
   },
@@ -369,7 +326,7 @@ test(
   },
   async () => {
     process.env.FAKE_PI_MODE = "hang";
-    const { run, registry, handlers } = load();
+    const { run, registry, emit } = load();
     try {
       await assert.rejects(
         run({
@@ -392,7 +349,7 @@ test(
       await run({ agent: "implementer", task: "fix b", scope: ["src/b"] });
       assert.equal(registry.list().length, 2);
     } finally {
-      handlers.session_shutdown({ reason: "quit" });
+      await emit("session_shutdown", { reason: "quit" }, {});
       delete process.env.FAKE_PI_MODE;
     }
   },
@@ -405,32 +362,34 @@ test(
   },
   async () => {
     process.env.FAKE_PI_MODE = "hang";
-    const { run, registry, handlers } = load();
-    const edit = (toolName: string, path: unknown) =>
-      (
-        handlers.tool_call as unknown as (
-          event: unknown,
-          ctx: unknown,
-        ) => { block: boolean; reason: string } | undefined
-      )({ toolName, input: { path } }, { cwd: process.cwd() });
+    const { run, registry, emit } = load();
+    const edit = async (toolName: string, path: unknown) => {
+      const [verdict] = await emit(
+        "tool_call",
+        { toolName, input: { path } },
+        { cwd: process.cwd() },
+      );
+      return verdict as { block: boolean; reason: string } | undefined;
+    };
     try {
       await run({ agent: "implementer", task: "fix a", scope: ["src/a"] });
       const [running] = registry.list();
-      const blocked = edit("edit", "src/a/x.ts");
+      const blocked = await edit("edit", "src/a/x.ts");
       assert.equal(blocked?.block, true);
       assert.equal(
         blocked?.reason,
         `src/a/x.ts is in the scope of running implementer ${running.result.sessionId}. Wait for its result, stop it, or change other files.`,
       );
-      assert.equal(edit("write", join(process.cwd(), "src/a"))?.block, true);
-      assert.equal(edit("edit", "src/b/x.ts"), undefined);
-      assert.equal(edit("read", "src/a/x.ts"), undefined);
+      const whole = await edit("write", join(process.cwd(), "src/a"));
+      assert.equal(whole?.block, true);
+      assert.equal(await edit("edit", "src/b/x.ts"), undefined);
+      assert.equal(await edit("read", "src/a/x.ts"), undefined);
       // Once the implementer stops, its files are free again.
       registry.stop(running);
       await waitUntil(() => !isActive(running));
-      assert.equal(edit("edit", "src/a/x.ts"), undefined);
+      assert.equal(await edit("edit", "src/a/x.ts"), undefined);
     } finally {
-      handlers.session_shutdown({ reason: "quit" });
+      await emit("session_shutdown", { reason: "quit" }, {});
       delete process.env.FAKE_PI_MODE;
     }
   },
@@ -452,7 +411,7 @@ test("RPC mode runs in the background, like the terminal", async () => {
   const started = await run({ agent: "scout", task: "look around" }, "rpc");
   assert.equal(started.details.background, true);
   assert.ok(started.details.results[0].runId);
-  await arrived;
+  await arrived();
   assert.equal(sent.length, 1);
 });
 
@@ -531,7 +490,7 @@ test("a call needs exactly one mode and at most the configured tasks", async () 
 
 test("a running session, or one named twice, does not start again", async () => {
   process.env.FAKE_PI_MODE = "hang";
-  const { run, handlers, registry } = load();
+  const { run, emit, registry } = load();
   const sessionId = "scout-0000beef";
   const file = join(agentDir, "subagents", "sessions", `2026-01-01_${sessionId}.jsonl`);
   mkdirSync(join(file, ".."), { recursive: true });
@@ -554,7 +513,7 @@ test("a running session, or one named twice, does not start again", async () => 
     await assert.rejects(run({ session: sessionId, task: "again" }), running);
     assert.equal(registry.list().length, 1);
   } finally {
-    handlers.session_shutdown();
+    await emit("session_shutdown", undefined, {});
     delete process.env.FAKE_PI_MODE;
     rmSync(file, { force: true });
   }
@@ -641,10 +600,11 @@ test(
     mkdirSync(sessions, { recursive: true });
     const broken = join(sessions, "2026-01-01_scout-0000dead.jsonl");
     symlinkSync(join(sessions, "missing"), broken);
-    const { handlers } = load();
+    const { emit } = load();
     const warnings: string[] = [];
     try {
-      handlers.session_start(
+      await emit(
+        "session_start",
         {},
         {
           sessionManager: { getBranch: () => [] },
@@ -703,9 +663,9 @@ test(
 );
 
 test("results of a shut-down session are never delivered", async () => {
-  const { run, sent, handlers, registry } = load();
+  const { run, sent, emit, registry } = load();
   await run({ agent: "scout", task: "look around" });
-  handlers.session_shutdown();
+  await emit("session_shutdown", undefined, {});
   await waitUntil(() =>
     registry.list().every((subagent) => subagent.result.progress.status === "stopped"),
   );
@@ -785,7 +745,7 @@ test(
       const running = await halt({ runId: first });
       assert.equal(running.details.status, "stopped");
       await waitUntil(() => sent.length === 2);
-      for (const { message, options } of sent) {
+      for (const [message, options] of sent) {
         assert.deepEqual(options, { triggerTurn: false, deliverAs: "steer" });
         const [result] = (message.details as SubagentDetails).results;
         assert.equal(result.progress.error, "Stopped by the parent agent");
@@ -812,11 +772,12 @@ test("a user stop delivers the result without starting a turn", async () => {
     await waitUntil(() => live.result.live !== undefined);
     registry.stop(live);
     await waitUntil(() => sent.length === 1);
-    assert.deepEqual(sent[0].options, {
+    const [[message, options]] = sent;
+    assert.deepEqual(options, {
       triggerTurn: false,
       deliverAs: "steer",
     });
-    const [result] = (sent[0].message.details as SubagentDetails).results;
+    const [result] = (message.details as SubagentDetails).results;
     assert.equal(result.progress.error, "Stopped by the user");
   } finally {
     delete process.env.FAKE_PI_MODE;
@@ -849,12 +810,12 @@ test(
   },
   async () => {
     process.env.FAKE_PI_MODE = "partial";
-    const { run, registry, handlers, close, notices, costs, appended } = load();
+    const { run, registry, emit, close, notices, costs, appended } = load();
     try {
       await run({ agent: "scout", task: "write slowly" });
       const [live] = registry.list();
       await waitUntil(() => live.result.live?.streaming !== undefined);
-      handlers.session_shutdown({ reason: "reload" });
+      await emit("session_shutdown", { reason: "reload" }, {});
       close();
       const reported = costs.length;
       // The child still reports a notification and a cost while it stops.
@@ -877,9 +838,10 @@ test(
   },
   async () => {
     process.env.FAKE_PI_MODE = "hang";
-    const { run, registry, peek, sent, arrived, handlers } = load();
+    const { run, registry, peek, sent, arrived, emit } = load();
     const footer: (string | undefined)[] = [];
-    handlers.session_start(
+    await emit(
+      "session_start",
       {},
       {
         mode: "tui",
@@ -914,22 +876,23 @@ test(
       assert.equal(footer.at(-1), "Subagents: 1 running · 1 queued");
 
       registry.stop(registry.active(first.sessionId as string) ?? assert.fail("no active run"));
-      await arrived;
-      assert.equal((sent[0].message.details as SubagentDetails).results[0].runId, first.runId);
+      await arrived();
+      const [[delivered]] = sent;
+      assert.equal((delivered.details as SubagentDetails).results[0].runId, first.runId);
       const secondStatus = await peek({ runId: second.runId });
       assert.equal(secondStatus.details[0].status, "running");
       // The budget sends a notice; twice the budget stops the run.
       const expectedMessages = 3;
       await waitUntil(() => sent.length === expectedMessages);
-      assert.equal(sent[1].message.customType, OVERRUN_MESSAGE_TYPE);
+      assert.equal(sent[1][0].customType, OVERRUN_MESSAGE_TYPE);
       const secondFinal = await peek({ runId: second.runId });
       const [final] = secondFinal.details;
       assert.equal(final.status, "timed_out");
       assert.match(final.error ?? "", /80 ms runtime limit/u);
-      assert.match(String(sent[2].message.content), /Timed out/u);
+      assert.match(String(sent[2][0].content), /Timed out/u);
       assert.equal(footer.at(-1), undefined);
     } finally {
-      handlers.session_shutdown();
+      await emit("session_shutdown", undefined, {});
       await waitUntil(() =>
         registry
           .list()
@@ -947,7 +910,7 @@ test(
   },
   async () => {
     process.env.FAKE_PI_MODE = "partial";
-    const { run, arrived, sent, registry, handlers } = load();
+    const { run, arrived, sent, registry, emit } = load();
     try {
       const started = await run({
         agent: "scout",
@@ -955,23 +918,24 @@ test(
         timeoutMs: 300,
       });
       const [{ runId, sessionId }] = started.details.results;
-      await arrived;
+      await arrived();
       assert.equal(sent.length, 1);
-      assert.equal(sent[0].message.customType, OVERRUN_MESSAGE_TYPE);
+      const [[message, options]] = sent;
+      assert.equal(message.customType, OVERRUN_MESSAGE_TYPE);
       assert.equal(
-        sent[0].message.content,
+        message.content,
         `Background subagent scout (${sessionId}, run ID: ${runId}) has run 0.3s, past its 0.3s budget, and keeps running.\n` +
           "It has not used a tool yet.\n" +
           "It stops at 0.6s with its partial output.\n" +
           `If it is stuck or no longer needed, stop it with subagent_stop and runId ${runId}. Otherwise its result arrives when it ends; do not poll.`,
       );
-      assert.deepEqual(sent[0].options, {
+      assert.deepEqual(options, {
         triggerTurn: true,
         deliverAs: "steer",
       });
       assert.equal(registry.list()[0].result.progress.status, "running");
     } finally {
-      handlers.session_shutdown();
+      await emit("session_shutdown", undefined, {});
       delete process.env.FAKE_PI_MODE;
     }
   },
@@ -992,11 +956,12 @@ test(
         timeoutMs: 300,
       });
       await waitUntil(() => sent.length === 2);
+      const [, [message, options]] = sent;
       assert.match(
-        String(sent[1].message.content),
+        String(message.content),
         /Timed out: [^\n]+\n\nPartial output:\nUnfinished message:\nunfinished answer\n/u,
       );
-      assert.deepEqual(sent[1].options, {
+      assert.deepEqual(options, {
         triggerTurn: true,
         deliverAs: "steer",
       });
@@ -1021,13 +986,14 @@ test(
         timeoutMs: 300,
       });
       await waitUntil(() => sent.length === 2);
-      const content = String(sent[1].message.content);
+      const [, [message]] = sent;
+      const content = String(message.content);
       assert.match(
         content,
         /Partial output:\nfirst finding\n\nUnfinished message:\nunfinished answer\n/u,
       );
       assert.equal(content.split("unfinished answer").length, 2);
-      const [result] = (sent[1].message.details as SubagentDetails).results;
+      const [result] = (message.details as SubagentDetails).results;
       assert.equal(result.progress.status, "timed_out");
     } finally {
       delete process.env.FAKE_PI_MODE;
@@ -1044,7 +1010,7 @@ test(
     // The child exits on its own 1.2 seconds after its stdin closes,
     // so its cleanup outlasts the timeout without a forced stop.
     process.env.FAKE_PI_MODE = "linger-briefly";
-    const { run, arrived, sent, peek, handlers } = load();
+    const { run, arrived, sent, peek, emit } = load();
     try {
       const started = await run({
         agent: "scout",
@@ -1052,23 +1018,24 @@ test(
         timeoutMs: 1000,
       });
       const [{ runId }] = started.details.results;
-      await arrived;
+      await arrived();
       const finishedPeek = await peek({ runId });
       const [finished] = finishedPeek.details;
       assert.ok(finished.elapsedMs > 1000);
       assert.equal(finished.status, "completed");
       assert.equal(sent.length, 1);
     } finally {
-      handlers.session_shutdown();
+      await emit("session_shutdown", undefined, {});
       delete process.env.FAKE_PI_MODE;
     }
   },
 );
 
-test("a session start rebuilds the list from the saved results", () => {
-  const { registry, handlers } = load();
+test("a session start rebuilds the list from the saved results", async () => {
+  const { registry, emit } = load();
   const saved = fakeRun("scout-00000001", "completed").result;
-  handlers.session_start(
+  await emit(
+    "session_start",
     {},
     {
       sessionManager: {
@@ -1100,10 +1067,11 @@ test("a session start rebuilds the list from the saved results", () => {
   );
 });
 
-test("a session start never restores a run as active", () => {
-  const { registry, handlers } = load();
+test("a session start never restores a run as active", async () => {
+  const { registry, emit } = load();
   const launch = fakeRun("scout-00000001", "pending").result;
-  handlers.session_start(
+  await emit(
+    "session_start",
     {},
     {
       sessionManager: {
@@ -1126,9 +1094,10 @@ test("a session start never restores a run as active", () => {
   assert.equal(registry.active("scout-00000001"), undefined);
 });
 
-const start = (branch: unknown[]) => {
-  const { handlers, sent } = load();
-  handlers.session_start(
+const start = async (branch: unknown[]) => {
+  const { emit, sent } = load();
+  await emit(
+    "session_start",
     {},
     {
       sessionManager: { getBranch: () => branch },
@@ -1179,12 +1148,12 @@ test("a session start reports interrupted launches once, without a turn", async 
     },
   };
 
-  const sent = start([launch, recorded]);
+  const sent = await start([launch, recorded]);
   // The message follows after the handler returns.
   assert.equal(sent.length, 0);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(sent.length, 1);
-  const [{ message, options }] = sent;
+  const [[message, options]] = sent;
   assert.deepEqual(options, { triggerTurn: false, deliverAs: "steer" });
   assert.equal(message.customType, RESULT_MESSAGE_TYPE);
   assert.match(
@@ -1198,7 +1167,7 @@ test("a session start reports interrupted launches once, without a turn", async 
   assert.equal(details.results[0].usage.cost, recordedCost);
 
   // Once the message is saved, the launch has its result.
-  const again = start([
+  const again = await start([
     launch,
     { type: "custom_message", customType: RESULT_MESSAGE_TYPE, details },
   ]);
@@ -1219,7 +1188,7 @@ const usage = (cost: number) => ({
 });
 
 test("the subagent cost total is the newest recorded usage of each run on the branch", async () => {
-  const { run, handlers, costs, appended } = load();
+  const { run, emit, costs, appended } = load();
   const lastCost = () => {
     const [channel, data] = costs.at(-1) as [string, { cost: number }];
     assert.equal(channel, "subagents:cost");
@@ -1243,21 +1212,21 @@ test("the subagent cost total is the newest recorded usage of each run on the br
     sessionManager: { getBranch: () => branch },
     ui: { notify: () => {} },
   };
-  handlers.session_start({}, ctx);
+  await emit("session_start", {}, ctx);
   near(lastCost(), branchTotal);
 
   // A run records its usage after each turn, before its result is saved.
   const result = await run({ agent: "scout", task: "look around" }, "print");
-  const [entry] = appended;
-  assert.equal(entry.customType, USAGE_ENTRY_TYPE);
-  assert.deepEqual(entry.data, {
+  const [[customType, data]] = appended;
+  assert.equal(customType, USAGE_ENTRY_TYPE);
+  assert.deepEqual(data, {
     id: result.details.results[0].id,
     usage: result.details.results[0].usage,
   });
   near(lastCost(), branchTotal + result.details.results[0].usage.cost);
 
   // Another branch has its own runs.
-  handlers.session_tree({}, { sessionManager: { getBranch: () => [] } });
+  await emit("session_tree", {}, { sessionManager: { getBranch: () => [] } });
   near(lastCost(), 0);
 });
 

@@ -3,15 +3,11 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
 import files from "../../../extensions/files/index.ts";
-import { withTempDir } from "../../helpers.ts";
+import { fakePi, withTempDir } from "../../helpers.ts";
 
 const SCREEN_WIDTH = 120;
 
-type CommandHandler = (args: string, ctx: unknown) => Promise<void>;
-type ShortcutHandler = (ctx: unknown) => Promise<void>;
 type Build = (
   tui: unknown,
   theme: unknown,
@@ -30,46 +26,31 @@ function gitOutput(command: string, root: string, listing: string): string {
   return "";
 }
 
-function unregistered(): never {
-  assert.fail("the handler was not registered");
-}
-
 test("files registers /files and alt+o", () => {
-  const shortcuts: string[] = [];
-  const commands: string[] = [];
-  files({
-    registerCommand(name: string) {
-      commands.push(name);
-    },
-    registerShortcut(shortcut: string) {
-      shortcuts.push(shortcut);
-    },
-  } as unknown as ExtensionAPI);
+  const pi = fakePi();
+  files(pi.api);
 
-  assert.deepEqual(commands, ["files"]);
-  assert.deepEqual(shortcuts, ["alt+o"]);
+  assert.deepEqual([...pi.commands.keys()], ["files"]);
+  assert.deepEqual([...pi.shortcuts.keys()], ["alt+o"]);
 });
 
 test("confirmation appends once to the exact existing draft; cancel and reopen leave it alone", async () => {
   await withTempDir("files-picker-", async (directory) => {
     await writeFile(join(directory, "alpha.ts"), "alpha");
     await writeFile(join(directory, "beta.ts"), "beta");
-    let command: CommandHandler = unregistered;
-    let shortcut: ShortcutHandler = unregistered;
-    files({
-      registerCommand(_name: string, options: { handler: CommandHandler }) {
-        command = options.handler;
-      },
-      registerShortcut(_key: string, options: { handler: ShortcutHandler }) {
-        shortcut = options.handler;
-      },
+    const pi = fakePi({
       async exec(_tool: string, args: string[]) {
         return {
           code: 0,
           stdout: gitOutput(args[0], directory, "alpha.ts\0beta.ts\0"),
+          stderr: "",
+          killed: false,
+          truncated: false,
         };
       },
-    } as unknown as ExtensionAPI);
+    });
+    files(pi.api);
+    const shortcut = pi.shortcuts.get("alt+o") ?? assert.fail("alt+o was not registered");
     const original = "  Existing @alpha.ts draft\nwith exact whitespace\t";
     let draft = original;
     let writes = 0;
@@ -131,11 +112,11 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
           }),
       },
     };
-    await command("", context);
+    await pi.runCommand("files", "", context);
     assert.equal(draft, `${original}@alpha.ts @beta.ts`);
     assert.equal(writes, 1);
     assert.equal(opens, 1);
-    await shortcut(context);
+    await shortcut.handler(context as never);
     assert.equal(draft, `${original}@alpha.ts @beta.ts`);
     assert.equal(writes, 1);
     assert.equal(opens, 2);
@@ -144,18 +125,14 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
 });
 
 test("a failed file discovery is shown as an error", async () => {
-  let command: CommandHandler = unregistered;
-  files({
-    registerCommand(_name: string, options: { handler: CommandHandler }) {
-      command = options.handler;
-    },
-    registerShortcut() {},
+  const pi = fakePi({
     async exec() {
-      return { code: 1, stdout: "", stderr: "boom", killed: false };
+      return { code: 1, stdout: "", stderr: "boom", killed: false, truncated: false };
     },
-  } as unknown as ExtensionAPI);
+  });
+  files(pi.api);
   const notices: [string, string][] = [];
-  await command("", {
+  await pi.runCommand("files", "", {
     mode: "tui",
     cwd: "/repo",
     ui: {
@@ -173,20 +150,16 @@ test("a failed file discovery is shown as an error", async () => {
  * the given mode and draft. The picker, if it opens, confirms its first file.
  */
 async function runFiles(directory: string, listed: string[], { mode = "tui", draft = "" } = {}) {
-  let command: CommandHandler = unregistered;
-  files({
-    registerCommand(_name: string, options: { handler: CommandHandler }) {
-      command = options.handler;
-    },
-    registerShortcut() {},
+  const pi = fakePi({
     async exec(_tool: string, args: string[]) {
       const stdout = gitOutput(args[0], directory, listed.map((file) => `${file}\0`).join(""));
-      return { code: 0, stdout, stderr: "", killed: false };
+      return { code: 0, stdout, stderr: "", killed: false, truncated: false };
     },
-  } as unknown as ExtensionAPI);
+  });
+  files(pi.api);
   const notices: [string, string][] = [];
   let editor = draft;
-  await command("", {
+  await pi.runCommand("files", "", {
     mode,
     cwd: directory,
     ui: {

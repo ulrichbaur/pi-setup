@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-
 import {
   registerGuards,
   runningWork,
@@ -10,18 +8,12 @@ import {
 } from "../../../extensions/background-work/guard.ts";
 import { RunRegistry } from "../../../extensions/background-work/subagents/runs.ts";
 import type { JobRegistry } from "../../../extensions/background-work/tasks/registry.ts";
+import { fakePi } from "../../helpers.ts";
 import { fakeRun } from "./subagents/fake-run.ts";
 
-type Handler = (event: unknown, ctx: unknown) => Promise<unknown>;
-
 function setup(work: { jobs: number; subagents: number }, answer: boolean) {
-  const handlers: Record<string, Handler> = {};
-  const pi = {
-    on: (event: string, handler: Handler) => {
-      handlers[event] = handler;
-    },
-  } as unknown as ExtensionAPI;
-  registerGuards(pi, () => work);
+  const pi = fakePi();
+  registerGuards(pi.api, () => work);
   const dialogs: [string, string][] = [];
   const ctx = (hasUI = true) => ({
     hasUI,
@@ -32,7 +24,10 @@ function setup(work: { jobs: number; subagents: number }, answer: boolean) {
       },
     },
   });
-  const fire = (event: string, hasUI = true) => handlers[event]({ type: event }, ctx(hasUI));
+  const fire = async (event: string, hasUI = true) => {
+    const [result] = await pi.emit(event, { type: event }, ctx(hasUI));
+    return result;
+  };
   return { fire, dialogs };
 }
 
