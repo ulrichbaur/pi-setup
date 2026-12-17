@@ -51,7 +51,7 @@ test(
           };
         }
         if (last?.role === "tool" && text(last.content).includes("Submitted background job")) {
-          logPath = text(last.content).match(/^Output log: (.+)$/m)?.[1];
+          logPath = text(last.content).match(/^Output log: (.+)$/mu)?.[1];
           // Pi exits after this reply, so the reply waits until the job runs.
           return waitUntil(() => existsSync(join(cwd, "job.pid")), {
             timeoutMs: 5_000,
@@ -63,7 +63,7 @@ test(
             (message) =>
               message.role === "tool" && text(message.content).includes("Submitted background job"),
           );
-          const path = text(originalResult?.content).match(/^Output log: (.+)$/m)?.[1];
+          const path = text(originalResult?.content).match(/^Output log: (.+)$/mu)?.[1];
           return path ? { tool: "read", args: { path } } : { text: "No job in this session" };
         }
         return {
@@ -124,7 +124,7 @@ test(
           await exited;
           return output;
         };
-        assert.match(await runPi(prompt), /Job submitted/);
+        assert.match(await runPi(prompt), /Job submitted/u);
         assert.ok(logPath, "Pi did not return a log path");
         const files = await readdir(sessions);
         assert.equal(files.length, 1);
@@ -150,7 +150,7 @@ test(
           timeoutMs: 8_000,
           describe: () => `an interrupted job (${readJob(dir).state}, shell alive: ${alive()})`,
         });
-        assert.match(await runPi(resumePrompt, "--session", sessionFile), /job output/);
+        assert.match(await runPi(resumePrompt, "--session", sessionFile), /job output/u);
       } finally {
         server.closeAllConnections();
         await new Promise<void>((done) => server.close(() => done()));
@@ -264,7 +264,7 @@ test("in RPC mode, a job end is announced with its output and starts a turn", un
     const [[message, options]] = sent;
     assert.match(
       String((message as { content: string }).content),
-      /completed · exit 0\.[\s\S]*\nEnd of output:\nbuilt$/,
+      /completed · exit 0\.[\s\S]*\nEnd of output:\nbuilt$/u,
     );
     assert.deepEqual(options, { deliverAs: "steer", triggerTurn: true });
   });
@@ -287,7 +287,7 @@ test("a job from another session is not announced in this one", unix, async () =
     assert.equal(sent.length, 1);
     assert.match(
       String(((sent[0] ?? assert.fail("nothing sent"))[0] as { content: string }).content),
-      /\nEnd of output:\nours$/,
+      /\nEnd of output:\nours$/u,
     );
   });
 });
@@ -314,7 +314,7 @@ test("interrupted jobs are announced once, without starting a turn", unix, async
     const [[message, options]] = sent;
     assert.match(
       String((message as { content: string }).content),
-      /^Background task \(Lost\) interrupted when Pi closed/i,
+      /^Background task \(Lost\) interrupted when Pi closed/iu,
     );
     assert.deepEqual(options, { deliverAs: "steer", triggerTurn: false });
     start();
@@ -386,7 +386,7 @@ test("the task tools are offered only where a notice reports a job's end", unix,
           ).map(([name, params]) =>
             assert.rejects(
               call(name, params),
-              /run the command with bash instead/,
+              /run the command with bash instead/u,
               `${mode} ${name}`,
             ),
           ),
@@ -395,7 +395,7 @@ test("the task tools are offered only where a notice reports a job's end", unix,
       }
       const started = await call("task_start", { command: "true" });
       const [content] = started.content as Array<{ text: string }>;
-      assert.match(content.text, /end your turn without a tool call\.$/);
+      assert.match(content.text, /end your turn without a tool call\.$/u);
       const { logPath } = started.details as { logPath: string };
       await waitUntil(() => readJob(dirname(logPath)).finishedAt !== undefined);
     });

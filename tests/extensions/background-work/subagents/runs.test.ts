@@ -71,12 +71,12 @@ test("find selects a background run by run ID or by session", () => {
   // Foreground runs have no run ID and are never found.
   assert.throws(
     () => registry.find({ session: "scout-00000003" }),
-    /Unknown background subagent run for session: scout-00000003/,
+    /Unknown background subagent run for session: scout-00000003/u,
   );
-  assert.throws(() => registry.find({ runId: "run-9" }), /Unknown background subagent run: run-9/);
+  assert.throws(() => registry.find({ runId: "run-9" }), /Unknown background subagent run: run-9/u);
   assert.throws(
     () => registry.find({ runId: "run-1", session: "scout-00000001" }),
-    /Pass runId or session, not both\./,
+    /Pass runId or session, not both\./u,
   );
-  assert.throws(() => registry.find({}), /Pass runId or session\./);
+  assert.throws(() => registry.find({}), /Pass runId or session\./u);
 });

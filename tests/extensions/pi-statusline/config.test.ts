@@ -48,8 +48,8 @@ test("loadConfig names the file when it is malformed or mistyped", () =>
         return true;
       });
     };
-    await rejects("{ not json", /JSON/);
-    await rejects("[]", /config must be an object/);
-    await rejects('{ "quotas": { "codex": "no" } }', /quotas\.codex must be true or false/);
+    await rejects("{ not json", /JSON/u);
+    await rejects("[]", /config must be an object/u);
+    await rejects('{ "quotas": { "codex": "no" } }', /quotas\.codex must be true or false/u);
     assert.deepEqual(await loadConfig(join(dir, "missing.json")), DEFAULT_CONFIG);
   }));

@@ -88,10 +88,10 @@ function fixture() {
 }
 
 function continuous(text: string) {
-  assert.match(text, /Original task/);
-  assert.match(text, /Which color\?/);
-  assert.match(text, /Parent answer: blue/);
-  assert.match(text, /Newest response/);
+  assert.match(text, /Original task/u);
+  assert.match(text, /Which color\?/u);
+  assert.match(text, /Parent answer: blue/u);
+  assert.match(text, /Newest response/u);
   assert.ok(text.indexOf("Original task") < text.indexOf("Which color?"));
   assert.ok(text.indexOf("Which color?") < text.indexOf("Parent answer: blue"));
   assert.ok(text.indexOf("Parent answer: blue") < text.indexOf("Newest response"));
@@ -114,9 +114,9 @@ test("a continued session stays one row, live while running and whole once finis
     f.save([...f.earlier, f.answer, f.newest]);
     // While running, the transcript is the run's live events only.
     const running = screen();
-    assert.match(running, /Parent answer: blue/);
-    assert.equal(running.match(/Newest response/g)?.length, 1);
-    assert.doesNotMatch(running, /Original task/);
+    assert.match(running, /Parent answer: blue/u);
+    assert.equal(running.match(/Newest response/gu)?.length, 1);
+    assert.doesNotMatch(running, /Original task/u);
     overlay.handleInput("x");
     assert.equal(f.resumed.stop.signal.aborted, true);
     assert.equal(f.first.stop.signal.aborted, false);
@@ -125,12 +125,12 @@ test("a continued session stays one row, live while running and whole once finis
     // Once finished, the transcript is the whole session file.
     continuous(screen());
     // The pane's header sums the session's runs.
-    assert.match(screen(), /\$0\.050/);
-    overlay.handleInput("\x1b");
+    assert.match(screen(), /\$0\.050/u);
+    overlay.handleInput("\u001B");
     // Both runs share one row.
-    assert.match(screen(), /Subagent history/);
-    assert.equal(screen().match(/agent {2}scout-12345678/g)?.length, 1);
-    assert.doesNotMatch(screen(), /asks the parent/);
+    assert.match(screen(), /Subagent history/u);
+    assert.equal(screen().match(/agent {2}scout-12345678/gu)?.length, 1);
+    assert.doesNotMatch(screen(), /asks the parent/u);
     assert.equal(registry.list().length, 2);
     const entries = [f.first, f.resumed].map((run) => ({
       type: "message",
@@ -178,11 +178,11 @@ test("unreadable and oversized history shows a visible warning", () => {
     const overlay = view(registry, 40);
     overlay.handleInput("\r");
     writeFileSync(f.path, " ".repeat(10 * 1024 * 1024 + 1));
-    assert.match(overlay.render(200).join("\n"), /Transcript unavailable: .*exceeds 10 MiB/);
+    assert.match(overlay.render(200).join("\n"), /Transcript unavailable: .*exceeds 10 MiB/u);
     rmSync(f.path);
     assert.match(
       overlay.render(200).join("\n"),
-      /Transcript unavailable: .*session file no longer exists/,
+      /Transcript unavailable: .*session file no longer exists/u,
     );
   } finally {
     rmSync(f.directory, { recursive: true, force: true });

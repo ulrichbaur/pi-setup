@@ -27,12 +27,12 @@ export function extractSkillUsageEvents(options: {
           : undefined;
     if (typeof text !== "string") continue;
     const match = text.match(
-      /^<skill name="([^"\n]+)" location="([^"\n]+)">\n([\s\S]*?)\n<\/skill>(?:\n\n[\s\S]+)?$/,
+      /^<skill name="([^"\n]+)" location="([^"\n]+)">\n([\s\S]*?)\n<\/skill>(?:\n\n[\s\S]+)?$/u,
     );
     if (!match) continue;
     const [, name, path, expanded] = match;
     // Without the generated header, the historical body is not identifiable.
-    const body = expanded.match(/^References are relative to [^\n]+\.\n\n([\s\S]*)$/)?.[1];
+    const body = expanded.match(/^References are relative to [^\n]+\.\n\n([\s\S]*)$/u)?.[1];
     const time = typeof entry.timestamp === "string" ? Date.parse(entry.timestamp) : NaN;
     if (!Number.isFinite(time)) throw new Error("invalid explicit invocation timestamp");
     events.push({

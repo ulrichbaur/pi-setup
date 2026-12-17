@@ -37,7 +37,7 @@ test("a job that outlasts the wait is reported as still stopping", options, asyn
         waitMs: 100,
       });
       assert.equal(outcome.job.finishedAt, undefined);
-      assert.match(stopText(outcome), /It is still stopping\./);
+      assert.match(stopText(outcome), /It is still stopping\./u);
     } finally {
       registry.stop(readJob(dir).id);
       await waitUntil(() => readJob(dir).finishedAt !== undefined);
@@ -85,16 +85,16 @@ test("unknown, ambiguous, invalid, and foreign jobs fail", async () => {
     record(root, "bbbbbbbb-0000-4000-8000-000000000003", {});
     await assert.rejects(
       stopTask(registry, root, session, "cccc", {}),
-      /No such background job in this session/,
+      /No such background job in this session/u,
     );
-    await assert.rejects(stopTask(registry, root, session, "aaaa", {}), /Multiple jobs match/);
+    await assert.rejects(stopTask(registry, root, session, "aaaa", {}), /Multiple jobs match/u);
     await assert.rejects(
       stopTask(registry, root, session, "not a job", {}),
-      /Invalid background job ID: not a job/,
+      /Invalid background job ID: not a job/u,
     );
     await assert.rejects(
       stopTask(registry, root, session, "bbbb", {}),
-      /Background job bbbbbbbb-.* is not running in this Pi process/,
+      /Background job bbbbbbbb-.* is not running in this Pi process/u,
     );
   });
 });

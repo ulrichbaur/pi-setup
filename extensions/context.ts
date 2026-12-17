@@ -265,25 +265,23 @@ export function renderContextOverlay(
 
   lines.push(border(`╭${"─".repeat(innerWidth)}╮`));
   const percent = breakdown.percent === null ? "" : ` (${breakdown.percent.toFixed(1)}%)`;
-  lines.push(row(theme.bold(theme.fg("accent", `Context Window Usage${percent}`))));
   lines.push(
+    row(theme.bold(theme.fg("accent", `Context Window Usage${percent}`))),
     row(
       theme.fg(
         "muted",
         `${formatTokens(breakdown.totalTokens)} / ${formatTokens(breakdown.contextWindow)} tokens`,
       ),
     ),
+    row(theme.fg("dim", "Estimated category breakdown")),
+    row(),
   );
-  lines.push(row(theme.fg("dim", "Estimated category breakdown")));
-  lines.push(row());
 
   for (const gridLine of renderGrid(breakdown, innerWidth, theme)) {
     lines.push(`${border("│")}${truncateToWidth(gridLine, innerWidth, "", true)}${border("│")}`);
   }
 
-  lines.push(row());
-  lines.push(rule());
-  lines.push(row());
+  lines.push(row(), rule(), row());
 
   const legend = breakdown.categories.filter((category) => category.tokens > 0);
   const twoColumns = innerWidth >= 72;
@@ -300,10 +298,7 @@ export function renderContextOverlay(
     lines.push(row(`${left}${twoColumns ? `  ${right}` : ""}`));
   }
 
-  lines.push(row());
-  lines.push(rule());
-  lines.push(row());
-  lines.push(row(theme.bold(theme.fg("accent", "Session Stats"))));
+  lines.push(row(), rule(), row(), row(theme.bold(theme.fg("accent", "Session Stats"))));
 
   const stats = [
     `Turns: ${breakdown.turnCount}`,
@@ -342,17 +337,17 @@ export function renderContextOverlay(
   }
 
   if (suggestions.length > 0) {
-    lines.push(row());
-    lines.push(rule());
-    lines.push(row());
+    lines.push(row(), rule(), row());
     for (const suggestion of suggestions) {
       lines.push(row(theme.fg("warning", suggestion)));
     }
   }
 
-  lines.push(row());
-  lines.push(row(theme.fg("dim", "Press Escape, q, or Enter to close")));
-  lines.push(border(`╰${"─".repeat(innerWidth)}╯`));
+  lines.push(
+    row(),
+    row(theme.fg("dim", "Press Escape, q, or Enter to close")),
+    border(`╰${"─".repeat(innerWidth)}╯`),
+  );
   return lines.map((line) => truncateToWidth(line, width, ""));
 }
 

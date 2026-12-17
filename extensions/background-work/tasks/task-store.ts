@@ -53,7 +53,7 @@ export async function sessionTasks(root: string, sessionId: string): Promise<Sna
 }
 
 /** A full job ID or a prefix of one, in lowercase. */
-const JOB_ID_PREFIX = /^[0-9a-f][0-9a-f-]{0,35}$/;
+const JOB_ID_PREFIX = /^[0-9a-f][0-9a-f-]{0,35}$/u;
 
 /** Finds the one job whose ID starts with `jobId`, or throws why it cannot. */
 export function findTask({ rows, errors }: Snapshot, jobId: string): TaskRow {
@@ -141,9 +141,9 @@ export function displayJobId(id: string, { rows, errors }: Snapshot): string {
 }
 
 export function terminalText(text: string): string {
-  return stripVTControlCharacters(text.replaceAll("\t", "    ")).replace(
+  return stripVTControlCharacters(text.replaceAll("\t", "    ")).replaceAll(
     // oxlint-disable-next-line no-control-regex -- Strip terminal controls not covered by the VT parser.
-    /[\x00-\x1f\x7f-\x9f]/g,
+    /[\u0000-\u001F\u007F-\u009F]/gu,
     "",
   );
 }
@@ -247,9 +247,14 @@ export async function readLogPage(
         bytes = bytes.subarray(newline + 1);
       }
     }
-    const lines = bytes.length
-      ? bytes.toString("utf8").replace(/\n$/, "").split("\n").map(terminalText)
-      : [];
+    const lines =
+      bytes.length > 0
+        ? bytes
+            .toString("utf8")
+            .replace(/\n$/u, "")
+            .split("\n")
+            .map((line) => terminalText(line))
+        : [];
     const firstLine = (await index.countTo(file, start)).newlines + 1;
     const tail = await index.countTo(file, size);
     const totalLines = tail.newlines + (tail.offset && tail.lastByte !== 10 ? 1 : 0);

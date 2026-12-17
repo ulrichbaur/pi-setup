@@ -53,7 +53,7 @@ export async function showFilePicker(
         ),
       );
       listContainer.clear();
-      if (!filtered.length) {
+      if (filtered.length === 0) {
         listContainer.addChild(new Text(theme.fg("warning", "  No matching files"), 0, 0));
         return;
       }
@@ -96,7 +96,7 @@ export async function showFilePicker(
           return;
         }
         if (keybindings.matches(data, "tui.select.confirm")) {
-          if (selected.size) done(files.filter((file) => selected.has(file.canonicalPath)));
+          if (selected.size > 0) done(files.filter((file) => selected.has(file.canonicalPath)));
           else {
             const current = filtered[highlighted];
             if (current) done(files.filter((file) => file.canonicalPath === current.value));
@@ -111,12 +111,11 @@ export async function showFilePicker(
             else selected.add(current.value);
           }
         } else if (keybindings.matches(data, "tui.select.up")) {
-          highlighted = filtered.length ? (highlighted + filtered.length - 1) % filtered.length : 0;
+          highlighted =
+            filtered.length > 0 ? (highlighted + filtered.length - 1) % filtered.length : 0;
         } else if (keybindings.matches(data, "tui.select.down")) {
-          highlighted = filtered.length ? (highlighted + 1) % filtered.length : 0;
-        } else if (page !== undefined) {
-          highlighted = page;
-        } else {
+          highlighted = filtered.length > 0 ? (highlighted + 1) % filtered.length : 0;
+        } else if (page === undefined) {
           const previous = search.getValue();
           search.handleInput(data);
           const query = search.getValue();
@@ -126,6 +125,8 @@ export async function showFilePicker(
               : items;
             highlighted = 0;
           }
+        } else {
+          highlighted = page;
         }
         update();
         container.invalidate();

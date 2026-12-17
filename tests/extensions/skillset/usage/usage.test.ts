@@ -42,7 +42,7 @@ test("exports immutable unique timestamped reports beneath the configured agent 
     assert.equal(notifications[0]?.[1], "warning");
     assert.match(
       (notifications[0] ?? assert.fail("no notification"))[0],
-      /0 sessions analyzed; 1 scan errors/,
+      /0 sessions analyzed; 1 scan errors/u,
     );
     const now = new Date("2026-01-02T03:04:05Z");
     const first = await exportSkillUsage(directory, now);
@@ -51,7 +51,7 @@ test("exports immutable unique timestamped reports beneath the configured agent 
     assert.equal(first.report.schemaVersion, 1);
     assert.equal(first.report.generatedAt, now.toISOString());
     assert.deepEqual(JSON.parse(await readFile(first.path, "utf8")), first.report);
-    assert.match(first.path, /skill-usage\/2026-01-02T03-04-05\.000Z-.*\.json$/);
+    assert.match(first.path, /skill-usage\/2026-01-02T03-04-05\.000Z-.*\.json$/u);
     assert.equal((await readdir(join(directory, "skill-usage"))).length, 3);
     assert.ok(
       (notifications[0] ?? assert.fail("no notification"))[0].includes(

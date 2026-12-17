@@ -152,7 +152,7 @@ test(
       assert.equal(result.sessionsAnalyzed, 1);
       assert.equal(result.errors.length, 1);
       assert.equal(result.errors[0]?.sessionFile, locked);
-      assert.match(result.errors[0]?.message ?? "", /^EACCES/);
+      assert.match(result.errors[0]?.message ?? "", /^EACCES/u);
     } finally {
       await chmod(locked, 0o700).catch(() => {});
       await rm(directory, { recursive: true, force: true });

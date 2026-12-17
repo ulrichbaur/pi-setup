@@ -64,7 +64,7 @@ async function open(
             {
               matches: (data: string, binding: string) =>
                 (binding === "tui.select.confirm" && data === "\r") ||
-                (binding === "tui.select.cancel" && data === "\x1b"),
+                (binding === "tui.select.cancel" && data === "\u001B"),
             },
             done,
           );
@@ -88,11 +88,11 @@ test("picker searches descriptions", async () => {
   const { editor, rendered, notices } = await open("database");
   assert.deepEqual(notices, []);
   assert.equal(editor, "/skill:zeta ");
-  assert.doesNotMatch(rendered, /alpha/);
+  assert.doesNotMatch(rendered, /alpha/u);
 });
 
 test("Esc closes the picker and leaves the draft alone", async () => {
-  const { editor, notices } = await open("", { finish: "\x1b" });
+  const { editor, notices } = await open("", { finish: "\u001B" });
   assert.equal(editor, "draft");
   assert.deepEqual(notices, []);
 });

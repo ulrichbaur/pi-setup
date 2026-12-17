@@ -125,7 +125,7 @@ test("completions name each entry's kind, jobs first", () => {
       ["analyst-9f8e7d6c", "agent"],
     ],
   );
-  assert.match(entries[0].description, /^task · Running · \d+m \d+s · Build$/);
+  assert.match(entries[0].description, /^task · Running · \d+m \d+s · Build$/u);
   assert.equal(entries[1].description, "agent · Queued · Review the diff");
   // A typed prefix longer than the short ID is kept.
   assert.equal(completions(sections, "a1f03e0")[0].value, "a1f03e0");
@@ -200,5 +200,5 @@ test("an old launch and its delivered result show as one finished row", () => {
   const savedSections = buildSections(undefined, sessionRows(saved.toReversed()));
   assert.deepEqual(savedSections.active, []);
   assert.equal(savedSections.subagentHistory.length, 1);
-  assert.match(itemStatus(savedSections.subagentHistory[0]).text, /^Completed/);
+  assert.match(itemStatus(savedSections.subagentHistory[0]).text, /^Completed/u);
 });

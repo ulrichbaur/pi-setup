@@ -225,7 +225,7 @@ export class BackgroundView {
     const body: string[] = [];
     let selectedLine = 0;
     const section = (title: string, entries: Item[]) => {
-      if (!entries.length) return;
+      if (entries.length === 0) return;
       body.push(this.theme.fg("muted", title));
       for (const item of entries) {
         const selected = item.key === this.selected;
@@ -241,7 +241,7 @@ export class BackgroundView {
       this.theme.fg("accent", "Background work"),
       ...this.sources.unavailable.map((message) => this.theme.fg("error", terminalText(message))),
     ];
-    if (!items.length) head.push("No background work in this session.");
+    if (items.length === 0) head.push("No background work in this session.");
     // The title, the hints, and an error line take a row each.
     const room = Math.max(1, height - head.length - 2);
     const start = Math.max(0, Math.min(selectedLine - Math.floor(room / 2), body.length - room));

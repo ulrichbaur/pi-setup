@@ -71,7 +71,7 @@ test("large logs can be paged backward and forward, and terminal controls are st
     const grown = await readLogPage(dir, undefined, index);
     assert.equal(grown.totalLines, 2002);
     assert.deepEqual(grown.lines.slice(-2), ["partial line", ""]);
-    assert.equal(terminalText("\u001b[31mred\u001b[0m\ttext\r\u0007"), "red    text");
+    assert.equal(terminalText("\u001B[31mred\u001B[0m\ttext\r\u0007"), "red    text");
   });
 });
 

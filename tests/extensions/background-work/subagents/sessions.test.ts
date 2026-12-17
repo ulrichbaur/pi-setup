@@ -16,7 +16,7 @@ test("session ids carry the agent name", () => {
   const id = newSessionId("code-review", () => "0a1b2c3d");
   assert.equal(id, "code-review-0a1b2c3d");
   assert.equal(sessionAgent(id), "code-review");
-  assert.match(newSessionId("scout"), /^scout-[0-9a-f]{8}$/);
+  assert.match(newSessionId("scout"), /^scout-[0-9a-f]{8}$/u);
   assert.equal(sessionAgent("scout"), undefined);
   assert.equal(sessionAgent("scout-0A1B2C3D"), undefined);
   assert.equal(sessionAgent("../scout-0a1b2c3d"), undefined);

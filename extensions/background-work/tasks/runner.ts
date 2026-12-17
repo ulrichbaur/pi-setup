@@ -58,7 +58,7 @@ export function saveJob(dir: string, job: Job): void {
 
 // Pi's own rule for session IDs. It allows no path separator, so the ID
 // stays a single folder below the root.
-const SESSION_ID = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/;
+const SESSION_ID = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/u;
 
 export function sessionDir(root: string, sessionId: string): string {
   if (!SESSION_ID.test(sessionId)) throw new Error("Invalid Pi session ID");
@@ -66,7 +66,7 @@ export function sessionDir(root: string, sessionId: string): string {
 }
 
 export function isJobId(id: string): boolean {
-  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(id);
 }
 
 export function jobDir(root: string, sessionId: string, id: string): string {

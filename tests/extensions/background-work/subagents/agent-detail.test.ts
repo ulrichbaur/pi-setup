@@ -14,10 +14,10 @@ const theme = {
 } as unknown as Theme;
 const tui = { requestRender: () => {} } as unknown as TUI;
 const KEYS = {
-  escape: "\x1b",
+  escape: "\u001B",
   stop: "x",
-  pageUp: "\x1b[5~",
-  pageDown: "\x1b[6~",
+  pageUp: "\u001B[5~",
+  pageDown: "\u001B[6~",
 };
 
 function setup() {
@@ -36,9 +36,9 @@ test("the pane fits its height and scrolls by pages", () => {
   const view = pane.render(100, 10);
   // A header line and eight lines of output fit with the hints.
   assert.equal(view.lines.length, 9);
-  assert.match(view.lines[0], /scout scout-00000001 · running/);
+  assert.match(view.lines[0], /scout scout-00000001 · running/u);
   assert.equal(view.lines.at(-1), " line 79");
-  assert.match(view.hint, /x stop · Esc back/);
+  assert.match(view.hint, /x stop · Esc back/u);
   assert.equal(pane.handleInput(KEYS.pageUp), "handled");
   assert.equal(pane.render(100, 10).lines.at(-1), " line 71");
   pane.handleInput(KEYS.pageDown);

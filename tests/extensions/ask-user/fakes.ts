@@ -19,16 +19,16 @@ export function fakeTui(): TUI & { renders: number } {
 }
 
 export const KEYS = {
-  up: "\x1b[A",
-  down: "\x1b[B",
-  right: "\x1b[C",
-  left: "\x1b[D",
+  up: "\u001B[A",
+  down: "\u001B[B",
+  right: "\u001B[C",
+  left: "\u001B[D",
   enter: "\r",
   tab: "\t",
-  shiftTab: "\x1b[Z",
+  shiftTab: "\u001B[Z",
   space: " ",
-  escape: "\x1b",
-  ctrlC: "\x03",
+  escape: "\u001B",
+  ctrlC: "\u0003",
 };
 
 export const QUESTIONS = [

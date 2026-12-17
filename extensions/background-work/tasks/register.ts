@@ -165,9 +165,10 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
         content: [
           {
             type: "text",
-            text: jobs.length
-              ? JSON.stringify(jobs, null, 2)
-              : "No background jobs in this session.",
+            text:
+              jobs.length > 0
+                ? JSON.stringify(jobs, null, 2)
+                : "No background jobs in this session.",
           },
         ],
         details: jobs,
@@ -238,7 +239,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
         if (closed) return;
         for (const error of errors)
           ctx.ui.notify(`Background task record unavailable: ${terminalText(error)}`, "warning");
-        if (!rows.length) return;
+        if (rows.length === 0) return;
         await announce(rows, sessionId, false);
         for (const row of rows) markNoticeSent(row);
       })

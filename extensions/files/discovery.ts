@@ -44,14 +44,7 @@ export async function discoverFiles(
   const root = await pi.exec("git", ["rev-parse", "--show-toplevel"], { cwd });
   let candidates: string[];
   const statuses = new Map<string, string>();
-  if (root.code !== 0) {
-    if (root.code !== 128 || !/not a git repository/i.test(root.stderr)) {
-      throw new Error(
-        `Git discovery failed in ${cwd}: ${root.stderr.trim() || `exit ${root.code}`}`,
-      );
-    }
-    candidates = await localFiles(cwd);
-  } else {
+  if (root.code === 0) {
     const gitRoot = root.stdout.trim();
     if (!gitRoot) throw new Error(`Git returned no repository root for ${cwd}`);
     const listed = await pi.exec(
@@ -73,7 +66,7 @@ export async function discoverFiles(
         `Git status failed in ${gitRoot}: ${status.stderr.trim() || `exit ${status.code}`}`,
       );
     for (const record of parseGitStatusOutput(status.stdout)) {
-      statuses.set(path.resolve(gitRoot, record.path), record.status.replace(/\s/g, ""));
+      statuses.set(path.resolve(gitRoot, record.path), record.status.replaceAll(/\s/gu, ""));
     }
     candidates = [
       ...new Set([
@@ -84,6 +77,13 @@ export async function discoverFiles(
         ...statuses.keys(),
       ]),
     ];
+  } else {
+    if (root.code !== 128 || !/not a git repository/iu.test(root.stderr)) {
+      throw new Error(
+        `Git discovery failed in ${cwd}: ${root.stderr.trim() || `exit ${root.code}`}`,
+      );
+    }
+    candidates = await localFiles(cwd);
   }
   const present = await Promise.all(
     candidates.map((file) => isFile(file, statuses.get(file)?.includes("D"))),

@@ -11,8 +11,8 @@ import { isRecord } from "../../../lib/is-record.ts";
 // out of /resume and out of the skillset history.
 export const SESSIONS_DIR = join(getAgentDir(), "subagents", "sessions");
 // Pi session ids must start and end with a letter or digit.
-export const AGENT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
-const SESSION_ID_PATTERN = /^([A-Za-z0-9][A-Za-z0-9_-]*)-[0-9a-f]{8}$/;
+export const AGENT_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/u;
+const SESSION_ID_PATTERN = /^([A-Za-z0-9][A-Za-z0-9_-]*)-[0-9a-f]{8}$/u;
 const NAME_TASK_LENGTH = 60;
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
@@ -32,7 +32,7 @@ export function sessionAgent(id: string): string | undefined {
 }
 
 export function sessionName(agent: string, task: string): string {
-  const start = task.replace(/\s+/g, " ").trim();
+  const start = task.replaceAll(/\s+/gu, " ").trim();
   return `${agent}: ${start.length > NAME_TASK_LENGTH ? `${start.slice(0, NAME_TASK_LENGTH)}…` : start}`;
 }
 

@@ -96,7 +96,6 @@ function applyDelta(message: TranscriptMessage, update: RpcRecord): void {
       if (typeof index === "number" && isRecord(update.toolCall)) {
         content[index] = update.toolCall;
       }
-      return;
   }
 }
 
@@ -143,7 +142,6 @@ export function applyTranscriptEvent(transcript: LiveTranscript, event: RpcRecor
           event.isError === true,
         );
       }
-      return;
   }
 }
 

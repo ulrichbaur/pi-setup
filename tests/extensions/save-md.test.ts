@@ -72,7 +72,7 @@ test("markdownTarget adds the suffix and supports subdirectories", () => {
 });
 
 test("markdownTarget rejects empty names and supports absolute paths", () => {
-  assert.throws(() => markdownTarget("/tmp/project", ""), /Usage/);
+  assert.throws(() => markdownTarget("/tmp/project", ""), /Usage/u);
   assert.equal(markdownTarget("/tmp/project", "/tmp/answer"), "/tmp/answer.md");
   assert.equal(markdownTarget("/tmp/project", "../answer"), "/tmp/answer.md");
 });
@@ -101,7 +101,7 @@ test("/save-md writes Markdown and refuses to overwrite", () =>
     await command("notes/answer", context);
     assert.match(
       notifications.at(-1) ?? "",
-      /^Could not save Markdown: EEXIST: file already exists/,
+      /^Could not save Markdown: EEXIST: file already exists/u,
     );
   }));
 

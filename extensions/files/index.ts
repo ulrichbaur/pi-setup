@@ -11,7 +11,7 @@ const runFileBrowser = async (pi: ExtensionAPI, ctx: ExtensionContext): Promise<
   }
   try {
     const files = await discoverFiles(pi, ctx.cwd);
-    if (!files.length) {
+    if (files.length === 0) {
       ctx.ui.notify("No files found", "info");
       return;
     }
@@ -19,7 +19,7 @@ const runFileBrowser = async (pi: ExtensionAPI, ctx: ExtensionContext): Promise<
     if (!selected?.length) return;
     const mentions = selected.map((file) => `@${file.displayPath}`).join(" ");
     const current = ctx.ui.getEditorText();
-    const separator = current && !/\s$/.test(current) ? " " : "";
+    const separator = current && !/\s$/u.test(current) ? " " : "";
     ctx.ui.setEditorText(`${current}${separator}${mentions}`);
     ctx.ui.notify(
       `Added ${selected.length} file mention${selected.length === 1 ? "" : "s"} to prompt`,

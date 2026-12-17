@@ -45,7 +45,7 @@ export function registerSubagents(
   const config = loadConfig();
   const agents = loadAgents(config, locate);
   const unavailableNotices = agents
-    .map(unavailableReason)
+    .map((agent) => unavailableReason(agent))
     .filter((notice): notice is string => notice !== undefined);
   // Tokens of background calls that may still deliver to this session.
   const pending = new Set<{ cancelled: boolean }>();
@@ -144,7 +144,7 @@ export function registerSubagents(
     );
     // Saved details may come from an older version of this extension.
     const results = validResults(message.details);
-    if (message.details && results.length) {
+    if (message.details && results.length > 0) {
       container.addChild(
         renderDetails({ ...message.details, results }, options.expanded, theme, {
           invalidate: () => {},
@@ -193,7 +193,7 @@ export function registerSubagents(
       (sessionId) => findSession(sessionId),
       (id) => usages.get(id),
     );
-    if (!results.length) return;
+    if (results.length === 0) return;
     const token = delivery.start();
     // Sent after session_start returns, like the shell-task notices.
     setImmediate(() =>

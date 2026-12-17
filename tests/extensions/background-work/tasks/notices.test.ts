@@ -75,6 +75,6 @@ test("one notice carries several jobs and the turn choice", () => {
   const [[message, options]] = sent;
   assert.equal(message.customType, NOTICE_TYPE);
   assert.deepEqual(message.details, { jobIds: ["a", "b"] });
-  assert.match(String(message.content), /completed[\s\S]*first\n\n[\s\S]*stopped[\s\S]*second$/);
+  assert.match(String(message.content), /completed[\s\S]*first\n\n[\s\S]*stopped[\s\S]*second$/u);
   assert.deepEqual(options, { deliverAs: "steer", triggerTurn: false });
 });

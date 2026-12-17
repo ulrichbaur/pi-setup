@@ -42,7 +42,7 @@ function resolvePiInvocation(args: string[]): {
     return { command: process.execPath, args: [currentScript, ...args] };
   }
   const runtime = basename(process.execPath).toLowerCase();
-  return /^(node|bun)(\.exe)?$/.test(runtime)
+  return /^(node|bun)(\.exe)?$/u.test(runtime)
     ? { command: "pi", args }
     : { command: process.execPath, args };
 }
@@ -151,8 +151,8 @@ export function applyEvent(result: AgentResult, event: RpcRecord): void {
   if (text) {
     result.output = text;
     result.progress.lastMessage = text
-      .replace(/```[\s\S]*?```/g, "")
-      .replace(/\s+/g, " ")
+      .replaceAll(/```[\s\S]*?```/gu, "")
+      .replaceAll(/\s+/gu, " ")
       .trim()
       .slice(0, 240);
   }
@@ -182,7 +182,7 @@ export function namedSkills(names: readonly string[], loaded: readonly NamedSkil
     if (!skill) {
       const known = loaded.map((candidate) => candidate.name).toSorted();
       throw new Error(
-        known.length
+        known.length > 0
           ? `Skill ${name} is not loaded. Loaded skills: ${known.join(", ")}`
           : `Skill ${name} is not loaded: Pi has no skills loaded`,
       );
@@ -202,7 +202,7 @@ export function assertAvailableModel(
     throw new Error(`Model ${model} is not available: no model has credentials in Pi`);
   }
   const options = suggested.filter((name) => availableModels.has(name));
-  const shown = options.length ? options : [...availableModels].toSorted();
+  const shown = options.length > 0 ? options : [...availableModels].toSorted();
   throw new Error(
     `Model ${model} is not available. Use provider/id, for example: ${shown.join(", ")}`,
   );
@@ -221,9 +221,14 @@ interface SubagentArgumentOptions {
 }
 
 export function subagentArguments(options: SubagentArgumentOptions): string[] {
-  const args = ["--mode", "rpc", ...options.sessionArgs];
-  args.push("--no-skills", "--no-extensions");
-  args.push(...(options.tools.length > 0 ? ["--tools", options.tools.join(",")] : ["--no-tools"]));
+  const args = [
+    "--mode",
+    "rpc",
+    ...options.sessionArgs,
+    "--no-skills",
+    "--no-extensions",
+    ...(options.tools.length > 0 ? ["--tools", options.tools.join(",")] : ["--no-tools"]),
+  ];
   for (const extension of options.extensions) {
     args.push("--extension", extension);
   }
@@ -261,7 +266,7 @@ export interface NamedSkill {
  * for skills written for a conversation with the user.
  */
 export function taskMessage(task: string, skills: readonly NamedSkill[]): string {
-  if (!skills.length) return `Task: ${task}`;
+  if (skills.length === 0) return `Task: ${task}`;
   const names = skills.map((skill) => skill.name).join(", ");
   return [
     `Task: ${task}`,

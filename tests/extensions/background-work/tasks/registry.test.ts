@@ -131,7 +131,7 @@ test("a command that cannot start records its error", options, async () => {
     await waitUntil(() => readJob(dir).finishedAt !== undefined);
     const job = readJob(dir);
     assert.equal(job.state, "failed");
-    assert.match(job.error ?? "", /ENOENT/);
+    assert.match(job.error ?? "", /ENOENT/u);
   });
 });
 
@@ -304,7 +304,7 @@ test("a worker that dies during a stop says the job may still run", options, asy
     process.kill(workerPid as number, "SIGKILL");
     const job = await registry.waitForEnd(id, 8_000);
     assert.equal(job?.state, "failed");
-    assert.match(job?.error ?? "", /ended while stopping the job \(SIGKILL\)/);
-    assert.match(job?.error ?? "", /Some of its processes may still run\./);
+    assert.match(job?.error ?? "", /ended while stopping the job \(SIGKILL\)/u);
+    assert.match(job?.error ?? "", /Some of its processes may still run\./u);
   });
 });

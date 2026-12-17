@@ -97,7 +97,7 @@ export function normalizeCodexUsage(data: CodexUsageResponse): QuotaStatus | und
     normalizeWindow(windowLabel(bucket.primary_window, "5h"), bucket.primary_window),
     normalizeWindow(windowLabel(bucket.secondary_window, "7d"), bucket.secondary_window),
   ].filter((window): window is QuotaWindow => window !== undefined);
-  return windows.length ? { windows } : undefined;
+  return windows.length > 0 ? { windows } : undefined;
 }
 
 // Clamp provider values before display and retain their decimal precision.

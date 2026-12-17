@@ -172,8 +172,8 @@ function load(locate?: (source: string) => string | undefined) {
 
 test("without pi-smart-fetch the researcher is unavailable", async () => {
   const { handlers, description, run } = load(() => undefined);
-  assert.doesNotMatch(description(), /researcher/);
-  assert.match(description(), /scout \(/);
+  assert.doesNotMatch(description(), /researcher/u);
+  assert.match(description(), /scout \(/u);
   const reason =
     "Subagent researcher unavailable: web_search needs the Pi package npm:pi-web-search, which is not installed. Install it with: pi install npm:pi-web-search; web_fetch, batch_web_fetch need the Pi package npm:pi-smart-fetch, which is not installed. Install it with: pi install npm:pi-smart-fetch";
   const notices: Array<[string, string]> = [];
@@ -213,10 +213,10 @@ test("a background run returns at once and delivers its result later", async () 
   });
   assert.equal(started.details.background, true);
   assert.equal(started.details.results[0].progress.status, "pending");
-  assert.match(started.content[0].text, /^Started in the background: scout-/);
+  assert.match(started.content[0].text, /^Started in the background: scout-/u);
   const runId = started.details.results[0].runId;
   assert.ok(runId);
-  assert.match(started.content[0].text, new RegExp(runId));
+  assert.match(started.content[0].text, new RegExp(runId, "u"));
   const status = (await peek({ runId })).details[0];
   assert.equal(status.runId, runId);
   const sessionId = started.details.results[0].sessionId as string;
@@ -225,9 +225,9 @@ test("a background run returns at once and delivers its result later", async () 
     bySession.map((item) => item.runId),
     [runId],
   );
-  assert.match(status.status, /^(pending|running)$/);
+  assert.match(status.status, /^(pending|running)$/u);
   assert.ok(status.elapsedMs >= 0);
-  await assert.rejects(peek({ runId: "unknown" }), /Unknown background subagent run/);
+  await assert.rejects(peek({ runId: "unknown" }), /Unknown background subagent run/u);
   assert.equal(sent.length, 0);
   const row = renderDetails(started.details, false, theme, {
     invalidate: () => {},
@@ -235,7 +235,7 @@ test("a background run returns at once and delivers its result later", async () 
   })
     .render(80)
     .map((line) => line.trim());
-  assert.match(row[0], /^⇢ scout scout-[0-9a-f]{8} started in the background$/);
+  assert.match(row[0], /^⇢ scout scout-[0-9a-f]{8} started in the background$/u);
   assert.deepEqual(row.slice(1), ["Task: look around", "Follow it with /tasks."]);
 
   await arrived;
@@ -267,7 +267,7 @@ test("print and JSON mode wait for the child and return its output", async () =>
 
 test("a named model runs with the thinking level its settings give it", async () => {
   const { run, description } = load();
-  assert.match(description(), /The user's enabled models: fake\/fast, fake\/missing/);
+  assert.match(description(), /The user's enabled models: fake\/fast, fake\/missing/u);
   const single = await run({ agent: "scout", task: "look around", model: "fake/strong" }, "print");
   assert.equal(single.details.results[0].model, "fake/strong");
   assert.equal(single.details.results[0].thinkingLevel, "high");
@@ -483,7 +483,7 @@ test("a run that throws before its child starts fails", async () => {
     const result = await run({ agent: "scout", task: "look" }, "print");
     const [child] = result.details.results;
     assert.equal(child.progress.status, "failed");
-    assert.match(child.progress.error ?? "", /^ENOENT/);
+    assert.match(child.progress.error ?? "", /^ENOENT/u);
     assert.equal(child.output, `Error: ${child.progress.error}`);
   } finally {
     if (previous === undefined) delete process.env.TMPDIR;
@@ -557,7 +557,7 @@ test(
       assert.equal(child.progress.status, "completed");
       assert.match(
         child.progress.warning ?? "",
-        /^Pi did not exit after the run and was stopped with SIGTERM/,
+        /^Pi did not exit after the run and was stopped with SIGTERM/u,
       );
       // The fake's answer separates its words with U+2028.
       assert.equal(child.output, "line\u2028same line");
@@ -574,8 +574,8 @@ test("a long answer is cut off with a marker", async () => {
     const result = await run({ agent: "scout", task: "list" }, "print");
     const { output } = result.details.results[0];
     assert.ok(output.endsWith("\n\n[Subagent output truncated]"));
-    assert.match(output, /\nline 1999\n/);
-    assert.doesNotMatch(output, /line 2000/);
+    assert.match(output, /\nline 1999\n/u);
+    assert.doesNotMatch(output, /line 2000/u);
   } finally {
     delete process.env.FAKE_PI_MODE;
   }
@@ -639,7 +639,7 @@ test(
       );
       await waitUntil(() => warnings.length > 0);
       assert.deepEqual(warnings.length, 1);
-      assert.match(warnings[0], /^Subagent session cleanup failed: ENOENT/);
+      assert.match(warnings[0], /^Subagent session cleanup failed: ENOENT/u);
     } finally {
       rmSync(broken, { force: true });
     }
@@ -673,7 +673,7 @@ test(
       assert.equal(result.details.results[0].progress.status, "timed_out");
       assert.match(
         result.content[0].text,
-        /^Timed out: [^\n]+\n\nPartial output:\nUnfinished message:\nunfinished answer/,
+        /^Timed out: [^\n]+\n\nPartial output:\nUnfinished message:\nunfinished answer/u,
       );
       assert.equal(sent.length, 0);
     } finally {
@@ -759,7 +759,7 @@ test(
       // maxConcurrency is 1, so the second run waits for a slot.
       const queued = await halt({ runId: second });
       assert.equal(queued.details.status, "stopped");
-      assert.match(queued.content[0].text, /^Stopped background subagent scout/);
+      assert.match(queued.content[0].text, /^Stopped background subagent scout/u);
       const running = await halt({ runId: first });
       assert.equal(running.details.status, "stopped");
       await waitUntil(() => sent.length === 2);
@@ -770,8 +770,8 @@ test(
       }
 
       const again = await halt({ runId: first });
-      assert.match(again.content[0].text, /had already ended: stopped\.$/);
-      await assert.rejects(halt({ runId: "unknown" }), /Unknown background subagent run: unknown/);
+      assert.match(again.content[0].text, /had already ended: stopped\.$/u);
+      await assert.rejects(halt({ runId: "unknown" }), /Unknown background subagent run: unknown/u);
     } finally {
       for (const item of registry.list()) registry.stop(item);
       delete process.env.FAKE_PI_MODE;
@@ -895,8 +895,8 @@ test(
       assert.equal(sent[1].message.customType, OVERRUN_MESSAGE_TYPE);
       const final = (await peek({ runId: second.runId })).details[0];
       assert.equal(final.status, "timed_out");
-      assert.match(final.error ?? "", /80 ms runtime limit/);
-      assert.match(String(sent[2].message.content), /Timed out/);
+      assert.match(final.error ?? "", /80 ms runtime limit/u);
+      assert.match(String(sent[2].message.content), /Timed out/u);
       assert.equal(footer.at(-1), undefined);
     } finally {
       handlers.session_shutdown();
@@ -964,7 +964,7 @@ test(
       await waitUntil(() => sent.length === 2);
       assert.match(
         String(sent[1].message.content),
-        /Timed out: [^\n]+\n\nPartial output:\nUnfinished message:\nunfinished answer\n/,
+        /Timed out: [^\n]+\n\nPartial output:\nUnfinished message:\nunfinished answer\n/u,
       );
       assert.deepEqual(sent[1].options, {
         triggerTurn: true,
@@ -994,7 +994,7 @@ test(
       const content = String(sent[1].message.content);
       assert.match(
         content,
-        /Partial output:\nfirst finding\n\nUnfinished message:\nunfinished answer\n/,
+        /Partial output:\nfirst finding\n\nUnfinished message:\nunfinished answer\n/u,
       );
       assert.equal(content.split("unfinished answer").length, 2);
       const [result] = (sent[1].message.details as SubagentDetails).results;
@@ -1157,9 +1157,9 @@ test("a session start reports interrupted launches once, without a turn", async 
   assert.equal(message.customType, RESULT_MESSAGE_TYPE);
   assert.match(
     String(message.content),
-    /^Background subagent interrupted:\n\nInterrupted: .*Its subagent session scout-0000abcd is saved\./,
+    /^Background subagent interrupted:\n\nInterrupted: .*Its subagent session scout-0000abcd is saved\./u,
   );
-  assert.match(String(message.content), /Run ID: run-1/);
+  assert.match(String(message.content), /Run ID: run-1/u);
   const details = message.details as SubagentDetails;
   assert.equal(details.interrupted, true);
   // The report carries the run's recorded cost.
@@ -1233,11 +1233,11 @@ test("agent files outside the package never load", () => {
     );
     process.chdir(project);
     const description = load().description();
-    const listed = [...description.matchAll(/(?:Available agents: |\), )([a-z]+) \(/g)].map(
+    const listed = [...description.matchAll(/(?:Available agents: |\), )([a-z]+) \(/gu)].map(
       (match) => match[1],
     );
     assert.deepEqual(listed.toSorted(), ["analyst", "implementer", "researcher", "scout"]);
-    assert.doesNotMatch(description, /knows this repo/);
+    assert.doesNotMatch(description, /knows this repo/u);
   } finally {
     process.chdir(previous);
     rmSync(project, { recursive: true, force: true });

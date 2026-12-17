@@ -64,7 +64,7 @@ function renderAgent(
       0,
     ),
   );
-  const task = expanded ? result.task : result.task.replace(/\s+/g, " ").slice(0, 160);
+  const task = expanded ? result.task : result.task.replaceAll(/\s+/gu, " ").slice(0, 160);
 
   if (expanded) {
     let transcript: Container | undefined;
@@ -210,7 +210,11 @@ export function renderDetails(
         ),
       );
       container.addChild(
-        new Text(theme.fg("dim", `Task: ${result.task.replace(/\s+/g, " ").slice(0, 160)}`), 0, 0),
+        new Text(
+          theme.fg("dim", `Task: ${result.task.replaceAll(/\s+/gu, " ").slice(0, 160)}`),
+          0,
+          0,
+        ),
       );
     }
     container.addChild(new Text(theme.fg("dim", "Follow it with /tasks."), 0, 0));

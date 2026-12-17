@@ -119,9 +119,9 @@ test("interrupted launches report whether their session can be continued", () =>
   );
   assert.match(
     results[0].output,
-    /Its subagent session scout-00000001 is saved\. To finish the work, call subagent with that session/,
+    /Its subagent session scout-00000001 is saved\. To finish the work, call subagent with that session/u,
   );
-  assert.match(results[1].output, /No subagent session was saved/);
+  assert.match(results[1].output, /No subagent session was saved/u);
   assert.equal(results[1].progress.lastMessage, results[1].output);
   assert.equal(results[0].progress.error, "Interrupted when its session closed");
 });

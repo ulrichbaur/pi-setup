@@ -13,6 +13,8 @@ import askUser, { BLOCKED_TEXT, NO_TUI_TEXT } from "../../../extensions/ask-user
 import { CANCELLED_TEXT, type Details } from "../../../extensions/ask-user/result.ts";
 import { fakeTui, KEYS, plainTheme, QUESTIONS } from "./fakes.ts";
 
+const DEFAULT_PARAMS = { questions: QUESTIONS };
+
 type RunResult = {
   content: Array<{ type: "text"; text: string }>;
   details: Details;
@@ -55,7 +57,7 @@ function load() {
     },
   });
   const registered = tool ?? assert.fail("ask_user was not registered");
-  const run = (params: unknown = { questions: QUESTIONS }, mode = "tui", signal?: AbortSignal) =>
+  const run = (params: unknown = DEFAULT_PARAMS, mode = "tui", signal?: AbortSignal) =>
     registered.execute(
       "call",
       params as never,
@@ -102,9 +104,9 @@ test("a submitted form returns the answers and rings the bell", async () => {
   const result = await run();
   assert.equal(result.isError, undefined);
   assert.equal(result.terminate, undefined);
-  assert.match(result.content[0].text, /^1\. Storage: .*\n {3}Selected: Memory/);
+  assert.match(result.content[0].text, /^1\. Storage: .*\n {3}Selected: Memory/u);
   assert.equal(result.details.cancelled, false);
-  assert.deepEqual(written, ["\x07"]);
+  assert.deepEqual(written, ["\u0007"]);
 });
 
 test("a cancelled form ends the turn", async () => {
@@ -160,7 +162,7 @@ test("invalid params show no form and keep the limit free", async () => {
   };
   const result = await run(duplicate);
   assert.equal(result.isError, true);
-  assert.match(result.content[0].text, /^No form shown\. Two questions use the header "Storage"/);
+  assert.match(result.content[0].text, /^No form shown\. Two questions use the header "Storage"/u);
   assert.equal(forms(), 0);
   assert.equal((await run()).isError, undefined);
 });

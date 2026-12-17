@@ -84,7 +84,7 @@ test("statusline installs one footer, rerenders, and restores it on shutdown", a
         ]),
     },
   );
-  assert.match(component.render(100)[0], /pi-temp-extensions \(main\)/);
+  assert.match(component.render(100)[0], /pi-temp-extensions \(main\)/u);
   assert.equal(component.render(100).at(-1)?.trim(), "Tasks: 1 running │ Subagents: 1 running");
 
   await runtime.update(ctx);
@@ -311,8 +311,8 @@ test("a quota that arrives after a model switch does not replace the new one", a
   resolveCodex(windowNamed("5h"));
   await slow;
   const text = footerText(footerCalls);
-  assert.match(text, /30d:/);
-  assert.doesNotMatch(text, /5h:/);
+  assert.match(text, /30d:/u);
+  assert.doesNotMatch(text, /5h:/u);
   runtime.dispose(ctx);
 });
 
@@ -333,18 +333,18 @@ test("switching back shows a provider's last quota until a new one arrives", asy
   });
   await runtime.update(withProvider(ctx, "openai-codex"));
   await runtime.update(withProvider(ctx, "opencode-go"));
-  assert.match(footerText(footerCalls), /30d:/);
+  assert.match(footerText(footerCalls), /30d:/u);
 
   let answer!: (status: QuotaStatus | undefined) => void;
   codexReply = new Promise((resolve) => {
     answer = resolve;
   });
   const back = runtime.update(withProvider(ctx, "openai-codex"));
-  assert.match(footerText(footerCalls), /5h:/);
+  assert.match(footerText(footerCalls), /5h:/u);
   // A refresh with no reading keeps the last one.
   answer(undefined);
   await back;
-  assert.match(footerText(footerCalls), /5h:/);
+  assert.match(footerText(footerCalls), /5h:/u);
   runtime.dispose(ctx);
 });
 
@@ -388,8 +388,8 @@ test("a reported subagent cost survives later updates and redraws", async () => 
 
   runtime.setSubagentCost(0.045);
   assert.equal(renders, 1);
-  assert.match(component.render(100)[1], /sub \$0\.045/);
+  assert.match(component.render(100)[1], /sub \$0\.045/u);
   await runtime.update(ctx);
-  assert.match(component.render(100)[1], /sub \$0\.045/);
+  assert.match(component.render(100)[1], /sub \$0\.045/u);
   runtime.dispose(ctx);
 });

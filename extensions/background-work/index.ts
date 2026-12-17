@@ -125,7 +125,7 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
       const snapshot = await view.tasks?.load().catch(() => undefined);
       if (completionSession !== sessionId) return null;
       const items = completions(sectionsOf(view, snapshot), prefix);
-      return items.length ? items : null;
+      return items.length > 0 ? items : null;
     },
     handler: openView,
   });

@@ -19,7 +19,7 @@ test("a question to the parent tells it how to answer", () => {
     "The subagent asks: Which database?\nAnswer it by continuing the subagent: call subagent with session scout-00000001 and your answer as the task.\n\nSession: scout-00000001",
   );
   run.result.output = "Mapped the parser.";
-  assert.match(resultText(run.result), /^Mapped the parser\.\n\nThe subagent asks:/);
+  assert.match(resultText(run.result), /^Mapped the parser\.\n\nThe subagent asks:/u);
 });
 
 test("each status has its own icon, and a timeout is a warning", () => {

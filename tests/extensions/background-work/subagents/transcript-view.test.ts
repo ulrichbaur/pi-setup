@@ -16,7 +16,7 @@ const plain = (lines: readonly string[]) =>
   lines
     .join("\n")
     // oxlint-disable-next-line no-control-regex -- terminal escapes.
-    .replace(/\x1b\[[0-9;]*m|\x1b\]8;;[^\x1b]*\x1b\\|\x1b\]133;[A-Z]\x07?/g, "")
+    .replaceAll(/\u001B\[[0-9;]*m|\u001B\]8;;[^\u001B]*\u001B\\|\u001B\]133;[A-Z]\u0007?/gu, "")
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
@@ -119,8 +119,8 @@ test("thinking blocks follow the setting, also on cached messages", () => {
       }).render(80),
     ).join("\n");
 
-  assert.match(render(false), /Weighing the options/);
-  assert.doesNotMatch(render(true), /Weighing the options/);
-  assert.match(render(true), /Use Postgres\./);
-  assert.match(render(false), /Weighing the options/);
+  assert.match(render(false), /Weighing the options/u);
+  assert.doesNotMatch(render(true), /Weighing the options/u);
+  assert.match(render(true), /Use Postgres\./u);
+  assert.match(render(false), /Weighing the options/u);
 });

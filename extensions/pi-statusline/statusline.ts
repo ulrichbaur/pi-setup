@@ -96,7 +96,7 @@ export function createStatuslineRuntime(
           if (quota) lines.push(pad + quota);
           const statuses = [...footerData.getExtensionStatuses()]
             .toSorted(([a], [b]) => a.localeCompare(b))
-            .map(([, text]) => text.replace(/\s+/g, " ").trim())
+            .map(([, text]) => text.replaceAll(/\s+/gu, " ").trim())
             .filter(Boolean)
             // Statuses use "·" inside, so a different mark separates them.
             .join(theme.fg("muted", " │ "));

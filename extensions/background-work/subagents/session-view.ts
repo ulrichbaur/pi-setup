@@ -11,7 +11,7 @@ export function sessionRows(runs: SubagentRun[]): SubagentRun[] {
     groups.set(key, group);
   }
   return [...groups.values()].map((group) => {
-    const latest = group.find(isActive) ?? group[0];
+    const latest = group.find((run) => isActive(run)) ?? group[0];
     const history = group.find((run) => run.result.sessionFile);
     const result = {
       ...latest.result,

@@ -11,7 +11,7 @@ test("search finds literal matches beyond the viewport and wraps in either direc
   await withTempDir("background-search-", async (dir) => {
     const prefix = "start [x]\n";
     const middle = "界".repeat(30_000);
-    const ending = "\n\u001b[31mend [x]\u001b[0m";
+    const ending = "\n\u001B[31mend [x]\u001B[0m";
     await writeFile(join(dir, "output.log"), prefix + middle + ending);
     const first = { line: 1, offset: 0 };
     const last = { line: 3, offset: Buffer.byteLength(`${prefix}${middle}\n`) };

@@ -33,7 +33,7 @@ test("selecting, commenting, and submitting returns the answers", () => {
   type("only in CI");
   press(KEYS.enter);
   assert.equal(form.state.tab, 2);
-  assert.match(form.render(80).join("\n"), /Selected: Memory, Disk/);
+  assert.match(form.render(80).join("\n"), /Selected: Memory, Disk/u);
   press(KEYS.enter);
   assert.deepEqual(results, [
     {
@@ -65,7 +65,7 @@ test("a dirty form needs a second press, and another key disarms it", () => {
   const { form, results, press } = open();
   press(KEYS.space, KEYS.ctrlC);
   assert.equal(form.state.cancelArmed, true);
-  assert.match(form.render(120).join("\n"), /again to cancel/);
+  assert.match(form.render(120).join("\n"), /again to cancel/u);
   press(KEYS.down);
   assert.equal(form.state.cancelArmed, false);
   press(KEYS.escape);

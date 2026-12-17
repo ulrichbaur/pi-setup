@@ -18,7 +18,7 @@ function describe({ result, startedAt }: SubagentRun, now: number) {
   const { status, durationMs, error, lastMessage } = result.progress;
   const finished = status !== "pending" && status !== "running";
   const preview =
-    (result.output || lastMessage).replace(/\s+/g, " ").trim().slice(0, 240) || undefined;
+    (result.output || lastMessage).replaceAll(/\s+/gu, " ").trim().slice(0, 240) || undefined;
   return {
     runId: result.runId,
     sessionId: result.sessionId,
@@ -44,16 +44,18 @@ export function statusTool(registry: RunRegistry) {
       const selected =
         lookup.runId === undefined && lookup.session === undefined
           ? registry.list().filter((run) => run.result.runId)
-          : [registry.find(lookup)];
+          : // oxlint-disable-next-line unicorn/no-array-callback-reference -- RunRegistry.find takes a lookup, not a callback.
+            [registry.find(lookup)];
       const now = Date.now();
       const details = selected.map((run) => describe(run, now));
       return {
         content: [
           {
             type: "text" as const,
-            text: details.length
-              ? JSON.stringify(details, null, 2)
-              : "No background subagent runs.",
+            text:
+              details.length > 0
+                ? JSON.stringify(details, null, 2)
+                : "No background subagent runs.",
           },
         ],
         details,

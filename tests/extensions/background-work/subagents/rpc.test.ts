@@ -57,10 +57,10 @@ test("a child that exits mid-command rejects it with its stderr", async () => {
   const child = startFake("crash");
   await assert.rejects(
     child.send({ type: "prompt", message: "Task: test" }),
-    /Subagent process exited: boom/,
+    /Subagent process exited: boom/u,
   );
   assert.equal(await child.exited, 3);
-  await assert.rejects(child.send({ type: "get_state" }), /Subagent process has exited/);
+  await assert.rejects(child.send({ type: "get_state" }), /Subagent process has exited/u);
 });
 
 test("abort sends the abort command before closing stdin", async () => {

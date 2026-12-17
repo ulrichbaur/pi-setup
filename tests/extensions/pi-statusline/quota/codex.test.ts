@@ -129,7 +129,7 @@ test("Codex throws for failures that may pass, so the cache retries", async (t) 
   });
 
   globalThis.fetch = async () => ({ ok: false, status: 404 }) as Response;
-  await assert.rejects(adapter.getQuota(ctx), /request failed \(404\)/);
+  await assert.rejects(adapter.getQuota(ctx), /request failed \(404\)/u);
 });
 
 test("Codex labels model-specific windows by their actual duration", () => {

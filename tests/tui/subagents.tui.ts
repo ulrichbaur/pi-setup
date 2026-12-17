@@ -79,7 +79,7 @@ const script: Script = (messages) => {
   }
   if (lastText.includes("Background subagent result")) {
     // A question arrives with the result; the parent answers by continuing.
-    const asked = /The subagent asks: .*\n.*session (scout-[0-9a-f]{8})/.exec(lastText);
+    const asked = /The subagent asks: .*\n.*session (scout-[0-9a-f]{8})/u.exec(lastText);
     if (asked) {
       return { tool: "subagent", args: { session: asked[1], task: "blue" } };
     }
@@ -134,7 +134,7 @@ const press = (...keys: string[]) => tmux("send-keys", "-t", "pi", ...keys);
 
 /** The subagent rows in the /tasks view, one per session. */
 function agentRows(screenText: string): number {
-  return screenText.match(/agent {2}scout-[0-9a-f]{8}/g)?.length ?? 0;
+  return screenText.match(/agent {2}scout-[0-9a-f]{8}/gu)?.length ?? 0;
 }
 
 function waitFor(pattern: RegExp, timeoutMs = 20_000): Promise<string> {
@@ -230,7 +230,7 @@ before(async () => {
   );
 
   startPi();
-  await waitFor(/fake-model/);
+  await waitFor(/fake-model/u);
 });
 
 after(() => {
@@ -250,18 +250,18 @@ test(
   async () => {
     type("SCENARIO foreground");
     press("Enter");
-    await waitFor(/Parent done/);
-    const done = await waitFor(/Parent got the result/);
-    assert.match(done, /Background subagent finished/);
-    assert.match(done, /✓ scout/);
-    assert.match(done, /Scout found the files/);
-    assert.match(done, /sub \$0\.\d+/);
+    await waitFor(/Parent done/u);
+    const done = await waitFor(/Parent got the result/u);
+    assert.match(done, /Background subagent finished/u);
+    assert.match(done, /✓ scout/u);
+    assert.match(done, /Scout found the files/u);
+    assert.match(done, /sub \$0\.\d+/u);
 
     press("C-o");
-    const expanded = await waitFor(/Session: .*scout-/);
-    assert.match(expanded, /Task: TASK list/);
+    const expanded = await waitFor(/Session: .*scout-/u);
+    assert.match(expanded, /Task: TASK list/u);
     press("C-o");
-    await waitFor(/^(?![\s\S]*Session: )/);
+    await waitFor(/^(?![\s\S]*Session: )/u);
   },
 );
 
@@ -273,24 +273,24 @@ test(
   async () => {
     type("SCENARIO ask");
     press("Enter");
-    const done = await waitFor(/Parent done asking/);
-    assert.match(done, /\? Asks the parent: Which color\?/);
-    assert.match(done, /continues scout-/);
-    assert.match(done, /Scout chose blue/);
-    assert.doesNotMatch(done, /waiting for your answer/);
+    const done = await waitFor(/Parent done asking/u);
+    assert.match(done, /\? Asks the parent: Which color\?/u);
+    assert.match(done, /continues scout-/u);
+    assert.match(done, /Scout chose blue/u);
+    assert.doesNotMatch(done, /waiting for your answer/u);
     type("/tasks");
     press("Enter");
-    assert.equal(agentRows(await waitFor(/Subagent history/)), 2);
+    assert.equal(agentRows(await waitFor(/Subagent history/u)), 2);
     press("Enter");
-    const history = await waitFor(/Finished: read-only/);
-    assert.match(history, /Task: TASK ask/);
-    assert.match(history, /Which color\?/);
-    assert.match(history, /Task: blue/);
-    assert.match(history, /Scout chose blue/);
+    const history = await waitFor(/Finished: read-only/u);
+    assert.match(history, /Task: TASK ask/u);
+    assert.match(history, /Which color\?/u);
+    assert.match(history, /Task: blue/u);
+    assert.match(history, /Scout chose blue/u);
     press("Escape");
-    await waitFor(/Subagent history/);
+    await waitFor(/Subagent history/u);
     press("Escape");
-    await waitFor(/^(?![\s\S]*Background work)/);
+    await waitFor(/^(?![\s\S]*Background work)/u);
   },
 );
 
@@ -302,29 +302,29 @@ test(
   async () => {
     type("SCENARIO background");
     press("Enter");
-    await waitFor(/Parent waits/);
-    await waitFor(/Background subagent finished/);
-    const final = await waitFor(/Parent got the result/);
-    assert.match(final, /Scout found the files/);
+    await waitFor(/Parent waits/u);
+    await waitFor(/Background subagent finished/u);
+    const final = await waitFor(/Parent got the result/u);
+    assert.match(final, /Scout found the files/u);
 
     type("/tasks");
     press("Enter");
-    const list = await waitFor(/Subagent history/);
+    const list = await waitFor(/Subagent history/u);
     assert.equal(agentRows(list), 3);
-    assert.match(list, /agent {2}scout-\w+ +Completed/);
-    assert.doesNotMatch(list, /open session/);
+    assert.match(list, /agent {2}scout-\w+ +Completed/u);
+    assert.doesNotMatch(list, /open session/u);
     press("Enter");
-    const detail = await waitFor(/Finished: read-only/);
-    assert.match(detail, /Scout found the files/);
-    assert.doesNotMatch(detail, /steer|follow-up|open session/);
+    const detail = await waitFor(/Finished: read-only/u);
+    assert.match(detail, /Scout found the files/u);
+    assert.doesNotMatch(detail, /steer|follow-up|open session/u);
     type("ignored input");
     press("C-o");
-    assert.match(screen(), /Finished: read-only/);
-    assert.doesNotMatch(screen(), /ignored input/);
+    assert.match(screen(), /Finished: read-only/u);
+    assert.doesNotMatch(screen(), /ignored input/u);
     press("Escape");
-    await waitFor(/Subagent history/);
+    await waitFor(/Subagent history/u);
     press("Escape");
-    await waitFor(/^(?![\s\S]*Background work)/);
+    await waitFor(/^(?![\s\S]*Background work)/u);
   },
 );
 
@@ -336,30 +336,30 @@ test(
   async () => {
     type("SCENARIO live");
     press("Enter");
-    await waitFor(/Parent waits for live run/);
-    await waitFor(/Subagents: 1 running/);
+    await waitFor(/Parent waits for live run/u);
+    await waitFor(/Subagents: 1 running/u);
     type("/tasks");
     press("Enter");
     // The running subagent is first, under Active.
-    assert.equal(agentRows(await waitFor(/Active/)), 4);
+    assert.equal(agentRows(await waitFor(/Active/u)), 4);
     press("Enter");
-    const live = await waitFor(/Read-only · PgUp\/PgDn scroll · x stop/);
-    assert.match(live, /ls/);
-    assert.doesNotMatch(live, /steer|follow-up|open session/);
+    const live = await waitFor(/Read-only · PgUp\/PgDn scroll · x stop/u);
+    assert.match(live, /ls/u);
+    assert.doesNotMatch(live, /steer|follow-up|open session/u);
     press("PPage");
     press("NPage");
     press("x");
-    await waitFor(/Finished: read-only/);
-    assert.match(screen(), /Stopped by the user/);
+    await waitFor(/Finished: read-only/u);
+    assert.match(screen(), /Stopped by the user/u);
     press("Escape");
     // A stop is neither a success nor a failure.
-    const list = await waitFor(/agent {2}scout-[0-9a-f]{8} +Stopped/);
-    assert.match(list, /Subagent history/);
+    const list = await waitFor(/agent {2}scout-[0-9a-f]{8} +Stopped/u);
+    assert.match(list, /Subagent history/u);
     press("Escape");
     // The stopped result shows in the chat, but the parent stays idle.
-    await waitFor(/^(?![\s\S]*Background work)[\s\S]*Error: Stopped by the user/);
+    await waitFor(/^(?![\s\S]*Background work)[\s\S]*Error: Stopped by the user/u);
     await new Promise((done) => setTimeout(done, 1_000));
-    assert.doesNotMatch(screen(), /Parent reacted to the stop/);
+    assert.doesNotMatch(screen(), /Parent reacted to the stop/u);
   },
 );
 
@@ -374,14 +374,14 @@ test(
     press("Enter");
     try {
       await busyParentStreaming.promise;
-      await waitFor(/Subagents: 1 running/);
+      await waitFor(/Subagents: 1 running/u);
       busyChild.resolve({ text: "Scout finished during the parent stream" });
-      await waitFor(/^(?![\s\S]*Subagents: 1 running)/);
+      await waitFor(/^(?![\s\S]*Subagents: 1 running)/u);
       busyParent.resolve({ tool: "read", args: { path: "notes.txt" } });
       const result = await waitFor(
-        /Parent got the result after read|Parent (missed steering|lost read)/,
+        /Parent got the result after read|Parent (missed steering|lost read)/u,
       );
-      assert.match(result, /Parent got the result after read/);
+      assert.match(result, /Parent got the result after read/u);
     } finally {
       busyChild.resolve({ text: "Scout finished" });
       busyParent.resolve({ text: "Parent finished" });
@@ -398,8 +398,8 @@ test(
   async () => {
     type("SCENARIO interrupt");
     press("Enter");
-    await waitFor(/Parent waits for the run to be interrupted/);
-    await waitFor(/Subagents: 1 running/);
+    await waitFor(/Parent waits for the run to be interrupted/u);
+    await waitFor(/Subagents: 1 running/u);
     // The child saves its session after its first model reply.
     const sessions = join(agentDir, "subagents", "sessions");
     const existing = new Set(readdirSync(sessions));
@@ -418,12 +418,12 @@ test(
     );
 
     startPi("--continue");
-    const resumed = await waitFor(/Background subagent interrupted/);
-    assert.match(resumed, /Interrupted when its session closed/);
-    assert.match(resumed, /session\s+scout-[0-9a-f]{8}\s+is\s+saved/);
-    assert.doesNotMatch(resumed, /Parent knows about the interrupted run/);
+    const resumed = await waitFor(/Background subagent interrupted/u);
+    assert.match(resumed, /Interrupted when its session closed/u);
+    assert.match(resumed, /session\s+scout-[0-9a-f]{8}\s+is\s+saved/u);
+    assert.doesNotMatch(resumed, /Parent knows about the interrupted run/u);
     type("SCENARIO resumed");
     press("Enter");
-    await waitFor(/Parent knows about the interrupted run/);
+    await waitFor(/Parent knows about the interrupted run/u);
   },
 );

@@ -22,12 +22,12 @@ test("cleanHeaderText keeps the compact startup header to two lines", () => {
   const lines = text.slice(1).split("\n");
   assert.equal(lines.length, 2);
   assert.equal(lines[0], ` pi v${VERSION}`);
-  assert.match(lines[1], /^ /);
-  assert.match(lines[1], /interrupt/);
-  assert.match(lines[1], /clear\/exit/);
-  assert.match(lines[1], /commands/);
-  assert.match(lines[1], /bash/);
-  assert.match(lines[1], /more/);
+  assert.match(lines[1], /^ /u);
+  assert.match(lines[1], /interrupt/u);
+  assert.match(lines[1], /clear\/exit/u);
+  assert.match(lines[1], /commands/u);
+  assert.match(lines[1], /bash/u);
+  assert.match(lines[1], /more/u);
 });
 
 test("the header is replaced only in the terminal UI", () => {

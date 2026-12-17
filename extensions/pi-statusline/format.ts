@@ -48,7 +48,7 @@ export function formatStatusStats(snapshot: StatusSnapshot, styles: StatuslineSt
   const tokenParts: string[] = [];
   if (snapshot.inputTokens) tokenParts.push(`↑${formatNumber(snapshot.inputTokens)}`);
   if (snapshot.outputTokens) tokenParts.push(`↓${formatNumber(snapshot.outputTokens)}`);
-  if (tokenParts.length) parts.push(tokenParts.join(" "));
+  if (tokenParts.length > 0) parts.push(tokenParts.join(" "));
 
   if (typeof snapshot.cacheHitRate === "number" && !Number.isNaN(snapshot.cacheHitRate)) {
     parts.push(`CH${snapshot.cacheHitRate.toFixed(1)}%`);
@@ -69,9 +69,9 @@ export function formatModelStatus(snapshot: StatusSnapshot, styles: StatuslineSt
   if (snapshot.provider) parts.push(styles.dim(`(${snapshot.provider})`));
 
   // Provider APIs sometimes prefix IDs with this redundant registry namespace.
-  const model = snapshot.model?.replace(/^models\//, "");
+  const model = snapshot.model?.replace(/^models\//u, "");
   if (model) parts.push(styles.accent(model));
-  if (!parts.length) return "";
+  if (parts.length === 0) return "";
 
   const thinking =
     !snapshot.thinkingLevel || snapshot.thinkingLevel === "off"

@@ -108,7 +108,7 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
               },
               resolve,
             );
-            assert.match(component.render(120).join("\n"), /0 selected/);
+            assert.match(component.render(120).join("\n"), /0 selected/u);
             component.handleInput("tab");
             component.handleInput("down");
             component.handleInput("tab");

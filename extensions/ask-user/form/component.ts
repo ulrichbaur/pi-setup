@@ -59,7 +59,7 @@ export function findFd(): string | null {
 /** The digit 1 to 9 that `data` types, or undefined. */
 function digit(data: string): number | undefined {
   const text = decodeKittyPrintable(data) ?? data;
-  return /^[1-9]$/.test(text) ? Number(text) : undefined;
+  return /^[1-9]$/u.test(text) ? Number(text) : undefined;
 }
 
 const isCancel = (data: string) => matchesKey(data, "escape") || matchesKey(data, "ctrl+c");

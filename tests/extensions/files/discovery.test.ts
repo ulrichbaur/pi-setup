@@ -153,11 +153,11 @@ const broken = (stderr: string, code = 128) =>
 test("Git runtime errors never silently fall back to an incomplete local listing", async () => {
   await assert.rejects(
     discoverFiles(broken("permission denied"), "/project"),
-    /Git discovery failed.*permission denied/,
+    /Git discovery failed.*permission denied/u,
   );
   await assert.rejects(
     discoverFiles(broken("git not installed", 1), "/project"),
-    /Git discovery failed.*git not installed/,
+    /Git discovery failed.*git not installed/u,
   );
   await Promise.all(
     ["ls-files", "status"].map((failure) => {
@@ -169,7 +169,7 @@ test("Git runtime errors never silently fall back to an incomplete local listing
           killed: false,
         }),
       } as Pick<ExtensionAPI, "exec">;
-      return assert.rejects(discoverFiles(fake, "/project"), /Git .*failed.*unavailable/);
+      return assert.rejects(discoverFiles(fake, "/project"), /Git .*failed.*unavailable/u);
     }),
   );
 });

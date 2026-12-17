@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, relative } from "node:path";
 
 import {
   DefaultPackageManager,
@@ -14,7 +13,7 @@ import { AGENT_NAME_PATTERN } from "./sessions.ts";
 import { EDITING_TOOLS } from "./tools/scope.ts";
 import type { AgentDefinition, MissingTools } from "./types.ts";
 
-const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
+const EXTENSION_DIR = import.meta.dirname;
 const PACKAGE_DIR = join(EXTENSION_DIR, "..", "..", "..");
 const AGENTS_DIR = join(EXTENSION_DIR, "agents");
 const AGENT_NAMES = ["scout", "researcher", "analyst", "implementer"];
@@ -198,7 +197,7 @@ export function findAgent(agents: AgentDefinition[], name: string): AgentDefinit
   if (!agent) {
     throw new Error(
       `Unknown agent ${name}. Available agents: ${agents
-        .filter(isAvailable)
+        .filter((candidate) => isAvailable(candidate))
         .map((candidate) => candidate.name)
         .join(", ")}`,
     );

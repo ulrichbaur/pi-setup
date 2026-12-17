@@ -8,8 +8,8 @@ import { showStatuslineMenu } from "../../../extensions/pi-statusline/menu.ts";
 initTheme("dark");
 
 const ENTER = "\r";
-const ESC = "\x1b";
-const DOWN = "\x1b[B";
+const ESC = "\u001B";
+const DOWN = "\u001B[B";
 const SPACE = " ";
 
 type MenuFactory = (

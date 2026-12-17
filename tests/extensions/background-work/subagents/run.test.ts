@@ -114,9 +114,9 @@ test("a task names its skills and how to apply conversation steps", () => {
     { name: "review", filePath: "/skills/review/SKILL.md" },
     { name: "security-review", filePath: "/skills/security/SKILL.md" },
   ]);
-  assert.match(message, /^Task: review the branch\n\n/);
-  assert.match(message, /Apply these skills: review, security-review\./);
-  assert.match(message, /skip the discussion steps, which the parent handles/);
+  assert.match(message, /^Task: review the branch\n\n/u);
+  assert.match(message, /Apply these skills: review, security-review\./u);
+  assert.match(message, /skip the discussion steps, which the parent handles/u);
 });
 
 test("named skills must be loaded", () => {
@@ -193,11 +193,11 @@ test("a new run gets a fresh session named after its task", () => {
   assert.equal(plan.agent.name, "scout");
   assert.equal(plan.cwd, "/repo");
   assert.equal(plan.target.kind, "new");
-  assert.match(plan.target.id, /^scout-[0-9a-f]{8}$/);
+  assert.match(plan.target.id, /^scout-[0-9a-f]{8}$/u);
   assert.equal(plan.target.kind === "new" && plan.target.name, "scout: Map the auth module");
   assert.throws(
     () => planRun({ task: "x" }, AGENTS, "/repo", "/sessions"),
-    /Provide an agent or a session/,
+    /Provide an agent or a session/u,
   );
 });
 
@@ -228,17 +228,17 @@ test("a resumed run keeps its agent and working directory", async () => {
       planRun({ task: "x", scope: ["tests"], ...request }, AGENTS, "/repo", directory);
     assert.throws(
       () => resume({ session: "worker-0a1b2c3d", agent: "scout" }),
-      /belongs to worker, not scout/,
+      /belongs to worker, not scout/u,
     );
     assert.throws(
       () => resume({ session: "worker-0a1b2c3d", cwd: "/repo" }),
-      /cwd cannot be combined with session/,
+      /cwd cannot be combined with session/u,
     );
     assert.throws(
       () => resume({ session: "worker-ffffffff" }),
-      /Unknown subagent session worker-ffffffff/,
+      /Unknown subagent session worker-ffffffff/u,
     );
-    assert.throws(() => resume({ session: "../worker" }), /Malformed subagent session id/);
+    assert.throws(() => resume({ session: "../worker" }), /Malformed subagent session id/u);
 
     writeFileSync(path, "not json\n");
     assert.throws(() => resume({ session: "worker-0a1b2c3d" }), {

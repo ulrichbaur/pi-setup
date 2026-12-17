@@ -68,11 +68,11 @@ test("the pane fits its height and follows the end of the log", async () => {
       "Command: make",
       `Log: …/${session}/${ID}/output.log`,
     ]);
-    assert.match(lines[1], /^Running · \d+s · Task aaaaa$/);
+    assert.match(lines[1], /^Running · \d+s · Task aaaaa$/u);
     assert.equal(lines[4], "Output (following) · lines 29–40 of 40");
     assert.equal(lines.at(-1), "40  line-40");
-    assert.match(hint, /c full command · w wrap · \/\? search/);
-    assert.match(hint, /x stop · Esc back$/);
+    assert.match(hint, /c full command · w wrap · \/\? search/u);
+    assert.match(hint, /x stop · Esc back$/u);
   });
 });
 
@@ -81,24 +81,24 @@ test("keys expand the command, wrap, search, stop, and go back", async () => {
     const { pane, stops, view, type } = await setup(root);
     await view();
     type("c");
-    assert.match((await view()).hint, /^c collapse command/);
+    assert.match((await view()).hint, /^c collapse command/u);
     type("c");
     type("w");
-    assert.match((await view()).hint, /w unwrap/);
+    assert.match((await view()).hint, /w unwrap/u);
 
     type("/");
     type("line-3");
     pane.handleInput("\r");
     // Search starts at the first visible line, 29.
-    assert.match((await view()).lines[4], /Match on line 30$/);
+    assert.match((await view()).lines[4], /Match on line 30$/u);
     type("n");
-    assert.match((await view()).lines[4], /Match on line 31$/);
+    assert.match((await view()).lines[4], /Match on line 31$/u);
     type("N");
-    assert.match((await view()).lines[4], /Match on line 30$/);
+    assert.match((await view()).lines[4], /Match on line 30$/u);
 
     type("x");
     assert.deepEqual(stops, [ID]);
-    assert.equal(pane.handleInput("\x1b"), "back");
+    assert.equal(pane.handleInput("\u001B"), "back");
     pane.dispose();
   });
 });

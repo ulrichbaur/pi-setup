@@ -89,7 +89,7 @@ before(async () => {
     project,
     command,
   );
-  await waitFor(/fake-model/);
+  await waitFor(/fake-model/u);
 });
 
 after(() => {
@@ -106,25 +106,25 @@ test(
   async () => {
     type("Draft remains");
     press("M-o");
-    await waitFor(/Select files \(0 selected\)/);
+    await waitFor(/Select files \(0 selected\)/u);
     press("Tab");
-    assert.match(await waitFor(/1 selected/), /\[x\] alpha.ts/);
+    assert.match(await waitFor(/1 selected/u), /\[x\] alpha.ts/u);
     type("beta");
-    await waitFor(/→ \[ \] beta.ts/);
+    await waitFor(/→ \[ \] beta.ts/u);
     press("Tab");
-    assert.match(await waitFor(/2 selected/), /\[x\] beta.ts/);
+    assert.match(await waitFor(/2 selected/u), /\[x\] beta.ts/u);
     press("Enter");
-    const confirmed = await waitFor(/Draft remains @alpha.ts @beta.ts/);
-    assert.doesNotMatch(confirmed, /Select files/);
+    const confirmed = await waitFor(/Draft remains @alpha.ts @beta.ts/u);
+    assert.doesNotMatch(confirmed, /Select files/u);
     press("M-o");
-    const reopened = await waitFor(/Select files \(0 selected\)/);
-    assert.doesNotMatch(reopened, /\[x\]/);
+    const reopened = await waitFor(/Select files \(0 selected\)/u);
+    assert.doesNotMatch(reopened, /\[x\]/u);
     press("Tab", "Escape");
-    const cancelled = await waitFor(/Draft remains @alpha.ts @beta.ts/);
-    assert.doesNotMatch(cancelled, /Select files/);
+    const cancelled = await waitFor(/Draft remains @alpha.ts @beta.ts/u);
+    assert.doesNotMatch(cancelled, /Select files/u);
     press("M-o");
-    await waitFor(/Select files \(0 selected\)/);
+    await waitFor(/Select files \(0 selected\)/u);
     press("Down", "Enter");
-    await waitFor(/Draft remains @alpha.ts @beta.ts @beta.ts/);
+    await waitFor(/Draft remains @alpha.ts @beta.ts @beta.ts/u);
   },
 );

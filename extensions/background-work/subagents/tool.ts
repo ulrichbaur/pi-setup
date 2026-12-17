@@ -109,14 +109,13 @@ export function extensionTool(
 ) {
   const { registry, delivery, hideThinking, limiter, enabledModels, recordUsage, loadedSkills } =
     services;
-  const modelExamples = enabledModels.length
-    ? ` The user's enabled models: ${enabledModels.join(", ")}.`
-    : "";
+  const modelExamples =
+    enabledModels.length > 0 ? ` The user's enabled models: ${enabledModels.join(", ")}.` : "";
   return {
     name: "subagent" as const,
     label: "Subagent",
     description: `Run an isolated subagent. Available agents: ${agents
-      .filter(isAvailable)
+      .filter((agent) => isAvailable(agent))
       .map((agent) => `${agent.name} (${agent.description})`)
       .join(", ")}.${modelExamples}`,
     promptSnippet: "Delegate reasoning or autonomous work to an isolated subagent",
@@ -360,7 +359,7 @@ export function extensionTool(
     ) {
       // Saved details may come from an older version of this extension.
       const results = validResults(result.details);
-      if (!results.length) {
+      if (results.length === 0) {
         return new Text(result.content[0]?.text ?? "(no output)", 0, 0);
       }
       const details = { ...(result.details as SubagentDetails), results };

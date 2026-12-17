@@ -99,7 +99,7 @@ test(
         );
         run.child.stdin?.end();
         const { stdout } = await run;
-        assert.match(stdout, /Parent got: Scout found the files/);
+        assert.match(stdout, /Parent got: Scout found the files/u);
 
         // The parent's saved tool result holds the finished run itself.
         const [file] = await readdir(sessions);

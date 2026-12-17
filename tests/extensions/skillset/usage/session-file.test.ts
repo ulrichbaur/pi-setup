@@ -20,8 +20,8 @@ test("read-only parser retains session provenance", () => {
 });
 
 test("malformed lines and entries are reported", () => {
-  assert.throws(() => parseSessionFile(`${header}\n{`), /malformed session line 2/);
+  assert.throws(() => parseSessionFile(`${header}\n{`), /malformed session line 2/u);
   for (const entry of ["null", "[]", "{}", '{"type":"message"}']) {
-    assert.throws(() => parseSessionFile(`${header}\n${entry}`), /invalid session/);
+    assert.throws(() => parseSessionFile(`${header}\n${entry}`), /invalid session/u);
   }
 });

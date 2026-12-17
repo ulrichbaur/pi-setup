@@ -112,5 +112,5 @@ test("/tasks opens when the job records cannot be read", async () => {
     },
   });
   assert.deepEqual(notices, []);
-  assert.match(screen, /Shell tasks unavailable: Error: ENOTDIR/);
+  assert.match(screen, /Shell tasks unavailable: Error: ENOTDIR/u);
 });

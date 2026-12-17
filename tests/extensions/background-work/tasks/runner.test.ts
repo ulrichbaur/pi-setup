@@ -28,7 +28,7 @@ test("a new job is recorded below its session, not yet started", async () => {
     assert.equal(job.state, "starting");
     assert.equal(job.timeoutMs, DEFAULT_TIMEOUT_MS);
     assert.equal(existsSync(jobDir(root, otherSession, job.id)), false);
-    assert.throws(() => jobDir(root, "../other-session", job.id), /Invalid Pi session ID/);
+    assert.throws(() => jobDir(root, "../other-session", job.id), /Invalid Pi session ID/u);
     assert.equal(
       createJob(root, session, { cwd: root, command: "true", timeoutMs: null }).job.timeoutMs,
       null,
@@ -40,13 +40,13 @@ test("an invalid job spec is rejected before anything is written", async () => {
   await withTempDir("pi-bg-runner-", async (root) => {
     assert.throws(
       () => createJob(root, session, { cwd: "relative", command: "true" }),
-      /absolute cwd/,
+      /absolute cwd/u,
     );
-    assert.throws(() => createJob(root, session, { cwd: root, command: "  " }), /a command/);
+    assert.throws(() => createJob(root, session, { cwd: root, command: "  " }), /a command/u);
     for (const timeoutMs of [0, 1.5, MAX_TIMER_MS + 1]) {
       assert.throws(
         () => createJob(root, session, { cwd: root, command: "true", timeoutMs }),
-        /timeoutMs must be null or an integer/,
+        /timeoutMs must be null or an integer/u,
       );
     }
     assert.equal(existsSync(join(root, session)), false);
@@ -58,7 +58,7 @@ test("a session can use any ID that Pi accepts", async () => {
     const { dir } = createJob(root, "my-run.2", { cwd: root, command: "true" });
     assert.equal(dirname(dirname(dir)), root);
     for (const id of ["../x", "a/b", ".x", "x.", ""]) {
-      assert.throws(() => sessionDir(root, id), /Invalid Pi session ID/, id);
+      assert.throws(() => sessionDir(root, id), /Invalid Pi session ID/u, id);
     }
   });
 });

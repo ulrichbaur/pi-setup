@@ -139,7 +139,7 @@ test("quota cache aborts a hung request so later refreshes can run", async () =>
   });
 
   const status = await cached.getQuota({});
-  assert.match(status?.error ?? "", /^codex: .*timeout/i);
+  assert.match(status?.error ?? "", /^codex: .*timeout/iu);
   now = 3;
   await cached.getQuota({});
   assert.equal(calls, 2);

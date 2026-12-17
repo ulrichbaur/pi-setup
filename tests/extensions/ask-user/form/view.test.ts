@@ -27,12 +27,12 @@ test("a question tab shows tabs, the question, options, and markers", () => {
   const state = createState(QUESTIONS);
   toggleOption(state, 1);
   const text = renderForm(state, plainTheme, 80, editor).join("\n");
-  assert.match(text, /● Storage {2}│ {2}○ Scope {2}│ {2}Review/);
-  assert.match(text, /Where should the cache live\?/);
-  assert.match(text, /› \[ \] 1\. Memory \(recommended\)/);
-  assert.match(text, /Lost on restart/);
-  assert.match(text, /\[x\] 2\. Disk/);
-  assert.match(text, /space or 1-2 select/);
+  assert.match(text, /● Storage {2}│ {2}○ Scope {2}│ {2}Review/u);
+  assert.match(text, /Where should the cache live\?/u);
+  assert.match(text, /› \[ \] 1\. Memory \(recommended\)/u);
+  assert.match(text, /Lost on restart/u);
+  assert.match(text, /\[x\] 2\. Disk/u);
+  assert.match(text, /space or 1-2 select/u);
 });
 
 test("the review tab lists answers and the actions", () => {
@@ -42,15 +42,15 @@ test("the review tab lists answers and the actions", () => {
   nextTab(state);
   nextTab(state);
   const text = renderForm(state, plainTheme, 80, editor).join("\n");
-  assert.match(text, /Storage: Where should the cache live\?\n {2}Selected: Disk/);
-  assert.match(text, /Scope: .*\n {2}Comment: later/);
-  assert.match(text, /› Submit\n {2}Cancel/);
+  assert.match(text, /Storage: Where should the cache live\?\n {2}Selected: Disk/u);
+  assert.match(text, /Scope: .*\n {2}Comment: later/u);
+  assert.match(text, /› Submit\n {2}Cancel/u);
 });
 
 test("an unanswered question shows No answer on the review tab", () => {
   const state = createState(QUESTIONS);
   state.tab = QUESTIONS.length;
-  assert.match(renderForm(state, plainTheme, 80, editor).join("\n"), /No answer/);
+  assert.match(renderForm(state, plainTheme, 80, editor).join("\n"), /No answer/u);
 });
 
 test("the preview sits beside the options on a wide terminal", () => {
@@ -60,7 +60,7 @@ test("the preview sits beside the options on a wide terminal", () => {
   assert.ok(row?.includes("│ Preview: Tabs"));
   moveCursor(state, 1);
   const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join("\n");
-  assert.match(text, /No preview/);
+  assert.match(text, /No preview/u);
 });
 
 test("on the comment row the preview stays on the last option", () => {
@@ -68,7 +68,7 @@ test("on the comment row the preview stays on the last option", () => {
   moveCursor(state, 1);
   moveCursor(state, 1);
   const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join("\n");
-  assert.match(text, /Preview: List/);
+  assert.match(text, /Preview: List/u);
 });
 
 test("the preview moves under the options on a narrow terminal", () => {
@@ -112,7 +112,7 @@ test("a long preview is cut off with a count of the lines left", () => {
     },
   ]);
   const text = renderForm(state, plainTheme, SIDE_BY_SIDE_WIDTH, editor).join("\n");
-  assert.match(text, /row 23/);
-  assert.doesNotMatch(text, /row 24/);
-  assert.match(text, /… 6 more lines/);
+  assert.match(text, /row 23/u);
+  assert.doesNotMatch(text, /row 24/u);
+  assert.match(text, /… 6 more lines/u);
 });

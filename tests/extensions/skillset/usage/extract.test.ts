@@ -35,7 +35,7 @@ test("hashes only the historical trimmed UTF-8 body and preserves recorded ident
     sessionId: "session",
     entryId: "entry",
   });
-  assert.doesNotMatch(JSON.stringify(event), /Historical|private request|References/);
+  assert.doesNotMatch(JSON.stringify(event), /Historical|private request|References/u);
 });
 
 test("rejects embedded XML, quoted examples, malformed wrappers and non-user messages", () => {

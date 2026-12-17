@@ -181,7 +181,7 @@ const { values, positionals } = parseArgs({
   options: { since: { type: "string" } },
   allowPositionals: true,
 });
-if (values.since && !/^\d{4}-\d{2}-\d{2}$/.test(values.since)) {
+if (values.since && !/^\d{4}-\d{2}-\d{2}$/u.test(values.since)) {
   console.error(`--since "${values.since}" is not a date. Use YYYY-MM-DD.`);
   process.exit(1);
 }

@@ -44,7 +44,7 @@ export function sendTaskNotice(
   rows: { row: TaskRow; shortId: string; tail: string }[],
   triggerTurn: boolean,
 ): void {
-  if (!rows.length) return;
+  if (rows.length === 0) return;
   pi.sendMessage(
     {
       customType: NOTICE_TYPE,

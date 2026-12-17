@@ -67,10 +67,10 @@ export function buildSections(
   runs: SubagentRun[] | undefined,
 ): Sections {
   const tasks = (snapshot?.rows ?? []).map((row) => taskItem(row, snapshot as Snapshot));
-  const agents = (runs ?? []).map(agentItem);
+  const agents = (runs ?? []).map((run) => agentItem(run));
   return {
     active: [...tasks, ...agents]
-      .filter(itemActive)
+      .filter((item) => itemActive(item))
       .toSorted((a, b) => startTime(b) - startTime(a)),
     shellHistory: tasks.filter((item) => !itemActive(item)),
     subagentHistory: agents.filter((item) => !itemActive(item)),
@@ -138,7 +138,7 @@ export function itemStatus(item: Item, now = Date.now()): { text: string; tone: 
 export function itemTitle(item: Item): string {
   if (item.kind === "task") return terminalText(item.row.job.label || item.row.job.command);
   const { result } = item.run;
-  const task = (result.task.split("\n")[0] ?? "").replace(/\s+/g, " ").trim();
+  const task = (result.task.split("\n")[0] ?? "").replaceAll(/\s+/gu, " ").trim();
   const asks = result.question && !isActive(item.run) ? " · asks the parent" : "";
   return `${terminalText(task)}${asks}`;
 }
@@ -150,7 +150,7 @@ function matchItems(sections: Sections, prefix: string): Item[] {
 }
 
 /** A job ID, a session ID, or a prefix of either. */
-export const ITEM_ID_PREFIX = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const ITEM_ID_PREFIX = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u;
 
 /** The one item the prefix names, or why there is none. */
 export function resolveItem(

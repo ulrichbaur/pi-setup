@@ -50,19 +50,19 @@ test("only the built-in agents load with configured models", () => {
   const scout = agents.find((agent) => agent.name === "scout") ?? assert.fail("scout");
   const researcher =
     agents.find((agent) => agent.name === "researcher") ?? assert.fail("researcher");
-  assert.match(analyst.description, /questions that need judgment/);
+  assert.match(analyst.description, /questions that need judgment/u);
   assert.deepEqual(analyst.tools, ["read", "grep", "find", "ls", "bash", "ask_parent"]);
   assert.deepEqual(analyst.tools, scout.tools);
   assert.deepEqual(researcher.tools, ["web_search", "web_fetch", "batch_web_fetch", "ask_parent"]);
   assert.equal(researcher.extensions.length, 3);
   assert.deepEqual(researcher.extensions.slice(0, 2), [WEB_SEARCH_DIR, SMART_FETCH_DIR]);
-  assert.match(researcher.extensions[2], /ask-parent\.ts$/);
+  assert.match(researcher.extensions[2], /ask-parent\.ts$/u);
   assert.equal(scout.extensions.length, 1);
-  assert.match(scout.extensions[0], /ask-parent\.ts$/);
+  assert.match(scout.extensions[0], /ask-parent\.ts$/u);
   assert.deepEqual(analyst.modelPreferences, ["provider/model"]);
   assert.deepEqual(scout.modelPreferences, []);
-  assert.match(analyst.systemPrompt, /Do not change the project:/);
-  assert.match(scout.systemPrompt, /Do not change project files/);
+  assert.match(analyst.systemPrompt, /Do not change the project:/u);
+  assert.match(scout.systemPrompt, /Do not change project files/u);
 });
 
 test("every agent loads the listed extensions", () => {
@@ -106,7 +106,7 @@ test("unsupported tools fail at load with a path", () => {
 test("a tool whose sibling extension is missing fails at load", () => {
   assert.throws(
     () => resolveTools("scout.md", ["ask_parent"], installed, () => false),
-    /scout\.md: tool ask_parent needs extensions\/background-work\/subagents\/tools\/ask-parent\.ts, which is missing/,
+    /scout\.md: tool ask_parent needs extensions\/background-work\/subagents\/tools\/ask-parent\.ts, which is missing/u,
   );
   assert.deepEqual(
     resolveTools("scout.md", ["read", "grep"], installed, () => false),
@@ -168,7 +168,7 @@ test("unknown agent config names fail clearly instead of being ignored", () => {
   for (const name of ["worker", "custom"]) {
     assert.throws(
       () => loadAgents(parseSubagentConfig({ agents: { [name]: { models: [] } } }), installed),
-      new RegExp(`subagents\\.json: agents\\.${name} is not a built-in agent`),
+      new RegExp(`subagents\\.json: agents\\.${name} is not a built-in agent`, "u"),
     );
   }
 });
@@ -177,7 +177,7 @@ test("agent names must be usable inside session ids", () => {
   assert.equal(assertAgentName("scout.md", "code_review-2"), "code_review-2");
   assert.throws(
     () => assertAgentName("scout.md", "my scout"),
-    /scout\.md: agent name my scout may contain only/,
+    /scout\.md: agent name my scout may contain only/u,
   );
-  assert.throws(() => assertAgentName("x.md", "-scout"), /must start/);
+  assert.throws(() => assertAgentName("x.md", "-scout"), /must start/u);
 });

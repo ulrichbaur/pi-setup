@@ -54,7 +54,7 @@ test("edit and write may change only paths in the scope", () => {
   assert.equal(outside?.block, true);
   assert.match(
     outside?.reason ?? "",
-    /^lib\/a\.ts is outside your scope \(\/repo\/src\)\. Report the change you need/,
+    /^lib\/a\.ts is outside your scope \(\/repo\/src\)\. Report the change you need/u,
   );
   assert.equal(call("write", {})?.block, true);
 });
@@ -62,7 +62,7 @@ test("edit and write may change only paths in the scope", () => {
 test("without a readable scope, every edit is refused", () => {
   for (const flag of [undefined, "not json"]) {
     const call = load(flag);
-    assert.match(call("edit", { path: "src/a.ts" })?.reason ?? "", /no readable scope/);
+    assert.match(call("edit", { path: "src/a.ts" })?.reason ?? "", /no readable scope/u);
   }
 });
 

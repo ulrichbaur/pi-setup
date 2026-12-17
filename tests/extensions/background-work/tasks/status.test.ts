@@ -55,7 +55,7 @@ test("the list shows each job without output, unreadable records last", async ()
     assert.ok((live.elapsedMs ?? 0) > 41_210);
     assert.equal(unreadable.jobId, BROKEN);
     assert.equal(unreadable.state, "unreadable");
-    assert.match(unreadable.error ?? "", /JSON/);
+    assert.match(unreadable.error ?? "", /JSON/u);
   });
 });
 
@@ -86,12 +86,12 @@ test("unknown, ambiguous, and invalid job IDs fail", async () => {
     record(root, "aaaaaaaa-0000-4000-8000-000000000009", finished);
     await assert.rejects(
       taskStatus(root, session, "dddd"),
-      /No such background job in this session/,
+      /No such background job in this session/u,
     );
-    await assert.rejects(taskStatus(root, session, "aaaa"), /Multiple jobs match/);
+    await assert.rejects(taskStatus(root, session, "aaaa"), /Multiple jobs match/u);
     await assert.rejects(
       taskStatus(root, session, "not a job"),
-      /Invalid background job ID: not a job/,
+      /Invalid background job ID: not a job/u,
     );
   });
 });

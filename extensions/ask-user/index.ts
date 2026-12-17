@@ -26,7 +26,7 @@ const PROMPT_GUIDELINES = [
 ];
 
 /** The terminal bell, so a user who looks elsewhere notices the form. */
-const BELL = "\x07";
+const BELL = "\u0007";
 
 function errorResult(text: string): AgentToolResult<Details | undefined> {
   return {

@@ -104,7 +104,7 @@ export function createOpenCodeGoQuotaAdapter(): QuotaAdapter {
           throw error;
         });
         const windows = parseOpenCodeGoUsage(data);
-        if (!windows.length) {
+        if (windows.length === 0) {
           return {
             windows: [],
             error: "opencode-go: no usage meters (no active plan, or the API changed)",
@@ -127,7 +127,7 @@ async function errorType(response: Response): Promise<string | undefined> {
     if (!isRecord(body)) return undefined;
     const error = isRecord(body.error) ? body.error : undefined;
     const type = error?.type;
-    return typeof type === "string" && /^\w{1,64}$/.test(type) ? type : undefined;
+    return typeof type === "string" && /^\w{1,64}$/u.test(type) ? type : undefined;
   } catch {
     return undefined;
   }

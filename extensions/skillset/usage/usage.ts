@@ -52,7 +52,7 @@ export default function skillUsage(pi: ExtensionAPI): void {
         const { path, report } = await exportSkillUsage();
         show(
           `Skill usage exported to ${path}\n${report.summary.explicitInvocations} explicit invocations; ${report.scan.sessionsAnalyzed} sessions analyzed; ${report.scan.errors.length} scan errors.`,
-          report.scan.errors.length ? "warning" : "info",
+          report.scan.errors.length > 0 ? "warning" : "info",
         );
       } catch (error) {
         show(`Skill usage: ${error instanceof Error ? error.message : String(error)}`, "error");

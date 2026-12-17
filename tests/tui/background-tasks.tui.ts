@@ -21,10 +21,10 @@ const hasTmux = spawnSync("tmux", ["-V"]).status === 0;
 
 const frame = (output: string) => {
   const lines = output.split("\n");
-  const top = lines.findIndex((line) => /╭─+╮/.test(line));
-  const bottom = lines.findIndex((line) => /╰─+╯/.test(line));
+  const top = lines.findIndex((line) => /╭─+╮/u.test(line));
+  const bottom = lines.findIndex((line) => /╰─+╯/u.test(line));
   assert.ok(top >= 0 && bottom > top, output);
-  return [lines[top].match(/╭─+╮/)?.[0], bottom - top + 1];
+  return [lines[top].match(/╭─+╮/u)?.[0], bottom - top + 1];
 };
 
 test(
@@ -70,7 +70,7 @@ test(
           };
         }
         if (last?.role === "tool" && jobs[prompt]) {
-          const id = text(last.content).match(/background job (\S+)\./)?.[1];
+          const id = text(last.content).match(/background job (\S+)\./u)?.[1];
           if (id) started[jobs[prompt].label] = id;
           return { text: `${jobs[prompt].label} started` };
         }
@@ -79,7 +79,7 @@ test(
             tool: "bash",
             args: {
               command:
-                "touch tool-started; while [ ! -e tool-release ]; do sleep 0.05; done; printf 'foreground check passed\u005cn'",
+                "touch tool-started; while [ ! -e tool-release ]; do sleep 0.05; done; printf 'foreground check passed\u005Cn'",
               timeout: 15,
             },
           };
@@ -148,7 +148,10 @@ test(
         let output = "";
         return waitUntil(
           () => {
-            output = tmux("capture-pane", "-p", "-t", "tasks").replace(/^.*?│ (.*?) +│.*$/gm, "$1");
+            output = tmux("capture-pane", "-p", "-t", "tasks").replaceAll(
+              /^.*?│ (.*?) +│.*$/gmu,
+              "$1",
+            );
             return pattern.test(output) && output;
           },
           { timeoutMs: 8_000, intervalMs: 75, describe: () => `${pattern}:\n${output}` },
@@ -186,158 +189,158 @@ test(
           sessionFile,
         );
         // A finished job from an earlier run sends no notice.
-        await screen(/fake-model/);
+        await screen(/fake-model/u);
         assert.equal(modelCalls, 0);
         command("Start the live job");
-        await screen(/Live job started/);
-        await screen(/Tasks: 1 running(?! ·)/);
+        await screen(/Live job started/u);
+        await screen(/Tasks: 1 running(?! ·)/u);
         const liveId = started["Live job"];
         assert.ok(liveId);
         assert.equal(modelCalls, 2);
         // Leaving the session would stop the job, so Pi asks first.
         command("/new");
-        await screen(/Background work is running/);
-        await screen(/1 shell job is still running\. Leaving this session stops it\./);
+        await screen(/Background work is running/u);
+        await screen(/1 shell job is still running\. Leaving this session stops it\./u);
         press("Escape");
-        await screen(/^(?![\s\S]*Background work is running)[\s\S]*Tasks: 1 running/);
-        assert.match(await screen(/Live job started/), /Live job started/);
+        await screen(/^(?![\s\S]*Background work is running)[\s\S]*Tasks: 1 running/u);
+        assert.match(await screen(/Live job started/u), /Live job started/u);
         // A reload keeps the job; the new runtime takes it over, and the rest
         // of this test stops it from there.
         command("/reload");
-        await screen(/Reloaded keybindings, extensions/);
-        await screen(/Tasks: 1 running(?! ·)/);
+        await screen(/Reloaded keybindings, extensions/u);
+        await screen(/Tasks: 1 running(?! ·)/u);
         tmux("send-keys", "-t", "tasks", "-l", "Unsubmitted draft");
         press("M-t");
         // The worker may still be starting the shell when the list opens.
         const list = await screen(
-          /> task {3}[0-9a-f-]{5,36} +Running.*Live job[\s\S]*Shell history/,
+          /> task {3}[0-9a-f-]{5,36} +Running.*Live job[\s\S]*Shell history/u,
         );
-        assert.match(list, /task {3}00112 +Failed \(exit 2\) · \S+ +Past job/);
+        assert.match(list, /task {3}00112 +Failed \(exit 2\) · \S+ +Past job/u);
         press("Enter");
-        const tail = await screen(/^40 {2}line-40$/m);
-        assert.match(tail, /Output \(following\) · lines 29–40 of 40/);
+        const tail = await screen(/^40 {2}line-40$/mu);
+        assert.match(tail, /Output \(following\) · lines 29–40 of 40/u);
         assert.ok(tail.includes(`Log: …/${owner}/${liveId}/output.log`));
         assert.deepEqual(frame(tail), frame(list));
         assert.equal(frame(tail)[1], 21);
         assert.deepEqual(
-          tail.match(/^\d+ {2}line-\d+$/gm),
+          tail.match(/^\d+ {2}line-\d+$/gmu),
           Array.from({ length: 12 }, (_, i) => `${i + 29}  line-${i + 29}`),
         );
         press("u");
-        await screen(/Output \(paused\) · lines 17–28 of 40/);
+        await screen(/Output \(paused\) · lines 17–28 of 40/u);
         press("c");
-        const fullCommand = await screen(/^# command comment 1$/m);
+        const fullCommand = await screen(/^# command comment 1$/mu);
         assert.deepEqual(frame(fullCommand), frame(tail));
-        assert.match(fullCommand, /printf 'live update\\n'; sleep 60/);
-        assert.match(fullCommand, /Running.*Task/);
-        assert.doesNotMatch(fullCommand, /Output \(paused\)/);
-        assert.doesNotMatch(fullCommand, /^# command comment 20$/m);
+        assert.match(fullCommand, /printf 'live update\\n'; sleep 60/u);
+        assert.match(fullCommand, /Running.*Task/u);
+        assert.doesNotMatch(fullCommand, /Output \(paused\)/u);
+        assert.doesNotMatch(fullCommand, /^# command comment 20$/mu);
         press("d");
-        await screen(/^# command comment 20$/m);
+        await screen(/^# command comment 20$/mu);
         press("c");
-        await screen(/Output \(paused\) · lines 17–28 of 40/);
+        await screen(/Output \(paused\) · lines 17–28 of 40/u);
         writeFileSync(join(project, "more"), "");
-        assert.doesNotMatch(await screen(/Output \(paused\)/), /live update/);
+        assert.doesNotMatch(await screen(/Output \(paused\)/u), /live update/u);
         press("/");
         for (const key of "line-") press(key);
-        await screen(/Search: > line-/);
-        await screen(/Output \(paused\) · lines 17–28 of 40/);
+        await screen(/Search: > line-/u);
+        await screen(/Output \(paused\) · lines 17–28 of 40/u);
         press("Escape");
-        await screen(/^(?![\s\S]*Search: >)[\s\S]*Output \(paused\) · lines 17–28 of 40/);
+        await screen(/^(?![\s\S]*Search: >)[\s\S]*Output \(paused\) · lines 17–28 of 40/u);
         press("/");
         for (const key of "line-") press(key);
-        await screen(/^Search: > line-$/m);
+        await screen(/^Search: > line-$/mu);
         press("Enter");
-        await screen(/Match on line 17\b/);
+        await screen(/Match on line 17\b/u);
         press("n");
-        await screen(/Match on line 18\b/);
+        await screen(/Match on line 18\b/u);
         press("N");
-        await screen(/Match on line 17\b/);
+        await screen(/Match on line 17\b/u);
         press("/");
         for (const key of "line-5") press(key);
         press("Enter");
-        await screen(/Match on line 5\b/);
+        await screen(/Match on line 5\b/u);
         press("?");
         for (const key of "line-2") press(key);
-        await screen(/Search backward: > line-2/);
+        await screen(/Search backward: > line-2/u);
         press("Enter");
-        await screen(/Match on line 2\b/);
+        await screen(/Match on line 2\b/u);
         press("n");
-        await screen(/Match on line 20\b/);
+        await screen(/Match on line 20\b/u);
         press("N");
-        await screen(/Match on line 2\b/);
+        await screen(/Match on line 2\b/u);
         press("?");
         for (const key of "line-4") press(key);
         press("Enter");
-        await screen(/Match on line 40\b/);
+        await screen(/Match on line 40\b/u);
         press("End");
-        await screen(/^41 {2}live update$/m);
+        await screen(/^41 {2}live update$/mu);
         press("x");
         // The job obeys SIGTERM, so it passes "Stopping" too fast to see.
-        await screen(/Stopped \(SIGTERM\)/);
+        await screen(/Stopped \(SIGTERM\)/u);
         // Escape leaves the details, then closes the view.
         press("Escape");
-        await screen(/Background work/);
+        await screen(/Background work/u);
         press("Escape");
-        await screen(/^(?![\s\S]*╭─+╮)[\s\S]*Unsubmitted draft/);
+        await screen(/^(?![\s\S]*╭─+╮)[\s\S]*Unsubmitted draft/u);
         press("C-u");
         press("/", "t", "a", "s", "k", "s", "Space");
-        await screen(/00112\s+task · Failed \(exit 2\)[^\n]*Past job/);
+        await screen(/00112\s+task · Failed \(exit 2\)[^\n]*Past job/u);
         press("0", "0", "1");
-        await screen(/00112\s+task · Failed \(exit 2\)[^\n]*Past job/);
+        await screen(/00112\s+task · Failed \(exit 2\)[^\n]*Past job/u);
         press("Tab");
-        await screen(/\/tasks 00112/);
+        await screen(/\/tasks 00112/u);
         press("Enter");
-        const details = await screen(/^1 {2}past output$/m);
-        assert.match(details, /Task 00112$/m);
-        assert.doesNotMatch(details, /wrapped tail/);
+        const details = await screen(/^1 {2}past output$/mu);
+        assert.match(details, /Task 00112$/mu);
+        assert.doesNotMatch(details, /wrapped tail/u);
         press("w");
-        const wrapped = await screen(/^ {3}.*wrapped tail$/m);
-        assert.match(wrapped, /Output \(following\) · lines 1–2 of 2/);
+        const wrapped = await screen(/^ {3}.*wrapped tail$/mu);
+        assert.match(wrapped, /Output \(following\) · lines 1–2 of 2/u);
         press("w");
-        const unwrapped = await screen(/w wrap/);
-        assert.doesNotMatch(unwrapped, /wrapped tail/);
+        const unwrapped = await screen(/w wrap/u);
+        assert.doesNotMatch(unwrapped, /wrapped tail/u);
         press("c");
-        const expanded = await screen(/^exit 2$/m);
-        assert.match(expanded, /^1 {2}past output$/m);
-        await screen(/^(?![\s\S]*\d+ running)[\s\S]*fake-model/);
+        const expanded = await screen(/^exit 2$/mu);
+        assert.match(expanded, /^1 {2}past output$/mu);
+        await screen(/^(?![\s\S]*\d+ running)[\s\S]*fake-model/u);
         // The notice ends with 20 lines of output, so give it room.
         tmux("resize-window", "-t", "tasks", "-y", "40");
         press("Escape");
-        await screen(/Background work/);
+        await screen(/Background work/u);
         press("Escape");
-        await screen(/^(?![\s\S]*╭─+╮)[\s\S]*Background task \(Live job\) stopped/);
+        await screen(/^(?![\s\S]*╭─+╮)[\s\S]*Background task \(Live job\) stopped/u);
         // A requested stop does not wake the agent.
         assert.equal(modelCalls, 2);
 
         command("Start the idle case");
-        await screen(/Idle case started/);
+        await screen(/Idle case started/u);
         assert.equal(modelCalls, 4);
         writeFileSync(join(project, "idle-go"), "");
-        await screen(/Completion woke the idle agent/);
+        await screen(/Completion woke the idle agent/u);
         assert.equal(modelCalls, 5);
-        await screen(/Background task \(Idle case\) completed · exit 0\./);
+        await screen(/Background task \(Idle case\) completed · exit 0\./u);
 
         // A second job with the same short prefix makes the prefix ambiguous.
         record("00112233-5455-6677-8899-aabbccddeeff", { label: "Other job" });
         tmux("send-keys", "-t", "tasks", "-l", `/tasks ${pastId.slice(0, 5)}`);
-        await screen(/00112233-4\s+task · Failed \(exit 2\)[^\n]*Past job/);
+        await screen(/00112233-4\s+task · Failed \(exit 2\)[^\n]*Past job/u);
         // Escape and Enter in one write arrive as Alt+Enter, so wait for the
         // menu to close before submitting.
         press("Escape");
-        await screen(/^(?![\s\S]*00112233-4\s+task)/);
+        await screen(/^(?![\s\S]*00112233-4\s+task)/u);
         press("Enter");
-        await screen(/Multiple jobs or subagents match\. Enter a longer prefix\./);
+        await screen(/Multiple jobs or subagents match\. Enter a longer prefix\./u);
         tmux("send-keys", "-t", "tasks", "-l", `/tasks ${pastId.slice(0, 10)}`);
-        await screen(/00112233-4\s+task · Failed \(exit 2\)[^\n]*Past job/);
+        await screen(/00112233-4\s+task · Failed \(exit 2\)[^\n]*Past job/u);
         press("Tab", "Enter");
-        await screen(/^1 {2}past output$/m);
+        await screen(/^1 {2}past output$/mu);
         press("Escape");
-        await screen(/Background work/);
+        await screen(/Background work/u);
         press("Escape");
-        await screen(/^(?![\s\S]*╭─+╮)[\s\S]*fake-model/);
+        await screen(/^(?![\s\S]*╭─+╮)[\s\S]*fake-model/u);
         command("Start the steer case");
-        await screen(/Steer case started/);
+        await screen(/Steer case started/u);
         const steerDir = jobDir(store, owner, started["Steer case"]);
         assert.equal(modelCalls, 7);
         command("Run the foreground check");
@@ -357,7 +360,7 @@ test(
         await delay(300);
         assert.equal(modelCalls, 8);
         writeFileSync(join(project, "tool-release"), "");
-        await screen(/Steering arrived after the tool finished/);
+        await screen(/Steering arrived after the tool finished/u);
         assert.equal(modelCalls, 9);
       } finally {
         // Pi dies with the tmux server, and its workers stop the jobs.

@@ -44,7 +44,7 @@ function registered(handlers: Record<string, Handler>, name: string): Handler {
   return handlers[name] ?? assert.fail(`${name} was not registered`);
 }
 
-const DOWN = "\x1b[B";
+const DOWN = "\u001B[B";
 const ENTER = "\r";
 const plainTheme = {
   fg: (_: string, text: string) => text,
@@ -151,7 +151,7 @@ test(
     assert.equal(notices.length, 1);
     const [text, level] = notices[0] ?? assert.fail("no notice");
     assert.equal(level, "error");
-    assert.match(text, /^Statusline save error: EACCES/);
+    assert.match(text, /^Statusline save error: EACCES/u);
     assert.equal(readFileSync(configPath, "utf8"), valid);
     assert.equal(reloads(), 0);
   },

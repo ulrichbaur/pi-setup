@@ -44,8 +44,8 @@ test("fills omitted subagent config fields with defaults", () => {
     extensions: [],
     agents: { worker: { models: ["a/b"] } },
   });
-  assert.throws(() => parseSubagentConfig([]), /expected a JSON object/);
-  assert.throws(() => parseSubagentConfig({ agents: [] }), /agents must be an object/);
+  assert.throws(() => parseSubagentConfig([]), /expected a JSON object/u);
+  assert.throws(() => parseSubagentConfig({ agents: [] }), /agents must be an object/u);
 });
 
 test("listed extensions must be Pi package sources", () => {
@@ -55,7 +55,7 @@ test("listed extensions must be Pi package sources", () => {
   for (const extensions of ["npm:pi-warden", [""], [1]]) {
     assert.throws(
       () => parseSubagentConfig({ extensions }),
-      /subagents\.json: extensions must contain Pi package sources/,
+      /subagents\.json: extensions must contain Pi package sources/u,
     );
   }
 });
@@ -68,15 +68,15 @@ test("rejects invalid subagent limits", () => {
         maxParallelTasks: 4,
         agents: {},
       }),
-    /maxConcurrency must be a positive integer/,
+    /maxConcurrency must be a positive integer/u,
   );
   assert.throws(
     () => parseSubagentConfig({ sessionRetentionDays: 1.5 }),
-    /sessionRetentionDays must be a positive integer/,
+    /sessionRetentionDays must be a positive integer/u,
   );
   assert.throws(
     () => parseSubagentConfig({ maxImplementers: 0 }),
-    /maxImplementers must be a positive integer/,
+    /maxImplementers must be a positive integer/u,
   );
 });
 
@@ -88,6 +88,6 @@ test("rejects the obsolete single-model configuration", () => {
         maxParallelTasks: 4,
         agents: { worker: { model: "openai-codex/gpt-5.6-luna" } },
       }),
-    /model is unsupported; use models/,
+    /model is unsupported; use models/u,
   );
 });

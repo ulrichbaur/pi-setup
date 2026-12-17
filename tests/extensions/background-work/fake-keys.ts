@@ -1,12 +1,12 @@
 import type { KeybindingsManager } from "@earendil-works/pi-coding-agent";
 
 export const KEYS = {
-  escape: "\x1b",
+  escape: "\u001B",
   enter: "\r",
-  up: "\x1b[A",
-  down: "\x1b[B",
-  pageUp: "\x1b[5~",
-  pageDown: "\x1b[6~",
+  up: "\u001B[A",
+  down: "\u001B[B",
+  pageUp: "\u001B[5~",
+  pageDown: "\u001B[6~",
 };
 
 const BINDINGS: Record<string, string> = {

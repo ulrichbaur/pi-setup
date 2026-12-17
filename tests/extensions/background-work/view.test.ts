@@ -106,16 +106,16 @@ test("the list shows active work, then each kind's history", async () => {
     const { view, screen } = await setup(root);
     const lines = screen()
       .split("\n")
-      .map((line) => line.replace(/^│ | *│$/g, "").trimEnd())
-      .filter((line) => line && !/^[╭╰]/.test(line));
+      .map((line) => line.replaceAll(/^│ | *│$/gu, "").trimEnd())
+      .filter((line) => line && !/^[╭╰]/u.test(line));
     assert.equal(lines[0], "Background work");
     assert.equal(lines[1], "Active");
-    assert.match(lines[2], /^> agent {2}scout-1a2b3c4d {2}Running · \ds +task of scout-1a2b3c4d$/);
-    assert.match(lines[3], /^ {2}task {3}a1f03 +Running · 1m 0s +Build$/);
+    assert.match(lines[2], /^> agent {2}scout-1a2b3c4d {2}Running · \ds +task of scout-1a2b3c4d$/u);
+    assert.match(lines[3], /^ {2}task {3}a1f03 +Running · 1m 0s +Build$/u);
     assert.equal(lines[4], "Shell history");
-    assert.match(lines[5], /^ {2}task {3}c2000 +Failed \(exit 2\) · 14s +true$/);
+    assert.match(lines[5], /^ {2}task {3}c2000 +Failed \(exit 2\) · 14s +true$/u);
     assert.equal(lines[6], "Subagent history");
-    assert.match(lines[7], /^ {2}agent {2}scout-77aa01bc {2}Completed · 0s/);
+    assert.match(lines[7], /^ {2}agent {2}scout-77aa01bc {2}Completed · 0s/u);
     assert.equal(lines.at(-1), "↑↓ select · Enter details · x stop · Esc close");
     view.dispose();
   });
@@ -125,18 +125,18 @@ test("the cursor crosses sections and opens the matching pane", async () => {
   await withTempDir("pi-background-view-", async (root) => {
     const { view, screen, isClosed } = await setup(root);
     view.handleInput(KEYS.down);
-    assert.match(screen(), /> task {3}a1f03/);
+    assert.match(screen(), /> task {3}a1f03/u);
     view.handleInput(KEYS.enter);
     await delay(50);
-    assert.match(screen(), /Command: true/);
-    assert.match(screen(), /1 {2}compiling/);
+    assert.match(screen(), /Command: true/u);
+    assert.match(screen(), /1 {2}compiling/u);
     view.handleInput(KEYS.escape);
-    assert.match(screen(), /Background work/);
+    assert.match(screen(), /Background work/u);
     view.handleInput(KEYS.down);
     view.handleInput(KEYS.down);
-    assert.match(screen(), /> agent {2}scout-77aa01bc/);
+    assert.match(screen(), /> agent {2}scout-77aa01bc/u);
     view.handleInput(KEYS.enter);
-    assert.match(screen(), /Finished: read-only/);
+    assert.match(screen(), /Finished: read-only/u);
     view.handleInput(KEYS.escape);
     assert.equal(isClosed(), false);
     view.handleInput(KEYS.escape);
@@ -163,7 +163,10 @@ test("a stop the registry refuses shows why", async () => {
     view.handleInput(KEYS.down);
     view.handleInput("x");
     await delay(20);
-    assert.match(screen(), /Stop not accepted\. The job has ended or runs in another Pi process\./);
+    assert.match(
+      screen(),
+      /Stop not accepted\. The job has ended or runs in another Pi process\./u,
+    );
     view.dispose();
   });
 });
@@ -174,11 +177,11 @@ test("an open job that disappears returns to the list with a notice", async () =
     view.handleInput(KEYS.down);
     view.handleInput(KEYS.enter);
     await delay(50);
-    assert.match(screen(), /Command: true/);
+    assert.match(screen(), /Command: true/u);
     replaceJobs({ rows: [], errors: [] });
     await delay(50);
-    assert.match(screen(), /Background work/);
-    assert.match(screen(), /The job is no longer available\./);
+    assert.match(screen(), /Background work/u);
+    assert.match(screen(), /The job is no longer available\./u);
     view.dispose();
   });
 });
@@ -189,9 +192,9 @@ test("a feature that failed to load shows its error in the list", async () => {
       subagents: undefined,
       unavailable: ["Subagents unavailable: subagents.json: invalid JSON"],
     });
-    assert.match(screen(), /Subagents unavailable: subagents\.json: invalid JSON/);
-    assert.match(screen(), /> task {3}a1f03/);
-    assert.doesNotMatch(screen(), /agent {2}scout/);
+    assert.match(screen(), /Subagents unavailable: subagents\.json: invalid JSON/u);
+    assert.match(screen(), /> task {3}a1f03/u);
+    assert.doesNotMatch(screen(), /agent {2}scout/u);
     view.dispose();
   });
 });
@@ -254,6 +257,6 @@ test("a change during a read of the job records leads to one more read", async (
   reads[1](snapshot("exited"));
   await delay(0);
   assert.equal(reads.length, 2);
-  assert.match(view.render(100).join("\n"), /task {3}a1f03 +Completed \(exit 0\)/);
+  assert.match(view.render(100).join("\n"), /task {3}a1f03 +Completed \(exit 0\)/u);
   view.dispose();
 });

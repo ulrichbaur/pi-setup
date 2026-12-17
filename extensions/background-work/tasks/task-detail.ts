@@ -268,7 +268,10 @@ export class TaskDetail implements DetailPane {
     const expanded = this.commandOffset !== undefined;
     const command = expanded
       ? wrapTextWithAnsi(
-          `Command: ${job.command.split("\n").map(terminalText).join("\n")}`,
+          `Command: ${job.command
+            .split("\n")
+            .map((line) => terminalText(line))
+            .join("\n")}`,
           Math.max(1, width - 4),
         )
       : [`Command: ${terminalText(job.command)}`];
@@ -276,8 +279,10 @@ export class TaskDetail implements DetailPane {
     this.commandScroll = Math.max(0, command.length - commandHeight);
     const commandOffset = Math.min(this.commandOffset ?? 0, this.commandScroll);
     if (expanded) this.commandOffset = commandOffset;
-    lines.push(...command.slice(commandOffset, commandOffset + commandHeight));
-    lines.push(`Log: …/${terminalText(join(basename(dirname(row.dir)), job.id, "output.log"))}`);
+    lines.push(
+      ...command.slice(commandOffset, commandOffset + commandHeight),
+      `Log: …/${terminalText(join(basename(dirname(row.dir)), job.id, "output.log"))}`,
+    );
     this.logRows = Math.max(0, height - 6 - command.length);
     this.viewport.layout(width - 4, this.logRows, this.logQuery());
     const page = this.viewport.page;
@@ -289,19 +294,17 @@ export class TaskDetail implements DetailPane {
       return view(lines, this.theme.fg("dim", `c collapse command${scroll}${stop} · Esc back`));
     }
     if (!page) lines.push("Loading log…");
-    else if (!page.lines.length) lines.push("No output yet.");
+    else if (page.lines.length === 0) lines.push("No output yet.");
     else {
       const visible = this.viewport.visibleRows();
       const first = visible[0].line;
-      const last = visible[visible.length - 1].line;
+      const last = visible.at(-1)?.line ?? first;
       const digits = String(page.totalLines).length;
       lines.push(
         this.theme.fg(
           "muted",
           `Output (${position}) · lines ${first}–${last} of ${page.totalLines}${searchStatus}`,
         ),
-      );
-      lines.push(
         ...visible.map(
           ({ line, text, continuation }) =>
             `${this.theme.fg("muted", (continuation ? "" : String(line)).padStart(digits))}  ${text}`,

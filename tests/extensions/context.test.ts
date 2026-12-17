@@ -225,8 +225,8 @@ test("without a token count from Pi, the overlay uses the estimate and no percen
   assert.equal(breakdown.totalTokens, 9_000);
   assert.equal(breakdown.categories.find((category) => category.key === "free")?.tokens, 1_000);
   const text = renderContextOverlay(breakdown, theme, 80).join("\n");
-  assert.match(text, /│ Context Window Usage +│/);
-  assert.doesNotMatch(text, /Consider \/compact/);
+  assert.match(text, /│ Context Window Usage +│/u);
+  assert.doesNotMatch(text, /Consider \/compact/u);
 });
 
 test("user images count as Images and tool-result images toward their tool", () => {
@@ -294,17 +294,17 @@ test("renderContextOverlay fills the width inside its border and suggests fixes"
       lines.every((line) => visibleWidth(line) === width),
       `${width}`,
     );
-    assert.match(lines[0], /^╭─+╮$/);
-    assert.match(lines.at(-1) ?? "", /^╰─+╯$/);
+    assert.match(lines[0], /^╭─+╮$/u);
+    assert.match(lines.at(-1) ?? "", /^╰─+╯$/u);
     assert.ok(
-      lines.slice(1, -1).every((line) => /^│.*│$/.test(line)),
+      lines.slice(1, -1).every((line) => /^│.*│$/u.test(line)),
       `${width}`,
     );
   }
   const text = renderContextOverlay(breakdown, theme, 80).join("\n");
-  assert.match(text, /Context Window Usage \(85\.0%\)/);
-  assert.match(text, /Consider \/compact/);
-  assert.match(text, /Tool: read uses 65% of context/);
+  assert.match(text, /Context Window Usage \(85\.0%\)/u);
+  assert.match(text, /Consider \/compact/u);
+  assert.match(text, /Tool: read uses 65% of context/u);
 });
 
 test("/context reports that non-TUI modes cannot show the overlay", async () => {
@@ -392,10 +392,10 @@ test("above 95% usage, the overlay strongly recommends compaction", () => {
     9_600,
   );
   const text = renderContextOverlay(breakdown, theme, 100).join("\n");
-  assert.match(text, /Consider \/compact/);
-  assert.match(text, /Context is near its limit\. Compaction is strongly recommended\./);
+  assert.match(text, /Consider \/compact/u);
+  assert.match(text, /Context is near its limit\. Compaction is strongly recommended\./u);
   assert.doesNotMatch(
     renderContextOverlay(breakdownOf([], 9_000), theme, 100).join("\n"),
-    /near its limit/,
+    /near its limit/u,
   );
 });

@@ -76,7 +76,7 @@ export class RunRegistry {
     }
     if (session === undefined) throw new Error("Pass runId or session.");
     const runs = background.filter((run) => run.result.sessionId === session);
-    const run = runs.find(isActive) ?? runs[0];
+    const run = runs.find((candidate) => isActive(candidate)) ?? runs[0];
     if (!run) throw new Error(`Unknown background subagent run for session: ${session}`);
     return run;
   }
