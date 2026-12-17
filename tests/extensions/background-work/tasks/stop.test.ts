@@ -4,8 +4,8 @@ import { test } from "node:test";
 import { JobRegistry } from "../../../../extensions/background-work/tasks/registry.ts";
 import { readJob } from "../../../../extensions/background-work/tasks/runner.ts";
 import { stopTask, stopText } from "../../../../extensions/background-work/tasks/stop.ts";
-import { withTempDir } from "../../../helpers.ts";
-import { record, running, session, until } from "./fake-jobs.ts";
+import { waitUntil, withTempDir } from "../../../helpers.ts";
+import { record, running, session } from "./fake-jobs.ts";
 
 const options = { skip: process.platform === "win32", timeout: 20_000 };
 
@@ -40,7 +40,7 @@ test("a job that outlasts the wait is reported as still stopping", options, asyn
       assert.match(stopText(outcome), /It is still stopping\./);
     } finally {
       registry.stop(readJob(dir).id);
-      await until(() => readJob(dir).finishedAt !== undefined);
+      await waitUntil(() => readJob(dir).finishedAt !== undefined);
     }
   });
 });
@@ -52,7 +52,7 @@ test("a finished job reports its final state without an error", options, async (
       cwd: root,
       command: "exit 3",
     });
-    await until(() => readJob(dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(dir).finishedAt !== undefined);
     const outcome = await stopTask(registry, root, session, job.id, {});
     assert.equal(outcome.alreadyEnded, true);
     assert.equal(stopText(outcome), `Background job ${job.id} had already ended: exited (exit 3).`);
@@ -71,7 +71,7 @@ test("aborting the wait still stops the job", options, async () => {
     assert.ok(Date.now() - startedAt < 2_000, "the call did not wait");
     assert.equal(outcome.alreadyEnded, false);
     assert.equal(outcome.job.finishedAt, undefined);
-    await until(() => readJob(dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(dir).finishedAt !== undefined);
     assert.equal(readJob(dir).state, "stopped");
   });
 });

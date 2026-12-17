@@ -159,15 +159,17 @@ test("Git runtime errors never silently fall back to an incomplete local listing
     discoverFiles(broken("git not installed", 1), "/project"),
     /Git discovery failed.*git not installed/,
   );
-  for (const failure of ["ls-files", "status"]) {
-    const fake = {
-      exec: async (_command: string, args: string[]) => ({
-        code: args[0] === failure ? 1 : 0,
-        stdout: args[0] === "rev-parse" ? "/project" : "",
-        stderr: "unavailable",
-        killed: false,
-      }),
-    } as Pick<ExtensionAPI, "exec">;
-    await assert.rejects(discoverFiles(fake, "/project"), /Git .*failed.*unavailable/);
-  }
+  await Promise.all(
+    ["ls-files", "status"].map((failure) => {
+      const fake = {
+        exec: async (_command: string, args: string[]) => ({
+          code: args[0] === failure ? 1 : 0,
+          stdout: args[0] === "rev-parse" ? "/project" : "",
+          stderr: "unavailable",
+          killed: false,
+        }),
+      } as Pick<ExtensionAPI, "exec">;
+      return assert.rejects(discoverFiles(fake, "/project"), /Git .*failed.*unavailable/);
+    }),
+  );
 });

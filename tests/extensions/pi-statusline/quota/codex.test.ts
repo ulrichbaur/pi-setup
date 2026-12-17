@@ -57,13 +57,16 @@ test("Codex adapter reports an unusable login without fetching", async (t) => {
   globalThis.fetch = async () => assert.fail("fetch must not run");
 
   const adapter = createCodexQuotaAdapter();
-  for (const ctx of [
-    {},
-    contextWithToken(undefined),
-    contextWithToken("  "),
-    contextWithToken(jwt({ sub: "no account claim" })),
-  ]) {
-    assert.equal((await adapter.getQuota(ctx))?.error, "codex: no usable login, re-run pi login");
+  const results = await Promise.all(
+    [
+      {},
+      contextWithToken(undefined),
+      contextWithToken("  "),
+      contextWithToken(jwt({ sub: "no account claim" })),
+    ].map((ctx) => adapter.getQuota(ctx)),
+  );
+  for (const result of results) {
+    assert.equal(result?.error, "codex: no usable login, re-run pi login");
   }
 });
 

@@ -31,8 +31,10 @@ export async function showStatuslineMenu(
 ): Promise<StatuslineConfig | null> {
   let current = initial;
   while (true) {
+    // oxlint-disable-next-line no-await-in-loop -- Each menu opens after the previous one closes.
     const action = await showTopMenu(current, ctx);
     if (action.kind === "edit-quotas") {
+      // oxlint-disable-next-line no-await-in-loop -- Each menu opens after the previous one closes.
       current = await showQuotasMenu(current, ctx);
     } else if (action.kind === "save") {
       return current;

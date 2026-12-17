@@ -46,6 +46,7 @@ test("registration failures are shown when the session starts", async () => {
 
   const notifications: Array<{ message: string; level: string }> = [];
   for (const handler of handlers.get("session_start") ?? []) {
+    // oxlint-disable-next-line no-await-in-loop -- Pi runs handlers in registration order.
     await handler(
       {},
       {

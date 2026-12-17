@@ -187,6 +187,7 @@ export class LogLineIndex {
     while (point.offset < target) {
       const block = Math.floor(point.offset / LOG_PAGE_BYTES) + 1;
       const length = Math.min(block * LOG_PAGE_BYTES, target) - point.offset;
+      // oxlint-disable-next-line no-await-in-loop -- Each read starts where the previous one ended.
       const { bytesRead } = await file.read(bytes, 0, length, point.offset);
       if (!bytesRead) break;
       let newlines = point.newlines;

@@ -55,6 +55,7 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
       let lastStatus: number | undefined;
       let rejected = false;
       for (const url of CODEX_USAGE_URLS) {
+        // oxlint-disable-next-line no-await-in-loop -- The next URL is tried only after this one fails.
         const response = await fetch(url, { headers, signal: ctx.signal });
         if (!response.ok) {
           lastStatus = response.status;
@@ -62,6 +63,7 @@ export function createCodexQuotaAdapter(): QuotaAdapter {
           continue;
         }
         // A parse error quotes the body, so replace it with a fixed message.
+        // oxlint-disable-next-line no-await-in-loop -- The loop ends with the first successful response.
         const data = await response.json().catch((error) => {
           if (error instanceof SyntaxError) throw new Error("Codex returned invalid JSON");
           throw error;

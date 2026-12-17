@@ -61,6 +61,7 @@ test("quota cache serves stale data after repeated failures and recovers", async
   fail = true;
   for (let attempt = 1; attempt <= 3; attempt++) {
     now += 2;
+    // oxlint-disable-next-line no-await-in-loop -- Each attempt sees the clock and failures of the one before.
     const result = await cached.getQuota({});
     assert.equal(result?.stale, attempt === 3 ? true : undefined);
   }

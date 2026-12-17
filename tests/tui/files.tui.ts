@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 
+import { waitUntil } from "../helpers.ts";
+
 const REPO = resolve(import.meta.dirname, "..", "..");
 const hasTmux = spawnSync("tmux", ["-V"]).status === 0;
 let root = "";
@@ -14,15 +16,15 @@ const tmux = (...args: string[]) =>
 const screen = () => tmux("capture-pane", "-p", "-t", "files");
 const type = (value: string) => tmux("send-keys", "-t", "files", "-l", value);
 const press = (...keys: string[]) => tmux("send-keys", "-t", "files", ...keys);
-async function waitFor(pattern: RegExp): Promise<string> {
-  const deadline = Date.now() + 15_000;
+function waitFor(pattern: RegExp): Promise<string> {
   let last = "";
-  while (Date.now() < deadline) {
-    last = screen();
-    if (pattern.test(last)) return last;
-    await new Promise((done) => setTimeout(done, 100));
-  }
-  throw new Error(`Timed out waiting for ${pattern}. Screen:\n${last}`);
+  return waitUntil(
+    () => {
+      last = screen();
+      return pattern.test(last) && last;
+    },
+    { timeoutMs: 15_000, intervalMs: 100, describe: () => `${pattern}. Screen:\n${last}` },
+  );
 }
 
 before(async () => {

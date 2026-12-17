@@ -7,8 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { JobRegistry } from "../../../../extensions/background-work/tasks/registry.ts";
 import { jobDir, readJob } from "../../../../extensions/background-work/tasks/runner.ts";
 import { taskStatus } from "../../../../extensions/background-work/tasks/status.ts";
-import { withTempDir } from "../../../helpers.ts";
-import { record, running, session, until } from "./fake-jobs.ts";
+import { waitUntil, withTempDir } from "../../../helpers.ts";
+import { record, running, session } from "./fake-jobs.ts";
 
 const FINISHED = "aaaaaaaa-0000-4000-8000-000000000001";
 const RUNNING = "bbbbbbbb-0000-4000-8000-000000000002";
@@ -118,7 +118,7 @@ test(
       assert.ok((second.elapsedMs ?? 0) > (first.elapsedMs ?? 0));
 
       writeFileSync(join(root, "done"), "");
-      await until(() => readJob(dir).finishedAt !== undefined);
+      await waitUntil(() => readJob(dir).finishedAt !== undefined);
       const [ended] = await taskStatus(root, session, id);
       assert.equal(ended.state, "exited");
       assert.equal(ended.exitCode, 0);

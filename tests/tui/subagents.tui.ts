@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 
-import { installFakePiPackage } from "../helpers.ts";
+import { installFakePiPackage, waitUntil } from "../helpers.ts";
 import { type Reply, type Script, startFakeModel, text } from "./fake-model.ts";
 
 // Drives the real Pi TUI in a private tmux server against a fake model.
@@ -137,15 +137,15 @@ function agentRows(screenText: string): number {
   return screenText.match(/agent {2}scout-[0-9a-f]{8}/g)?.length ?? 0;
 }
 
-async function waitFor(pattern: RegExp, timeoutMs = 20_000): Promise<string> {
-  const deadline = Date.now() + timeoutMs;
+function waitFor(pattern: RegExp, timeoutMs = 20_000): Promise<string> {
   let last = "";
-  while (Date.now() < deadline) {
-    last = screen();
-    if (pattern.test(last)) return last;
-    await new Promise((done) => setTimeout(done, 100));
-  }
-  throw new Error(`Timed out waiting for ${pattern}. Screen:\n${last}`);
+  return waitUntil(
+    () => {
+      last = screen();
+      return pattern.test(last) && last;
+    },
+    { timeoutMs, intervalMs: 100, describe: () => `${pattern}. Screen:\n${last}` },
+  );
 }
 
 /** Starts Pi in the tmux session "pi", which ends when Pi exits. */
@@ -403,18 +403,19 @@ test(
     // The child saves its session after its first model reply.
     const sessions = join(agentDir, "subagents", "sessions");
     const existing = new Set(readdirSync(sessions));
-    const deadline = Date.now() + 10_000;
-    while (readdirSync(sessions).every((name) => existing.has(name))) {
-      if (Date.now() > deadline) throw new Error("No subagent session saved");
-      await new Promise((done) => setTimeout(done, 100));
-    }
+    await waitUntil(() => readdirSync(sessions).some((name) => !existing.has(name)), {
+      intervalMs: 100,
+      describe: () => "a saved subagent session",
+    });
 
     press("C-d");
-    const closed = Date.now() + 10_000;
-    while (spawnSync("tmux", ["-S", socket, "has-session", "-t", "pi"]).status === 0) {
-      if (Date.now() > closed) throw new Error("Pi did not exit");
-      await new Promise((done) => setTimeout(done, 100));
-    }
+    await waitUntil(
+      () => spawnSync("tmux", ["-S", socket, "has-session", "-t", "pi"]).status !== 0,
+      {
+        intervalMs: 100,
+        describe: () => "Pi to exit",
+      },
+    );
 
     startPi("--continue");
     const resumed = await waitFor(/Background subagent interrupted/);

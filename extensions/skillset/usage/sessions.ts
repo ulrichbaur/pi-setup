@@ -14,6 +14,47 @@ function message(error: unknown): string {
 
 type Session = { path: string; parent?: string; events: SkillUsageEvent[] };
 
+type Loaded = { session: Session } | { error: SkillUsageCollection["errors"][number] };
+
+/**
+ * Reads every session file below `directory`, in parallel, and returns the
+ * sessions and errors in name order, directories first in place.
+ */
+async function loadSessions(directory: string, sessionsDirectory: string): Promise<Loaded[]> {
+  let children: Dirent[];
+  try {
+    children = await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (directory === sessionsDirectory && (error as NodeJS.ErrnoException).code === "ENOENT")
+      return [];
+    return [{ error: { sessionFile: directory, message: message(error) } }];
+  }
+  const loaded = await Promise.all(
+    children
+      .toSorted((a, b) => a.name.localeCompare(b.name))
+      .map(async (child): Promise<Loaded[]> => {
+        const path = resolve(directory, child.name);
+        if (child.isDirectory()) return loadSessions(path, sessionsDirectory);
+        if (!child.isFile() || !child.name.endsWith(".jsonl")) return [];
+        try {
+          const parsed = parseSessionFile(await readFile(path, "utf8"));
+          const events = extractSkillUsageEvents({
+            entries: parsed.entries,
+            project: parsed.cwd ?? "",
+            sessionId: parsed.id ?? null,
+          });
+          const parent = parsed.parentSession
+            ? resolve(dirname(path), parsed.parentSession)
+            : undefined;
+          return [{ session: { path, parent, events } }];
+        } catch (error) {
+          return [{ error: { sessionFile: path, message: message(error) } }];
+        }
+      }),
+  );
+  return loaded.flat();
+}
+
 /** Scans saved JSONL files directly so listing cannot silently hide bad files. */
 export async function collectSkillUsage(
   sessionsDirectory = join(getAgentDir(), "sessions"),
@@ -24,40 +65,14 @@ export async function collectSkillUsage(
     errors: [],
   };
   const sessions = new Map<string, Session>();
-  async function visit(directory: string): Promise<void> {
-    let children: Dirent[];
-    try {
-      children = await readdir(directory, { withFileTypes: true });
-    } catch (error) {
-      if (directory === sessionsDirectory && (error as NodeJS.ErrnoException).code === "ENOENT")
-        return;
-      result.errors.push({ sessionFile: directory, message: message(error) });
-      return;
-    }
-    for (const child of children.toSorted((a, b) => a.name.localeCompare(b.name))) {
-      const path = resolve(directory, child.name);
-      if (child.isDirectory()) await visit(path);
-      else if (child.isFile() && child.name.endsWith(".jsonl")) {
-        try {
-          const parsed = parseSessionFile(await readFile(path, "utf8"));
-          const events = extractSkillUsageEvents({
-            entries: parsed.entries,
-            project: parsed.cwd ?? "",
-            sessionId: parsed.id ?? null,
-          });
-          sessions.set(path, {
-            path,
-            parent: parsed.parentSession ? resolve(dirname(path), parsed.parentSession) : undefined,
-            events,
-          });
-          result.sessionsAnalyzed += 1;
-        } catch (error) {
-          result.errors.push({ sessionFile: path, message: message(error) });
-        }
-      }
+  for (const item of await loadSessions(sessionsDirectory, sessionsDirectory)) {
+    if ("error" in item) {
+      result.errors.push(item.error);
+    } else {
+      sessions.set(item.session.path, item.session);
+      result.sessionsAnalyzed += 1;
     }
   }
-  await visit(sessionsDirectory);
 
   const unique = new Map<string, { event: SkillUsageEvent; depth: number }>();
   for (const session of sessions.values()) {

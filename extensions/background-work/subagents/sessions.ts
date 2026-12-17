@@ -84,14 +84,16 @@ export async function pruneSessions(
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
     throw error;
   }
-  let deleted = 0;
-  for (const name of names.filter((candidate) => candidate.endsWith(".jsonl"))) {
-    const path = join(directory, name);
-    const { mtimeMs } = await stat(path);
-    if (now - mtimeMs > maxAgeDays * DAY_MS) {
-      await rm(path, { force: true });
-      deleted += 1;
-    }
-  }
-  return deleted;
+  const deleted = await Promise.all(
+    names
+      .filter((candidate) => candidate.endsWith(".jsonl"))
+      .map(async (name) => {
+        const path = join(directory, name);
+        const { mtimeMs } = await stat(path);
+        if (now - mtimeMs <= maxAgeDays * DAY_MS) return false;
+        await rm(path, { force: true });
+        return true;
+      }),
+  );
+  return deleted.filter(Boolean).length;
 }

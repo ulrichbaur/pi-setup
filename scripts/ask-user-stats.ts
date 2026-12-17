@@ -100,6 +100,7 @@ async function collect(dir: string, since: string | undefined): Promise<Record<F
 
   for (const file of await sessionFiles(dir)) {
     const callFormats = new Map<string, Format>();
+    // oxlint-disable-next-line no-await-in-loop -- One file at a time keeps memory bounded.
     for (const line of (await readFile(file, "utf8")).split("\n")) {
       if (line === "") continue;
       let entry: unknown;

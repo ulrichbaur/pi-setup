@@ -15,9 +15,9 @@ import {
   jobDir,
   readJob,
 } from "../../../../extensions/background-work/tasks/runner.ts";
-import { withTempDir } from "../../../helpers.ts";
+import { waitUntil, withTempDir } from "../../../helpers.ts";
 import { startFakeModel, text } from "../../../tui/fake-model.ts";
-import { record, until } from "./fake-jobs.ts";
+import { record } from "./fake-jobs.ts";
 
 const repo = resolve(import.meta.dirname, "../../../..");
 const piCli = join(repo, "node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
@@ -53,11 +53,10 @@ test(
         if (last?.role === "tool" && text(last.content).includes("Submitted background job")) {
           logPath = text(last.content).match(/^Output log: (.+)$/m)?.[1];
           // Pi exits after this reply, so the reply waits until the job runs.
-          return (async () => {
-            const deadline = Date.now() + 5_000;
-            while (!existsSync(join(cwd, "job.pid")) && Date.now() < deadline) await delay(25);
-            return { text: "Job submitted" };
-          })();
+          return waitUntil(() => existsSync(join(cwd, "job.pid")), {
+            timeoutMs: 5_000,
+            describe: () => "the job to start",
+          }).then(() => ({ text: "Job submitted" }));
         }
         if (last?.role === "user" && text(last.content) === resumePrompt) {
           const originalResult = messages.find(
@@ -120,7 +119,7 @@ test(
           });
           const exited = once(rpc, "exit");
           rpc.stdin.write(`${JSON.stringify({ type: "prompt", message })}\n`);
-          await until(() => output.includes('"type":"agent_settled"'));
+          await waitUntil(() => output.includes('"type":"agent_settled"'));
           rpc.stdin.end();
           await exited;
           return output;
@@ -139,7 +138,6 @@ test(
         assert.equal(initialJob.label, "Test job");
         // Pi has exited, so the job's worker records the end and stops it.
         const shell = Number(await readFile(join(cwd, "job.pid"), "utf8"));
-        const deadline = Date.now() + 8_000;
         const alive = () => {
           try {
             process.kill(shell, 0);
@@ -148,10 +146,10 @@ test(
             return false;
           }
         };
-        while ((readJob(dir).state !== "interrupted" || alive()) && Date.now() < deadline)
-          await delay(25);
-        assert.equal(readJob(dir).state, "interrupted");
-        assert.equal(alive(), false);
+        await waitUntil(() => readJob(dir).state === "interrupted" && !alive(), {
+          timeoutMs: 8_000,
+          describe: () => `an interrupted job (${readJob(dir).state}, shell alive: ${alive()})`,
+        });
         assert.match(await runPi(resumePrompt, "--session", sessionFile), /job output/);
       } finally {
         server.closeAllConnections();
@@ -250,7 +248,7 @@ test("a job end during shutdown reaches neither the closed pi nor its ctx", unix
       cwd: root,
       command: "exit 0",
     });
-    await until(() => readJob(dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(dir).finishedAt !== undefined);
     await delay(200);
     assert.deepEqual(sent, []);
   });
@@ -262,7 +260,7 @@ test("in RPC mode, a job end is announced with its output and starts a turn", un
       cwd: root,
       command: "echo built",
     });
-    await until(() => sent.length === 1);
+    await waitUntil(() => sent.length === 1);
     const [[message, options]] = sent;
     assert.match(
       String((message as { content: string }).content),
@@ -279,12 +277,12 @@ test("a job from another session is not announced in this one", unix, async () =
       cwd: root,
       command: "echo theirs",
     });
-    await until(() => readJob(other.dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(other.dir).finishedAt !== undefined);
     await registry.start(jobs(), sessionId, {
       cwd: root,
       command: "echo ours",
     });
-    await until(() => sent.length === 1);
+    await waitUntil(() => sent.length === 1);
     await delay(200);
     assert.equal(sent.length, 1);
     assert.match(String((sent[0]![0] as { content: string }).content), /\nEnd of output:\nours$/);
@@ -308,7 +306,7 @@ test("interrupted jobs are announced once, without starting a turn", unix, async
         },
       );
     start();
-    await until(() => readJob(dir).noticeSent === true);
+    await waitUntil(() => readJob(dir).noticeSent === true);
     assert.equal(sent.length, 1);
     const [[message, options]] = sent;
     assert.match(
@@ -346,7 +344,7 @@ test(
       const job = readJob(dir);
       assert.equal(job.timeoutMs, null);
       assert.equal(job.cwd, join(root, "sub"));
-      await until(() => readJob(dir).finishedAt !== undefined);
+      await waitUntil(() => readJob(dir).finishedAt !== undefined);
     });
   },
 );
@@ -358,6 +356,7 @@ test("the task tools are offered only where a notice reports a job's end", unix,
     ["print", false],
     ["json", false],
   ] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- Each mode sets PI_CODING_AGENT_DIR for this process.
     await withFeature(mode, async ({ root, sessionId, tools, active }) => {
       assert.deepEqual(
         active(),
@@ -374,41 +373,47 @@ test("the task tools are offered only where a notice reports a job's end", unix,
           },
         } as never);
       if (!announced) {
-        for (const [name, params] of [
-          ["task_start", { command: "true" }],
-          ["task_stop", { jobId: "0" }],
-          ["task_status", {}],
-        ] as const)
-          await assert.rejects(
-            call(name, params),
-            /run the command with bash instead/,
-            `${mode} ${name}`,
-          );
+        await Promise.all(
+          (
+            [
+              ["task_start", { command: "true" }],
+              ["task_stop", { jobId: "0" }],
+              ["task_status", {}],
+            ] as const
+          ).map(([name, params]) =>
+            assert.rejects(
+              call(name, params),
+              /run the command with bash instead/,
+              `${mode} ${name}`,
+            ),
+          ),
+        );
         return;
       }
       const started = await call("task_start", { command: "true" });
       const [content] = started.content as Array<{ text: string }>;
       assert.match(content.text, /end your turn without a tool call\.$/);
       const { logPath } = started.details as { logPath: string };
-      await until(() => readJob(dirname(logPath)).finishedAt !== undefined);
+      await waitUntil(() => readJob(dirname(logPath)).finishedAt !== undefined);
     });
   }
 });
 
 test("a quit leaves jobs to their workers, other shutdowns stop them", unix, async () => {
   for (const reason of ["quit", "new", "resume", "fork"]) {
+    // oxlint-disable-next-line no-await-in-loop -- Each case sets PI_CODING_AGENT_DIR for this process.
     await withFeature("tui", async ({ root, sessionId, registry, jobs, handlers }) => {
       const { job, dir } = await registry.start(jobs(), sessionId, {
         cwd: root,
         command: "sleep 30",
       });
-      await until(() => readJob(dir).state === "running");
+      await waitUntil(() => readJob(dir).state === "running");
       handlers.session_shutdown({ reason });
       // On quit, Pi's exit closes the worker's channel, and the worker
       // records the end. This test process stays, so it stops the job.
       assert.equal(readJob(dir).state, reason === "quit" ? "running" : "stopping", reason);
       if (reason === "quit") registry.stop(job.id);
-      await until(() => readJob(dir).finishedAt !== undefined);
+      await waitUntil(() => readJob(dir).finishedAt !== undefined);
     });
   }
 });

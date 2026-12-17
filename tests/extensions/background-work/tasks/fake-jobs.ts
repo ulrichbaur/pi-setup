@@ -1,5 +1,4 @@
 import { mkdirSync } from "node:fs";
-import { setTimeout as delay } from "node:timers/promises";
 
 import type { JobRegistry } from "../../../../extensions/background-work/tasks/registry.ts";
 import {
@@ -8,16 +7,9 @@ import {
   readJob,
   saveJob,
 } from "../../../../extensions/background-work/tasks/runner.ts";
+import { waitUntil } from "../../../helpers.ts";
 
 export const session = "00112233-4455-6677-8899-aabbccddeeff";
-
-export async function until(done: () => boolean): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  while (!done()) {
-    if (Date.now() > deadline) throw new Error("Timed out waiting for job");
-    await delay(25);
-  }
-}
 
 /** Starts a real job and returns its directory once it runs. */
 export async function running(
@@ -26,7 +18,7 @@ export async function running(
   command: string,
 ): Promise<string> {
   const { dir } = await registry.start(root, session, { cwd: root, command });
-  await until(() => readJob(dir).state === "running");
+  await waitUntil(() => readJob(dir).state === "running");
   return dir;
 }
 

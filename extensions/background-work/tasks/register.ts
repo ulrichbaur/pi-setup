@@ -27,7 +27,7 @@ export interface TasksHandle {
   root: () => string;
 }
 
-const TASK_TOOLS = ["task_start", "task_stop", "task_status"];
+const TASK_TOOLS = new Set(["task_start", "task_stop", "task_status"]);
 
 const NO_NOTICE_TEXT =
   "Background tasks run only in the terminal and in RPC mode, where a notice reports a job's end. In print and JSON mode, Pi exits after its answer and stops every job, so run the command with bash instead.";
@@ -205,7 +205,7 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
     // as the user chose them. A later start in the terminal or in RPC mode
     // marks and announces the jobs this session's last run cut off.
     if (!announces(ctx.mode)) {
-      pi.setActiveTools(pi.getActiveTools().filter((name) => !TASK_TOOLS.includes(name)));
+      pi.setActiveTools(pi.getActiveTools().filter((name) => !TASK_TOOLS.has(name)));
       return;
     }
     const sessionId = ctx.sessionManager.getSessionId();

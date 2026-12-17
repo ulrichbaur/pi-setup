@@ -17,8 +17,10 @@ test("every extension entry point loads and exports a default function", async (
   ];
   assert.ok(entries.length > 0, "no extension entry points found");
 
-  for (const entry of entries) {
-    const module = await import(pathToFileURL(resolve(entry)).href);
-    assert.equal(typeof module.default, "function", entry);
-  }
+  const modules = await Promise.all(
+    entries.map((entry) => import(pathToFileURL(resolve(entry)).href)),
+  );
+  modules.forEach((module, index) => {
+    assert.equal(typeof module.default, "function", entries[index]);
+  });
 });

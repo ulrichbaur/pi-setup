@@ -26,13 +26,14 @@ async function isFile(file: string, deleted = false): Promise<boolean> {
 }
 
 async function localFiles(directory: string): Promise<string[]> {
-  const files: string[] = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...(await localFiles(file)));
-    else files.push(file);
-  }
-  return files;
+  const entries = await readdir(directory, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map((entry) => {
+      const file = path.join(directory, entry.name);
+      return entry.isDirectory() ? localFiles(file) : [file];
+    }),
+  );
+  return nested.flat();
 }
 
 /** Uses Git membership when available, otherwise walks the working directory. */
@@ -84,16 +85,19 @@ export async function discoverFiles(
       ]),
     ];
   }
-  const files: PickerFile[] = [];
-  for (const file of candidates) {
-    const status = statuses.get(file);
-    if (!(await isFile(file, status?.includes("D")))) continue;
-    files.push({
-      canonicalPath: file,
-      displayPath: formatDisplayPath(file, cwd),
-      ...(status ? { status } : {}),
+  const present = await Promise.all(
+    candidates.map((file) => isFile(file, statuses.get(file)?.includes("D"))),
+  );
+  const files: PickerFile[] = candidates
+    .filter((_file, index) => present[index])
+    .map((file) => {
+      const status = statuses.get(file);
+      return {
+        canonicalPath: file,
+        displayPath: formatDisplayPath(file, cwd),
+        ...(status ? { status } : {}),
+      };
     });
-  }
   return files.toSorted(
     (a, b) =>
       Number(Boolean(b.status)) - Number(Boolean(a.status)) ||

@@ -77,6 +77,7 @@ test("/tree asks first while work runs, and No cancels the move", async () => {
 test("leaving the session asks first, and Yes goes ahead", async () => {
   const { fire, dialogs } = setup({ jobs: 1, subagents: 0 }, true);
   for (const event of ["session_before_switch", "session_before_fork"]) {
+    // oxlint-disable-next-line no-await-in-loop -- The dialogs are checked in the order they open.
     assert.equal(await fire(event), undefined, event);
   }
   assert.deepEqual(

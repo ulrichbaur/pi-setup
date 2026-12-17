@@ -105,11 +105,13 @@ test("OpenCode Go adapter reports a missing key without fetching", async (t) => 
   globalThis.fetch = async () => assert.fail("fetch must not run");
 
   const adapter = createOpenCodeGoQuotaAdapter();
-  for (const ctx of [{ baseUrl: BASE_URL }, contextWithKey(undefined), contextWithKey("  ")]) {
-    assert.equal(
-      (await adapter.getQuota(ctx))?.error,
-      "opencode-go: no API key, connect OpenCode Go in Pi",
-    );
+  const results = await Promise.all(
+    [{ baseUrl: BASE_URL }, contextWithKey(undefined), contextWithKey("  ")].map((ctx) =>
+      adapter.getQuota(ctx),
+    ),
+  );
+  for (const result of results) {
+    assert.equal(result?.error, "opencode-go: no API key, connect OpenCode Go in Pi");
   }
 });
 
@@ -119,11 +121,13 @@ test("OpenCode Go adapter keeps the key away from other hosts", async (t) => {
   globalThis.fetch = async () => assert.fail("fetch must not run");
 
   const adapter = createOpenCodeGoQuotaAdapter();
-  for (const baseUrl of [undefined, "not a url", "https://gateway.example.com/opencode/v1"]) {
-    assert.equal(
-      (await adapter.getQuota({ ...contextWithKey("secret"), baseUrl }))?.error,
-      "opencode-go: usage needs the opencode.ai endpoint",
-    );
+  const results = await Promise.all(
+    [undefined, "not a url", "https://gateway.example.com/opencode/v1"].map((baseUrl) =>
+      adapter.getQuota({ ...contextWithKey("secret"), baseUrl }),
+    ),
+  );
+  for (const result of results) {
+    assert.equal(result?.error, "opencode-go: usage needs the opencode.ai endpoint");
   }
 });
 

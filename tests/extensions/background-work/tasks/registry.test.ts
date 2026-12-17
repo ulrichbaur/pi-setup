@@ -14,8 +14,8 @@ import {
   DEFAULT_TIMEOUT_MS,
   readJob,
 } from "../../../../extensions/background-work/tasks/runner.ts";
-import { withTempDir } from "../../../helpers.ts";
-import { running, session, until } from "./fake-jobs.ts";
+import { waitUntil, withTempDir } from "../../../helpers.ts";
+import { running, session } from "./fake-jobs.ts";
 
 const options = { skip: process.platform === "win32", timeout: 20_000 };
 const registryUrl = new URL(
@@ -43,7 +43,7 @@ test("a job records its output and exit status", options, async () => {
     });
     assert.equal(job.timeoutMs, DEFAULT_TIMEOUT_MS);
     assert.ok(registry.owns(job.id));
-    await until(() => readJob(dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(dir).finishedAt !== undefined);
     const finished = readJob(dir);
     assert.equal(finished.state, "exited");
     assert.equal(finished.exitCode, 7);
@@ -64,7 +64,7 @@ test("a stop escalates past a child that ignores SIGTERM", options, async () => 
       'sh -c \'trap "" TERM; echo $$ > child.pid; while :; do printf ".\\n"; sleep 0.05; done\' & wait',
     );
     const output = join(dir, "output.log");
-    await until(() => readFileSync(output, "utf8").includes("."));
+    await waitUntil(() => readFileSync(output, "utf8").includes("."));
     const child = Number(readFileSync(join(root, "child.pid"), "utf8"));
     const startedAt = Date.now();
     assert.equal(registry.stop(readJob(dir).id), true);
@@ -101,10 +101,10 @@ test("a finished job releases children the shell left running", options, async (
       cwd: root,
       command: "(sleep 0.3; printf late > late.txt) & exit 0",
     });
-    await until(() => readJob(dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(dir).finishedAt !== undefined);
     assert.equal(readJob(dir).state, "exited");
     assert.equal(registry.stop(job.id), false);
-    await until(() => existsSync(join(root, "late.txt")));
+    await waitUntil(() => existsSync(join(root, "late.txt")));
   });
 });
 
@@ -128,7 +128,7 @@ test("a command that cannot start records its error", options, async () => {
       cwd: join(root, "missing"),
       command: "true",
     });
-    await until(() => readJob(dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(dir).finishedAt !== undefined);
     const job = readJob(dir);
     assert.equal(job.state, "failed");
     assert.match(job.error ?? "", /ENOENT/);
@@ -160,14 +160,14 @@ test("when Pi dies, the worker stops the job and records it as interrupted", opt
       owner.stdout.once("data", (chunk: Buffer) => resolve(chunk.toString().trim())),
     );
     const pidFile = join(root, "shell.pid");
-    await until(() => existsSync(pidFile) && readJob(dir).state === "running");
+    await waitUntil(() => existsSync(pidFile) && readJob(dir).state === "running");
     const shell = Number(readFileSync(pidFile, "utf8"));
     assert.ok(alive(shell));
     owner.kill("SIGKILL");
 
-    await until(() => readJob(dir).state === "interrupted");
+    await waitUntil(() => readJob(dir).state === "interrupted");
     assert.ok(readJob(dir).finishedAt);
-    await until(() => !alive(shell));
+    await waitUntil(() => !alive(shell));
   });
 });
 
@@ -207,7 +207,7 @@ test("a job that ends during a handover reaches the next end listener once", opt
     const dir = await running(registry, root, "while [ ! -e go ]; do sleep 0.05; done");
     handOver(registry);
     writeFileSync(join(root, "go"), "");
-    await until(() => readJob(dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(dir).finishedAt !== undefined);
     assert.equal(takeOver(), registry);
     const ends: string[] = [];
     registry.onEnd((job) => ends.push(job.state));
@@ -223,7 +223,7 @@ test("without a handover, an end with no listener is not held", options, async (
       cwd: root,
       command: "exit 0",
     });
-    await until(() => readJob(dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(dir).finishedAt !== undefined);
     const ends: string[] = [];
     registry.onEnd((job) => ends.push(job.state));
     assert.deepEqual(ends, []);
@@ -268,16 +268,16 @@ test("at a system shutdown, the worker records the end that Pi cannot", options,
     const dir = await new Promise<string>((resolve) =>
       owner.stdout.once("data", (chunk: Buffer) => resolve(chunk.toString().trim())),
     );
-    await until(() => readJob(dir).state === "running");
+    await waitUntil(() => readJob(dir).state === "running");
     const worker = readJob(dir).workerPid as number;
     // Pi cannot react, and the worker gets SIGTERM and exits.
     owner.kill("SIGSTOP");
     process.kill(worker, "SIGTERM");
-    await until(() => readJob(dir).finishedAt !== undefined);
+    await waitUntil(() => readJob(dir).finishedAt !== undefined);
     owner.kill("SIGKILL");
     assert.equal(readJob(dir).state, "interrupted");
     // Until Pi is gone, the exited worker stays a zombie.
-    await until(() => !alive(worker));
+    await waitUntil(() => !alive(worker));
   });
 });
 

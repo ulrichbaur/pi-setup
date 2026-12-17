@@ -7,7 +7,7 @@ import { after, test } from "node:test";
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
 
 import type { SubagentDetails } from "../../../../extensions/background-work/subagents/types.ts";
-import { installFakePiPackage } from "../../../helpers.ts";
+import { installFakePiPackage, waitUntil } from "../../../helpers.ts";
 
 function noop(): void {}
 
@@ -253,14 +253,16 @@ test("a background run returns at once and delivers its result later", async () 
 });
 
 test("print and JSON mode wait for the child and return its output", async () => {
-  for (const mode of ["print", "json"]) {
-    const { run, sent } = load();
-    const result = await run({ agent: "scout", task: "look around" }, mode);
-    assert.equal(result.details.background, undefined, mode);
-    assert.ok(result.content[0].text.startsWith("line same line"), mode);
-    assert.equal(result.details.results[0].runId, undefined, mode);
-    assert.equal(sent.length, 0, mode);
-  }
+  await Promise.all(
+    ["print", "json"].map(async (mode) => {
+      const { run, sent } = load();
+      const result = await run({ agent: "scout", task: "look around" }, mode);
+      assert.equal(result.details.background, undefined, mode);
+      assert.ok(result.content[0].text.startsWith("line same line"), mode);
+      assert.equal(result.details.results[0].runId, undefined, mode);
+      assert.equal(sent.length, 0, mode);
+    }),
+  );
 });
 
 test("a named model runs with the thinking level its settings give it", async () => {
@@ -410,7 +412,7 @@ test(
       assert.equal(edit("read", "src/a/x.ts"), undefined);
       // Once the implementer stops, its files are free again.
       registry.stop(running);
-      await until(() => !isActive(running));
+      await waitUntil(() => !isActive(running));
       assert.equal(edit("edit", "src/a/x.ts"), undefined);
     } finally {
       handlers.session_shutdown({ reason: "quit" });
@@ -446,7 +448,7 @@ test("an aborted call in print mode stops its run", async () => {
     const controller = new AbortController();
     const pending = run({ agent: "scout", task: "wait" }, "print", controller.signal);
     const [live] = registry.list();
-    await until(() => live.result.live !== undefined);
+    await waitUntil(() => live.result.live !== undefined);
     controller.abort();
     const result = await pending;
     const [stopped] = result.details.results;
@@ -597,6 +599,7 @@ test(
         process.env.FAKE_PI_NOTIFY_TYPE = sent;
         notices.length = 0;
         levels.length = 0;
+        // oxlint-disable-next-line no-await-in-loop -- Each case sets FAKE_PI_NOTIFY_TYPE for the child.
         const result = await run({ agent: "scout", task: "write slowly", timeoutMs: 300 }, "print");
         const { sessionId } = result.details.results[0];
         assert.deepEqual(notices, [`${sessionId}: stopping`]);
@@ -634,7 +637,7 @@ test(
           },
         },
       );
-      await until(() => warnings.length > 0);
+      await waitUntil(() => warnings.length > 0);
       assert.deepEqual(warnings.length, 1);
       assert.match(warnings[0], /^Subagent session cleanup failed: ENOENT/);
     } finally {
@@ -683,7 +686,7 @@ test("results of a shut-down session are never delivered", async () => {
   const { run, sent, handlers, registry } = load();
   await run({ agent: "scout", task: "look around" });
   handlers.session_shutdown();
-  await until(() =>
+  await waitUntil(() =>
     registry.list().every((subagent) => subagent.result.progress.status === "stopped"),
   );
   // Delivery follows in the same promise chain, before the next macrotask.
@@ -691,17 +694,13 @@ test("results of a shut-down session are never delivered", async () => {
   assert.equal(sent.length, 0);
 });
 
-const until = async (condition: () => boolean) => {
-  while (!condition()) await new Promise((resolve) => setImmediate(resolve));
-};
-
 test("background and foreground runs share one concurrency limit", async () => {
   process.env.FAKE_PI_MODE = "hang";
   const { registry, run } = load();
   try {
     await run({ agent: "scout", task: "first" });
     const first = registry.list()[0];
-    await until(() => first.result.live !== undefined);
+    await waitUntil(() => first.result.live !== undefined);
 
     const statuses: string[] = [];
     registry.subscribe(() => {
@@ -712,11 +711,11 @@ test("background and foreground runs share one concurrency limit", async () => {
     });
     const foreground = run({ agent: "scout", task: "second" }, "print");
     const second = registry.list()[0];
-    await until(() => statuses.length > 0);
+    await waitUntil(() => statuses.length > 0);
     assert.equal(second.result.progress.status, "pending");
 
     registry.stop(first);
-    await until(() => second.result.live !== undefined);
+    await waitUntil(() => second.result.live !== undefined);
     registry.stop(second);
     await foreground;
     const firstRunning = statuses.find((pair) => pair.endsWith("/running"));
@@ -725,7 +724,7 @@ test("background and foreground runs share one concurrency limit", async () => {
   } finally {
     // A failed assertion must not leave hanging children behind.
     for (const subagent of registry.list()) registry.stop(subagent);
-    await until(() =>
+    await waitUntil(() =>
       registry
         .list()
         .every(
@@ -755,7 +754,7 @@ test(
       });
       const [first, second] = started.details.results.map((result) => result.runId as string);
       const live = registry.list().find((item) => item.result.runId === first);
-      await until(() => live?.result.live !== undefined);
+      await waitUntil(() => live?.result.live !== undefined);
 
       // maxConcurrency is 1, so the second run waits for a slot.
       const queued = await halt({ runId: second });
@@ -763,7 +762,7 @@ test(
       assert.match(queued.content[0].text, /^Stopped background subagent scout/);
       const running = await halt({ runId: first });
       assert.equal(running.details.status, "stopped");
-      await until(() => sent.length === 2);
+      await waitUntil(() => sent.length === 2);
       for (const { message, options } of sent) {
         assert.deepEqual(options, { triggerTurn: false, deliverAs: "steer" });
         const [result] = (message.details as SubagentDetails).results;
@@ -786,9 +785,9 @@ test("a user stop delivers the result without starting a turn", async () => {
   try {
     await run({ agent: "scout", task: "look around" });
     const [live] = registry.list();
-    await until(() => live.result.live !== undefined);
+    await waitUntil(() => live.result.live !== undefined);
     registry.stop(live);
-    await until(() => sent.length === 1);
+    await waitUntil(() => sent.length === 1);
     assert.deepEqual(sent[0].options, {
       triggerTurn: false,
       deliverAs: "steer",
@@ -830,12 +829,12 @@ test(
     try {
       await run({ agent: "scout", task: "write slowly" });
       const [live] = registry.list();
-      await until(() => live.result.live?.streaming !== undefined);
+      await waitUntil(() => live.result.live?.streaming !== undefined);
       handlers.session_shutdown({ reason: "reload" });
       close();
       const reported = costs.length;
       // The child still reports a notification and a cost while it stops.
-      await until(() => live.result.progress.status === "stopped");
+      await waitUntil(() => live.result.progress.status === "stopped");
       assert.equal(live.result.usage.cost, 0.01);
       assert.deepEqual(notices, []);
       assert.equal(costs.length, reported);
@@ -892,7 +891,7 @@ test(
       assert.equal((sent[0].message.details as SubagentDetails).results[0].runId, first.runId);
       assert.equal((await peek({ runId: second.runId })).details[0].status, "running");
       // The budget sends a notice; twice the budget stops the run.
-      await until(() => sent.length === 3);
+      await waitUntil(() => sent.length === 3);
       assert.equal(sent[1].message.customType, OVERRUN_MESSAGE_TYPE);
       const final = (await peek({ runId: second.runId })).details[0];
       assert.equal(final.status, "timed_out");
@@ -901,7 +900,7 @@ test(
       assert.equal(footer.at(-1), undefined);
     } finally {
       handlers.session_shutdown();
-      await until(() =>
+      await waitUntil(() =>
         registry
           .list()
           .every(({ result }) => !["running", "pending"].includes(result.progress.status)),
@@ -962,7 +961,7 @@ test(
         task: "write slowly",
         timeoutMs: 300,
       });
-      await until(() => sent.length === 2);
+      await waitUntil(() => sent.length === 2);
       assert.match(
         String(sent[1].message.content),
         /Timed out: [^\n]+\n\nPartial output:\nUnfinished message:\nunfinished answer\n/,
@@ -991,7 +990,7 @@ test(
         task: "write slowly",
         timeoutMs: 300,
       });
-      await until(() => sent.length === 2);
+      await waitUntil(() => sent.length === 2);
       const content = String(sent[1].message.content);
       assert.match(
         content,

@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 export async function withTempDir<T>(
   prefix: string,
@@ -28,4 +29,26 @@ export function installFakePiPackage(agentDir: string, name: string): string {
   );
   writeFileSync(join(directory, "index.js"), "export default () => {};\n");
   return directory;
+}
+
+/**
+ * Calls `check` every `intervalMs` until it returns a truthy value, and returns
+ * that value. Throws once `timeoutMs` passes, naming what it waited for.
+ */
+export async function waitUntil<T>(
+  check: () => T | false | null | undefined,
+  {
+    timeoutMs = 10_000,
+    intervalMs = 25,
+    describe = () => "a condition",
+  }: { timeoutMs?: number; intervalMs?: number; describe?: () => string } = {},
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = check();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${describe()}`);
+    // oxlint-disable-next-line no-await-in-loop -- Polling waits between checks.
+    await delay(intervalMs);
+  }
 }

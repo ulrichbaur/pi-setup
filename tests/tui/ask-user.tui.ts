@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 
-import { withTempDir } from "../helpers.ts";
+import { waitUntil, withTempDir } from "../helpers.ts";
 import { startFakeModel, text } from "./fake-model.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
@@ -94,15 +94,15 @@ function startPi(root: string, port: number, extraArgs: string[] = []) {
   return {
     type: (value: string) => tmux("send-keys", "-t", "ask", "-l", value),
     press: (...keys: string[]) => tmux("send-keys", "-t", "ask", ...keys),
-    async screen(pattern: RegExp): Promise<string> {
-      const deadline = Date.now() + 15_000;
+    screen(pattern: RegExp): Promise<string> {
       let last = "";
-      while (Date.now() < deadline) {
-        last = tmux("capture-pane", "-p", "-t", "ask");
-        if (pattern.test(last)) return last;
-        await new Promise((done) => setTimeout(done, 100));
-      }
-      throw new Error(`Timed out waiting for ${pattern}. Screen:\n${last}`);
+      return waitUntil(
+        () => {
+          last = tmux("capture-pane", "-p", "-t", "ask");
+          return pattern.test(last) && last;
+        },
+        { timeoutMs: 15_000, intervalMs: 100, describe: () => `${pattern}. Screen:\n${last}` },
+      );
     },
     stop: () => spawnSync("tmux", ["-S", socket, "kill-server"]),
   };

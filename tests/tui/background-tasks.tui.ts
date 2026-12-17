@@ -13,7 +13,7 @@ import {
   readJob,
   saveJob,
 } from "../../extensions/background-work/tasks/runner.ts";
-import { withTempDir } from "../helpers.ts";
+import { waitUntil, withTempDir } from "../helpers.ts";
 import { startFakeModel, text } from "./fake-model.ts";
 
 const repo = resolve(import.meta.dirname, "../..");
@@ -144,15 +144,15 @@ test(
         tmux("send-keys", "-t", "tasks", "-l", value);
         press("Enter");
       };
-      async function screen(pattern: RegExp): Promise<string> {
-        const until = Date.now() + 8_000;
+      function screen(pattern: RegExp): Promise<string> {
         let output = "";
-        while (Date.now() < until) {
-          output = tmux("capture-pane", "-p", "-t", "tasks").replace(/^.*?│ (.*?) +│.*$/gm, "$1");
-          if (pattern.test(output)) return output;
-          await delay(75);
-        }
-        throw new Error(`Could not find ${pattern}:\n${output}`);
+        return waitUntil(
+          () => {
+            output = tmux("capture-pane", "-p", "-t", "tasks").replace(/^.*?│ (.*?) +│.*$/gm, "$1");
+            return pattern.test(output) && output;
+          },
+          { timeoutMs: 8_000, intervalMs: 75, describe: () => `${pattern}:\n${output}` },
+        );
       }
       try {
         tmux(
@@ -341,17 +341,18 @@ test(
         const steerDir = jobDir(store, owner, started["Steer case"]);
         assert.equal(modelCalls, 7);
         command("Run the foreground check");
-        const toolDeadline = Date.now() + 5_000;
-        while (!existsSync(join(project, "tool-started")) && Date.now() < toolDeadline)
-          await delay(50);
-        assert.ok(
-          existsSync(join(project, "tool-started")),
-          tmux("capture-pane", "-p", "-t", "tasks"),
-        );
+        await waitUntil(() => existsSync(join(project, "tool-started")), {
+          timeoutMs: 5_000,
+          intervalMs: 50,
+          describe: () => `the foreground tool:\n${tmux("capture-pane", "-p", "-t", "tasks")}`,
+        });
         // The steer case ends while the foreground tool still runs.
         writeFileSync(join(project, "steer-go"), "");
-        const endDeadline = Date.now() + 5_000;
-        while (!readJob(steerDir).finishedAt && Date.now() < endDeadline) await delay(50);
+        await waitUntil(() => readJob(steerDir).finishedAt, {
+          timeoutMs: 5_000,
+          intervalMs: 50,
+          describe: () => "the steer case to end",
+        });
         assert.equal(readJob(steerDir).state, "exited");
         await delay(300);
         assert.equal(modelCalls, 8);

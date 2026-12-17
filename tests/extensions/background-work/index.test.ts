@@ -56,6 +56,7 @@ async function load() {
       setStatus: () => {},
     },
   };
+  // oxlint-disable-next-line no-await-in-loop -- Pi runs handlers in registration order.
   for (const handler of starts) await handler({}, ctx);
   return { tools, notices, commands };
 }

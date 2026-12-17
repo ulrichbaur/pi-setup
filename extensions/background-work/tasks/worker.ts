@@ -83,9 +83,11 @@ function run(dir: string, graceMs: number): void {
     if (group === undefined) return done();
     signalGroup(group, "SIGTERM");
     const deadline = Date.now() + graceMs;
+    // oxlint-disable-next-line no-await-in-loop -- Polling waits between checks.
     while (groupAlive(group) && Date.now() < deadline) await delay(POLL_MS);
     if (groupAlive(group)) {
       signalGroup(group, "SIGKILL");
+      // oxlint-disable-next-line no-await-in-loop -- Polling waits between checks.
       while (groupAlive(group)) await delay(POLL_MS);
     }
     done();
