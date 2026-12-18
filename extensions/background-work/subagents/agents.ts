@@ -67,6 +67,20 @@ interface ResolvedTools {
   missing: MissingTools[];
 }
 
+/** Returns the extension file a tool needs, or fails if this package lacks it. */
+function requireFile(
+  fileName: string,
+  tool: string,
+  path: string,
+  exists: (path: string) => boolean,
+): string {
+  if (!exists(path)) {
+    const shown = relative(PACKAGE_DIR, path);
+    throw new Error(`${fileName}: tool ${tool} needs ${shown}, which is missing`);
+  }
+  return path;
+}
+
 /**
  * Resolves an agent's tools to the extensions its child process loads.
  * A tool from a Pi package that is not installed is reported in `missing`,
@@ -85,11 +99,7 @@ export function resolveTools(
   const missing = new Map<string, string[]>();
   for (const tool of tools) {
     if (EDITING_TOOLS.has(tool)) {
-      if (!exists(SCOPE_EXTENSION)) {
-        const shown = relative(PACKAGE_DIR, SCOPE_EXTENSION);
-        throw new Error(`${fileName}: tool ${tool} needs ${shown}, which is missing`);
-      }
-      extensions.add(SCOPE_EXTENSION);
+      extensions.add(requireFile(fileName, tool, SCOPE_EXTENSION, exists));
       continue;
     }
     if (BUILTIN_TOOLS.has(tool)) {
@@ -111,11 +121,7 @@ export function resolveTools(
       }
       continue;
     }
-    if (!exists(source)) {
-      const shown = relative(PACKAGE_DIR, source);
-      throw new Error(`${fileName}: tool ${tool} needs ${shown}, which is missing`);
-    }
-    extensions.add(source);
+    extensions.add(requireFile(fileName, tool, source, exists));
   }
   return {
     extensions: [...extensions],

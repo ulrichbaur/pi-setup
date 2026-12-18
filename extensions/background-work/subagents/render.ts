@@ -66,26 +66,9 @@ function renderAgent(
   display: TranscriptDisplay,
 ): Container {
   const container = new Container();
-  const tokens = result.usage.input + result.usage.output;
-  container.addChild(
-    new Text(
-      `${statusIcon(result, theme)} ${theme.fg("toolTitle", theme.bold(result.agent))} ${theme.fg("dim", `${modelLabel(result)}${result.progress.toolCount} tools · ${formatTokens(tokens)} tok · ${formatDuration(result.progress.durationMs)}${result.usage.cost > 0 ? ` · ${formatCost(result.usage.cost)}` : ""} · ${result.sessionId}`)}`,
-      0,
-      0,
-    ),
-  );
-  const task = expanded
-    ? result.task
-    : result.task.replaceAll(/\s+/gu, " ").slice(0, TASK_PREVIEW_CHARS);
-
+  container.addChild(new Text(headerText(result, theme), 0, 0));
   if (expanded) {
-    let transcript: Container | undefined;
-    let unavailable: string | undefined;
-    try {
-      transcript = transcriptView(result, display);
-    } catch (error) {
-      unavailable = error instanceof Error ? error.message : String(error);
-    }
+    const { transcript, unavailable } = readTranscript(result, display);
     // The transcript starts with the task, so it needs no task line.
     if (transcript) {
       container.addChild(transcript);
@@ -98,8 +81,41 @@ function renderAgent(
       );
     }
   }
+  const task = expanded
+    ? result.task
+    : result.task.replaceAll(/\s+/gu, " ").slice(0, TASK_PREVIEW_CHARS);
   container.addChild(new Text(theme.fg("dim", `Task: ${task}`), 0, 0));
+  addTools(container, result, theme, expanded);
+  addOutput(container, result, theme, expanded);
+  addFooter(container, result, theme, expanded);
+  return container;
+}
 
+/** The status, agent, model, counts, cost, and session id of a run. */
+function headerText(result: AgentResult, theme: Theme): string {
+  const tokens = result.usage.input + result.usage.output;
+  return `${statusIcon(result, theme)} ${theme.fg("toolTitle", theme.bold(result.agent))} ${theme.fg("dim", `${modelLabel(result)}${result.progress.toolCount} tools · ${formatTokens(tokens)} tok · ${formatDuration(result.progress.durationMs)}${result.usage.cost > 0 ? ` · ${formatCost(result.usage.cost)}` : ""} · ${result.sessionId}`)}`;
+}
+
+/** The run's transcript, or the reason it cannot be read. */
+function readTranscript(
+  result: AgentResult,
+  display: TranscriptDisplay,
+): { transcript?: Container; unavailable?: string } {
+  try {
+    return { transcript: transcriptView(result, display) };
+  } catch (error) {
+    return { unavailable: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Adds the run's recent tools and the tool it is running. */
+function addTools(
+  container: Container,
+  result: AgentResult,
+  theme: Theme,
+  expanded: boolean,
+): void {
   const tools = expanded
     ? result.progress.recentTools
     : result.progress.recentTools.slice(-RECENT_TOOLS_SHOWN);
@@ -118,6 +134,15 @@ function renderAgent(
       ),
     );
   }
+}
+
+/** Adds the output of an ended run when expanded, else its latest message. */
+function addOutput(
+  container: Container,
+  result: AgentResult,
+  theme: Theme,
+  expanded: boolean,
+): void {
   if (expanded && result.output && result.progress.status !== "running") {
     container.addChild(new Spacer(1));
     if (result.progress.status === "timed_out") {
@@ -127,8 +152,6 @@ function renderAgent(
   } else if (result.progress.lastMessage) {
     container.addChild(new Text(theme.fg("text", result.progress.lastMessage), 0, 0));
   }
-  addFooter(container, result, theme, expanded);
-  return container;
 }
 
 function addFooter(

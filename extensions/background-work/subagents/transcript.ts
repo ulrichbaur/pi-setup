@@ -57,6 +57,33 @@ function contentBlock(
   return isRecord(block) ? block : undefined;
 }
 
+/** Puts `block` at the update's content index, when it has a valid one. */
+function putBlock(content: unknown[], index: unknown, block: unknown): void {
+  if (typeof index === "number") {
+    content[index] = block;
+  }
+}
+
+function appendText(
+  block: Record<string, unknown> | undefined,
+  key: "text" | "thinking",
+  delta: unknown,
+): void {
+  if (block && typeof delta === "string") {
+    block[key] = `${typeof block[key] === "string" ? block[key] : ""}${delta}`;
+  }
+}
+
+function setText(
+  block: Record<string, unknown> | undefined,
+  key: "text" | "thinking",
+  text: unknown,
+): void {
+  if (block && typeof text === "string") {
+    block[key] = text;
+  }
+}
+
 function applyDelta(message: TranscriptMessage, update: RpcRecord): void {
   if (!Array.isArray(message.content)) {
     message.content = [];
@@ -65,49 +92,37 @@ function applyDelta(message: TranscriptMessage, update: RpcRecord): void {
   const index = update.contentIndex;
   switch (update.type) {
     case "text_start": {
-      if (typeof index === "number") {
-        content[index] = { type: "text", text: "" };
-      }
+      putBlock(content, index, { type: "text", text: "" });
       return;
     }
     case "thinking_start": {
-      if (typeof index === "number") {
-        content[index] = { type: "thinking", thinking: "" };
-      }
+      putBlock(content, index, { type: "thinking", thinking: "" });
       return;
     }
     case "toolcall_start": {
-      if (typeof index === "number") {
-        content[index] = {
-          type: "toolCall",
-          id: update.id,
-          name: update.toolName,
-          arguments: {},
-        };
-      }
+      putBlock(content, index, {
+        type: "toolCall",
+        id: update.id,
+        name: update.toolName,
+        arguments: {},
+      });
       return;
     }
     case "text_delta":
     case "thinking_delta": {
-      const block = contentBlock(message, index);
       const key = update.type === "text_delta" ? "text" : "thinking";
-      if (block && typeof update.delta === "string") {
-        block[key] = `${typeof block[key] === "string" ? block[key] : ""}${update.delta}`;
-      }
+      appendText(contentBlock(message, index), key, update.delta);
       return;
     }
     case "text_end":
     case "thinking_end": {
-      const block = contentBlock(message, index);
       const key = update.type === "text_end" ? "text" : "thinking";
-      if (block && typeof update.content === "string") {
-        block[key] = update.content;
-      }
+      setText(contentBlock(message, index), key, update.content);
       return;
     }
     case "toolcall_end": {
-      if (typeof index === "number" && isRecord(update.toolCall)) {
-        content[index] = update.toolCall;
+      if (isRecord(update.toolCall)) {
+        putBlock(content, index, update.toolCall);
       }
     }
   }

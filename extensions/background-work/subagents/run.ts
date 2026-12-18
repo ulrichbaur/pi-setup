@@ -101,36 +101,11 @@ function showLatestRunningTool(result: AgentResult): void {
 export function applyEvent(result: AgentResult, event: RpcRecord): void {
   const callId = typeof event.toolCallId === "string" ? event.toolCallId : "";
   if (event.type === "tool_execution_start") {
-    result.progress.toolCount += 1;
-    let running = runningTools.get(result);
-    if (!running) {
-      running = new Map();
-      runningTools.set(result, running);
-    }
-    running.set(callId, {
-      tool: typeof event.toolName === "string" ? event.toolName : "tool",
-      args: toolArgsPreview(event.args),
-    });
-    showLatestRunningTool(result);
+    startTool(result, callId, event);
     return;
   }
   if (event.type === "tool_execution_end") {
-    const running = runningTools.get(result);
-    const tool = running?.get(callId);
-    if (tool) {
-      running?.delete(callId);
-      result.progress.recentTools.push(tool);
-      result.progress.recentTools = result.progress.recentTools.slice(-MAX_RECENT_TOOLS);
-    }
-    if (
-      event.toolName === "ask_parent" &&
-      isRecord(event.result) &&
-      isRecord(event.result.details) &&
-      typeof event.result.details.question === "string"
-    ) {
-      result.question = event.result.details.question;
-    }
-    showLatestRunningTool(result);
+    endTool(result, callId, event);
     return;
   }
   if (event.type === "auto_retry_end" && event.success === false) {
@@ -144,15 +119,52 @@ export function applyEvent(result: AgentResult, event: RpcRecord): void {
   if (event.message.role !== "assistant") {
     return;
   }
+  applyAssistantMessage(result, event.message);
+}
 
+function runningToolsOf(result: AgentResult): Map<string, ToolEvent> {
+  const running = runningTools.get(result) ?? new Map<string, ToolEvent>();
+  runningTools.set(result, running);
+  return running;
+}
+
+function startTool(result: AgentResult, callId: string, event: RpcRecord): void {
+  result.progress.toolCount += 1;
+  runningToolsOf(result).set(callId, {
+    tool: typeof event.toolName === "string" ? event.toolName : "tool",
+    args: toolArgsPreview(event.args),
+  });
+  showLatestRunningTool(result);
+}
+
+function endTool(result: AgentResult, callId: string, event: RpcRecord): void {
+  const running = runningTools.get(result);
+  const tool = running?.get(callId);
+  if (tool) {
+    running?.delete(callId);
+    result.progress.recentTools.push(tool);
+    result.progress.recentTools = result.progress.recentTools.slice(-MAX_RECENT_TOOLS);
+  }
+  if (
+    event.toolName === "ask_parent" &&
+    isRecord(event.result) &&
+    isRecord(event.result.details) &&
+    typeof event.result.details.question === "string"
+  ) {
+    result.question = event.result.details.question;
+  }
+  showLatestRunningTool(result);
+}
+
+function applyAssistantMessage(result: AgentResult, message: Record<string, unknown>): void {
   result.usage.turns += 1;
   // A turn after the question means the run went on without the answer.
   result.question = undefined;
-  addUsage(result.usage, event.message.usage);
-  if (typeof event.message.model === "string") {
-    result.model = event.message.model;
+  addUsage(result.usage, message.usage);
+  if (typeof message.model === "string") {
+    result.model = message.model;
   }
-  const { errorMessage, stopReason } = event.message;
+  const { errorMessage, stopReason } = message;
   if (typeof errorMessage === "string" || stopReason === "error" || stopReason === "aborted") {
     result.progress.error =
       typeof errorMessage === "string" ? errorMessage : `Agent stopped: ${String(stopReason)}`;
@@ -160,7 +172,7 @@ export function applyEvent(result: AgentResult, event: RpcRecord): void {
     // A successful turn after a failed one means Pi's retry worked.
     result.progress.error = undefined;
   }
-  const text = contentText(event.message.content);
+  const text = contentText(message.content);
   if (text) {
     result.output = text;
     result.progress.lastMessage = text
@@ -453,29 +465,101 @@ function abortReason(run: SubagentRun, context: RunContext): string | undefined 
   return undefined;
 }
 
-/**
- * Without onOverrun, a run stops at its budget. With it, the budget calls
- * onOverrun once, and the run stops at twice the budget.
- */
+/** A run's time limit, and the output it saved when the limit stopped the run. */
+interface Deadline {
+  /** Cancels the pending timer. */
+  clear: () => void;
+  /** The output saved at the timeout, or "" before one. */
+  savedOutput: () => string;
+}
+
+/** The state that the phases of one run share. */
+interface ActiveRun {
+  plan: RunPlan;
+  run: SubagentRun;
+  context: RunContext;
+  signal: AbortSignal;
+  onUpdate: (result: AgentResult) => void;
+  model: string | undefined;
+  thinkingLevel: string | undefined;
+  startedAt: number;
+  deadline: Deadline;
+  // Whether the child reported agent_settled.
+  settled: boolean;
+}
+
 async function runAgent(
   plan: RunPlan,
   run: SubagentRun,
   context: RunContext,
   signal: AbortSignal,
-  { timeoutMs, onUpdate, onOverrun }: RunOptions,
+  options: RunOptions,
 ): Promise<AgentResult> {
-  const { agent, task, cwd, target } = plan;
-  const { parentModel, availableModels, recordUsage, ui } = context;
   const { result } = run;
-  const selectedModel = selectSubagentModel(
+  const { model, thinkingLevel, startedAt } = startRun(plan, run, context, options.onUpdate);
+  const active: ActiveRun = {
+    plan,
+    run,
+    context,
+    signal,
+    onUpdate: options.onUpdate,
+    model,
+    thinkingLevel,
+    startedAt,
+    deadline: startDeadline(run, startedAt, options),
+    settled: false,
+  };
+  let temporaryDirectory: string | undefined;
+  try {
+    signal.throwIfAborted();
+    temporaryDirectory = await mkdtemp(join(tmpdir(), "pi-subagent-"));
+    const promptPath = join(temporaryDirectory, `${plan.agent.name}.md`);
+    await writeFile(promptPath, plan.agent.systemPrompt, {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+    signal.throwIfAborted();
+    await runChild(active, promptPath);
+  } finally {
+    active.deadline.clear();
+    if (temporaryDirectory) {
+      await rm(temporaryDirectory, { recursive: true, force: true });
+    }
+  }
+  finishRun(
+    run,
+    context,
+    result.progress.error,
+    finalStatus(
+      result.exitCode,
+      active.settled,
+      result.progress.warning !== undefined,
+      result.progress.error,
+    ),
+    active.deadline.savedOutput(),
+  );
+  options.onUpdate(result);
+  return result;
+}
+
+/** Picks the run's model and thinking level, and marks the run as running. */
+function startRun(
+  plan: RunPlan,
+  run: SubagentRun,
+  context: RunContext,
+  onUpdate: (result: AgentResult) => void,
+): Pick<ActiveRun, "model" | "thinkingLevel" | "startedAt"> {
+  const { agent, cwd, target } = plan;
+  const { result } = run;
+  const model = selectSubagentModel(
     plan.model,
     agent.modelPreferences,
-    availableModels,
-    parentModel,
+    context.availableModels,
+    context.parentModel,
   );
   // Passed even on a resume, where Pi would otherwise keep the session's level.
-  const thinkingLevel = selectedModel ? settingsThinkingLevel(selectedModel, cwd) : undefined;
-  result.model = selectedModel;
+  const thinkingLevel = model ? settingsThinkingLevel(model, cwd) : undefined;
+  result.model = model;
   result.thinkingLevel = thinkingLevel;
   result.progress.status = "running";
   result.cwd = cwd;
@@ -488,7 +572,19 @@ async function runAgent(
   if (result.runId) {
     onUpdate(result);
   }
+  return { model, thinkingLevel, startedAt };
+}
 
+/**
+ * Without onOverrun, a run stops at its budget. With it, the budget calls
+ * onOverrun once, and the run stops at twice the budget.
+ */
+function startDeadline(
+  run: SubagentRun,
+  startedAt: number,
+  { timeoutMs, onOverrun }: RunOptions,
+): Deadline {
+  const { result } = run;
   // Snapshots at the timeout: Pi's abort later ends the streaming message
   // with the same text, which would otherwise appear twice.
   let completed = "";
@@ -509,116 +605,111 @@ async function runAgent(
           timer = setTimeout(() => stopAt(2 * timeoutMs), timeoutMs).unref();
         }, timeoutMs).unref()
       : undefined;
-  let settledRun = false;
-  let temporaryDirectory: string | undefined;
-  try {
-    signal.throwIfAborted();
-    temporaryDirectory = await mkdtemp(join(tmpdir(), "pi-subagent-"));
-    const promptPath = join(temporaryDirectory, `${agent.name}.md`);
-    await writeFile(promptPath, agent.systemPrompt, {
-      encoding: "utf8",
-      mode: 0o600,
-    });
-    signal.throwIfAborted();
-    const invocation = resolvePiInvocation(
-      subagentArguments({
-        tools: agent.tools,
-        extensions: agent.extensions,
-        skills: plan.skills ?? [],
-        scope: plan.scope,
-        systemPromptPath: promptPath,
-        model: selectedModel,
-        thinkingLevel,
-        sessionArgs: sessionArguments(target),
-      }),
-    );
-    const child = new RpcChild(invocation.command, invocation.args, cwd);
+  return {
+    clear: () => clearTimeout(timer),
+    savedOutput: () =>
+      [completed, unfinished && `Unfinished message:\n${unfinished}`].filter(Boolean).join("\n\n"),
+  };
+}
 
-    const settled = Promise.withResolvers<void>();
-    child.onRecord((record) => {
-      if (record.type === "agent_settled") {
-        clearTimeout(timer);
-        settledRun = true;
-        settled.resolve();
-        return;
-      }
-      if (ui && record.type === "extension_ui_request" && record.method === "notify") {
-        forwardNotification(ui, record, target.id);
-      }
-      applyEvent(result, record);
-      if (
-        record.type === "message_end" &&
-        isRecord(record.message) &&
-        record.message.role === "assistant"
-      ) {
-        recordUsage(result);
-      }
-      if (result.live) {
-        applyTranscriptEvent(result.live, record);
-      }
-      result.progress.durationMs = Date.now() - startedAt;
-      onUpdate(result);
-    });
-
-    const abort = () => void child.abort();
-    if (signal.aborted) {
-      abort();
-    } else {
-      signal.addEventListener("abort", abort, { once: true });
-    }
-    try {
-      const data = await child.send({
-        type: "prompt",
-        message: taskMessage(task, plan.skills ?? []),
-      });
-      const disposition = isRecord(data) ? data.disposition : undefined;
-      if (disposition !== "started") {
-        throw new Error(`Subagent did not start a run (${String(disposition)})`);
-      }
-      const finished = await Promise.race([
-        settled.promise.then(() => true),
-        child.exited.then(() => false),
-      ]);
-      if (!finished) {
-        throw new Error(
-          `Subagent exited before finishing${child.stderr() ? `: ${child.stderr()}` : ""}`,
-        );
-      }
-    } catch (error) {
-      result.progress.error ??= error instanceof Error ? error.message : String(error);
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", abort);
-      result.exitCode = await child.close();
-    }
-    result.sessionFile = target.kind === "resume" ? target.path : findSession(target.id);
-    const forced = child.forcedStop;
-    if (forced && settledRun) {
-      const detail = child.stderr() ? `: ${child.stderr()}` : "";
-      result.progress.warning = `Pi did not exit after the run and was stopped with ${forced}${detail}`;
-    } else if (result.exitCode !== 0 && !result.progress.error && child.stderr()) {
-      result.progress.error = child.stderr();
-    }
-  } finally {
-    clearTimeout(timer);
-    if (temporaryDirectory) {
-      await rm(temporaryDirectory, { recursive: true, force: true });
-    }
-  }
-  finishRun(
-    run,
-    context,
-    result.progress.error,
-    finalStatus(
-      result.exitCode,
-      settledRun,
-      result.progress.warning !== undefined,
-      result.progress.error,
-    ),
-    [completed, unfinished && `Unfinished message:\n${unfinished}`].filter(Boolean).join("\n\n"),
+/** Runs the task in a Pi child process until the child has exited. */
+async function runChild(active: ActiveRun, promptPath: string): Promise<void> {
+  const { plan, run, signal } = active;
+  const { result } = run;
+  const invocation = resolvePiInvocation(
+    subagentArguments({
+      tools: plan.agent.tools,
+      extensions: plan.agent.extensions,
+      skills: plan.skills ?? [],
+      scope: plan.scope,
+      systemPromptPath: promptPath,
+      model: active.model,
+      thinkingLevel: active.thinkingLevel,
+      sessionArgs: sessionArguments(plan.target),
+    }),
   );
-  onUpdate(result);
-  return result;
+  const child = new RpcChild(invocation.command, invocation.args, plan.cwd);
+
+  const settled = Promise.withResolvers<void>();
+  child.onRecord((record) => applyRecord(active, record, () => settled.resolve()));
+
+  const abort = () => void child.abort();
+  if (signal.aborted) {
+    abort();
+  } else {
+    signal.addEventListener("abort", abort, { once: true });
+  }
+  try {
+    await promptChild(child, taskMessage(plan.task, plan.skills ?? []), settled.promise);
+  } catch (error) {
+    result.progress.error ??= error instanceof Error ? error.message : String(error);
+  } finally {
+    active.deadline.clear();
+    signal.removeEventListener("abort", abort);
+    result.exitCode = await child.close();
+  }
+  recordExit(active, child);
+}
+
+/** Applies one record from the child to the run's result. */
+function applyRecord(active: ActiveRun, record: RpcRecord, onSettled: () => void): void {
+  const { result } = active.run;
+  const { ui, recordUsage } = active.context;
+  if (record.type === "agent_settled") {
+    active.deadline.clear();
+    active.settled = true;
+    onSettled();
+    return;
+  }
+  if (ui && record.type === "extension_ui_request" && record.method === "notify") {
+    forwardNotification(ui, record, active.plan.target.id);
+  }
+  applyEvent(result, record);
+  if (
+    record.type === "message_end" &&
+    isRecord(record.message) &&
+    record.message.role === "assistant"
+  ) {
+    recordUsage(result);
+  }
+  if (result.live) {
+    applyTranscriptEvent(result.live, record);
+  }
+  result.progress.durationMs = Date.now() - active.startedAt;
+  active.onUpdate(result);
+}
+
+/** Sends the task, and waits until the child settles or exits. */
+async function promptChild(
+  child: RpcChild,
+  message: string,
+  settled: Promise<void>,
+): Promise<void> {
+  const data = await child.send({ type: "prompt", message });
+  const disposition = isRecord(data) ? data.disposition : undefined;
+  if (disposition !== "started") {
+    throw new Error(`Subagent did not start a run (${String(disposition)})`);
+  }
+  const finished = await Promise.race([settled.then(() => true), child.exited.then(() => false)]);
+  if (!finished) {
+    throw new Error(
+      `Subagent exited before finishing${child.stderr() ? `: ${child.stderr()}` : ""}`,
+    );
+  }
+}
+
+/** Records the child's session file, and a forced stop or its stderr. */
+function recordExit(active: ActiveRun, child: RpcChild): void {
+  const { target } = active.plan;
+  const { result } = active.run;
+  result.sessionFile = target.kind === "resume" ? target.path : findSession(target.id);
+  const forced = child.forcedStop;
+  if (forced && active.settled) {
+    const detail = child.stderr() ? `: ${child.stderr()}` : "";
+    result.progress.warning = `Pi did not exit after the run and was stopped with ${forced}${detail}`;
+  } else if (result.exitCode !== 0 && !result.progress.error && child.stderr()) {
+    result.progress.error = child.stderr();
+  }
 }
 
 /**

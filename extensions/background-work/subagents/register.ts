@@ -10,7 +10,7 @@ import {
   type PackageLocator,
   unavailableReason,
 } from "./agents.ts";
-import { loadConfig } from "./config.ts";
+import { loadConfig, type SubagentConfig } from "./config.ts";
 import { Limiter } from "./limiter.ts";
 import { combinedText, overrunText, renderDetails } from "./render.ts";
 import { interruptedResults, savedRuns, validResults } from "./restore.ts";
@@ -49,7 +49,31 @@ export function registerSubagents(
     .filter((notice): notice is string => notice !== undefined);
   // Tokens of background calls that may still deliver to this session.
   const pending = new Set<{ cancelled: boolean }>();
-  const delivery: Delivery = {
+  const delivery = createDelivery(pi, pending);
+  const usage = usageTracker(pi);
+  const loadedSkills = trackLoadedSkills(pi);
+  // Follows the user's setting, which the TUI also changes at runtime.
+  const hideThinking = () => pi.getSettings().hideThinkingBlock === true;
+  const services: ToolServices = {
+    recordUsage: usage.record,
+    loadedSkills,
+    registry,
+    delivery,
+    hideThinking,
+    limiter: new Limiter(config.maxConcurrency),
+    enabledModels: SettingsManager.create(process.cwd(), getAgentDir()).getEnabledModels() ?? [],
+  };
+  pi.registerTool(extensionTool(config, agents, services));
+  pi.registerTool(statusTool(registry));
+  pi.registerTool(stopTool(registry));
+  registerResultRenderer(pi, hideThinking);
+  registerScopeGuard(pi, registry);
+  registerSessionEvents(pi, { config, registry, delivery, pending, usage, unavailableNotices });
+  return { registry, hideThinking };
+}
+
+function createDelivery(pi: ExtensionAPI, pending: Set<{ cancelled: boolean }>): Delivery {
+  return {
     start() {
       const token = { cancelled: false };
       pending.add(token);
@@ -83,6 +107,17 @@ export function registerSubagents(
       );
     },
   };
+}
+
+/** Keeps the usage of the runs on the current branch, and reports their total cost. */
+interface UsageTracker {
+  readBranch: (entries: readonly unknown[]) => void;
+  record: (result: AgentResult) => void;
+  recorded: (id: string) => UsageStats | undefined;
+  close: () => void;
+}
+
+function usageTracker(pi: ExtensionAPI): UsageTracker {
   // The newest recorded usage of each run on the current branch, by run ID.
   let usages = new Map<string, UsageStats>();
   let reportedCost: number | undefined;
@@ -100,20 +135,29 @@ export function registerSubagents(
     reportedCost = cost;
     pi.events.emit(SUBAGENT_COST_CHANNEL, { cost } satisfies SubagentCostEvent);
   };
-  const readBranchUsage = (entries: readonly unknown[]) => {
-    usages = branchUsage(entries);
-    reportCost();
+  return {
+    readBranch: (entries) => {
+      usages = branchUsage(entries);
+      reportCost();
+    },
+    record: (result) => {
+      if (closed || !result.id) {
+        return;
+      }
+      const usage = { ...result.usage };
+      pi.appendEntry<UsageEntryData>(USAGE_ENTRY_TYPE, { id: result.id, usage });
+      usages.set(result.id, usage);
+      reportCost();
+    },
+    recorded: (id) => usages.get(id),
+    close: () => {
+      closed = true;
+    },
   };
-  const recordUsage = (result: AgentResult) => {
-    if (closed || !result.id) {
-      return;
-    }
-    const usage = { ...result.usage };
-    pi.appendEntry<UsageEntryData>(USAGE_ENTRY_TYPE, { id: result.id, usage });
-    usages.set(result.id, usage);
-    reportCost();
-  };
-  // Pi offers the loaded skills to tools only through the agent start.
+}
+
+// Pi offers the loaded skills to tools only through the agent start.
+function trackLoadedSkills(pi: ExtensionAPI): () => readonly NamedSkill[] {
   let loadedSkills: NamedSkill[] = [];
   pi.on("before_agent_start", (event) => {
     loadedSkills = (event.systemPromptOptions.skills ?? []).map(({ name, filePath }) => ({
@@ -121,21 +165,10 @@ export function registerSubagents(
       filePath,
     }));
   });
-  // Follows the user's setting, which the TUI also changes at runtime.
-  const hideThinking = () => pi.getSettings().hideThinkingBlock === true;
-  const services: ToolServices = {
-    recordUsage,
-    loadedSkills: () => loadedSkills,
-    registry,
-    delivery,
-    hideThinking,
-    limiter: new Limiter(config.maxConcurrency),
-    enabledModels: SettingsManager.create(process.cwd(), getAgentDir()).getEnabledModels() ?? [],
-  };
-  pi.registerTool(extensionTool(config, agents, services));
-  pi.registerTool(statusTool(registry));
-  pi.registerTool(stopTool(registry));
+  return () => loadedSkills;
+}
 
+function registerResultRenderer(pi: ExtensionAPI, hideThinking: () => boolean): void {
   pi.registerMessageRenderer<SubagentDetails>(RESULT_MESSAGE_TYPE, (message, options, theme) => {
     const container = new Container();
     container.addChild(
@@ -164,8 +197,11 @@ export function registerSubagents(
     }
     return container;
   });
-  // The parent stays out of the files a running implementer may change,
-  // whichever extension provides its edit and write tools.
+}
+
+// The parent stays out of the files a running implementer may change,
+// whichever extension provides its edit and write tools.
+function registerScopeGuard(pi: ExtensionAPI, registry: RunRegistry): void {
   pi.on("tool_call", (event, ctx) => {
     if (!EDITING_TOOLS.has(event.toolName)) {
       return;
@@ -186,9 +222,24 @@ export function registerSubagents(
       };
     }
   });
+}
+
+interface SessionEventServices {
+  config: SubagentConfig;
+  registry: RunRegistry;
+  delivery: Delivery;
+  pending: Set<{ cancelled: boolean }>;
+  usage: UsageTracker;
+  unavailableNotices: readonly string[];
+}
+
+function registerSessionEvents(
+  pi: ExtensionAPI,
+  { config, registry, delivery, pending, usage, unavailableNotices }: SessionEventServices,
+): void {
   let disposeStatus: (() => void) | undefined;
   pi.on("session_shutdown", () => {
-    closed = true;
+    usage.close();
     disposeStatus?.();
     disposeStatus = undefined;
     for (const token of pending) {
@@ -201,35 +252,8 @@ export function registerSubagents(
   });
 
   pi.on("session_tree", (_event, ctx) => {
-    readBranchUsage(ctx.sessionManager.getBranch());
+    usage.readBranch(ctx.sessionManager.getBranch());
   });
-
-  // Background runs stop when their session closes. Their launches in this
-  // branch have no result, so the model learns of them here, once: the
-  // saved message pairs each launch with a result.
-  const reportInterrupted = (runs: SubagentRun[]) => {
-    const results = interruptedResults(
-      runs,
-      (sessionId) => findSession(sessionId),
-      (id) => usages.get(id),
-    );
-    if (results.length === 0) {
-      return;
-    }
-    const token = delivery.start();
-    // Sent after session_start returns, like the shell-task notices.
-    setImmediate(() =>
-      delivery.deliver(
-        token,
-        {
-          mode: results.length > 1 ? "parallel" : "single",
-          results,
-          interrupted: true,
-        },
-        { triggerTurn: false },
-      ),
-    );
-  };
 
   // Pi binds a fresh instance for each session, so this runs once, with an
   // empty registry.
@@ -238,12 +262,12 @@ export function registerSubagents(
       ctx.ui.notify(notice, "warning");
     }
     const branch = ctx.sessionManager.getBranch();
-    readBranchUsage(branch);
+    usage.readBranch(branch);
     const runs = savedRuns(branch);
     for (const run of runs) {
       registry.add(run);
     }
-    reportInterrupted(runs);
+    reportInterrupted(runs, delivery, usage);
     if (ctx.mode === "tui") {
       disposeStatus = watchSubagentStatus(registry, ctx.ui);
     }
@@ -252,5 +276,33 @@ export function registerSubagents(
       ctx.ui.notify(`Subagent session cleanup failed: ${message}`, "warning");
     });
   });
-  return { registry, hideThinking };
+}
+
+/**
+ * Background runs stop when their session closes. Their launches in this
+ * branch have no result, so the model learns of them here, once: the
+ * saved message pairs each launch with a result.
+ */
+function reportInterrupted(runs: SubagentRun[], delivery: Delivery, usage: UsageTracker): void {
+  const results = interruptedResults(
+    runs,
+    (sessionId) => findSession(sessionId),
+    (id) => usage.recorded(id),
+  );
+  if (results.length === 0) {
+    return;
+  }
+  const token = delivery.start();
+  // Sent after session_start returns, like the shell-task notices.
+  setImmediate(() =>
+    delivery.deliver(
+      token,
+      {
+        mode: results.length > 1 ? "parallel" : "single",
+        results,
+        interrupted: true,
+      },
+      { triggerTurn: false },
+    ),
+  );
 }

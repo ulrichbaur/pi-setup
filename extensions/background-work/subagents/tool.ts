@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { relative } from "node:path";
 
+import type { ExtensionToolContext } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
 
@@ -104,13 +105,41 @@ export interface ToolServices {
   loadedSkills: () => readonly NamedSkill[];
 }
 
+const PROMPT_GUIDELINES = [
+  "Use subagent for delegated reasoning or autonomous work, not to parallelize simple file or web tool calls.",
+  "Subagents have no parent conversation context, so every subagent task must include all required context.",
+  "Use subagent tasks for independent parallel delegations.",
+  "Pick the agent by the difficulty of the task: scout for lookups and recon, analyst for work that needs judgment, such as reviews.",
+  "Set model only when the user names a model for the subagent. Otherwise the agent's configured model applies.",
+  "Set skills when the user names a skill for the subagent, or when one of your available skills fits its task, such as a review skill for a review.",
+  "Delegate only well-specified changes to implementer, and give it a scope: the files and directories it may change. Do not edit files in a running implementer's scope yourself.",
+  "To continue an earlier subagent with its context, pass its session id and a follow-up task instead of restating the context.",
+  "When a subagent result ends with a question, answer it yourself by continuing that subagent with its session id and your answer as the task. Ask the user only when you cannot answer it.",
+  "In the terminal and in RPC mode, subagents run in the background: the tool returns at once, and each run's result arrives later as a message. Continue with work that does not depend on the results. When nothing else is left, end your turn with a short reply that says what you are waiting for, and call no tool: each result starts a new turn. Never assume a subagent's result before it arrives. In print and JSON mode, the tool waits and returns the results.",
+  "Each background subagent run sends its own result, even when launched in parallel. Use subagent_status to check a run only when needed.",
+  "Use subagent_stop to stop a background run you no longer need.",
+];
+
+type ToolParams = Static<typeof ParamsSchema>;
+
+interface ToolResult {
+  content: { type: "text"; text: string }[];
+  details: SubagentDetails;
+}
+
+/** What the subagent tool was created with. */
+interface ToolSetup {
+  config: SubagentConfig;
+  agents: AgentDefinition[];
+  services: ToolServices;
+}
+
 export function extensionTool(
   config: SubagentConfig,
   agents: AgentDefinition[],
   services: ToolServices,
 ) {
-  const { registry, delivery, hideThinking, limiter, enabledModels, recordUsage, loadedSkills } =
-    services;
+  const { enabledModels, hideThinking } = services;
   const modelExamples =
     enabledModels.length > 0 ? ` The user's enabled models: ${enabledModels.join(", ")}.` : "";
   return {
@@ -121,250 +150,18 @@ export function extensionTool(
       .map((agent) => `${agent.name} (${agent.description})`)
       .join(", ")}.${modelExamples}`,
     promptSnippet: "Delegate reasoning or autonomous work to an isolated subagent",
-    promptGuidelines: [
-      "Use subagent for delegated reasoning or autonomous work, not to parallelize simple file or web tool calls.",
-      "Subagents have no parent conversation context, so every subagent task must include all required context.",
-      "Use subagent tasks for independent parallel delegations.",
-      "Pick the agent by the difficulty of the task: scout for lookups and recon, analyst for work that needs judgment, such as reviews.",
-      "Set model only when the user names a model for the subagent. Otherwise the agent's configured model applies.",
-      "Set skills when the user names a skill for the subagent, or when one of your available skills fits its task, such as a review skill for a review.",
-      "Delegate only well-specified changes to implementer, and give it a scope: the files and directories it may change. Do not edit files in a running implementer's scope yourself.",
-      "To continue an earlier subagent with its context, pass its session id and a follow-up task instead of restating the context.",
-      "When a subagent result ends with a question, answer it yourself by continuing that subagent with its session id and your answer as the task. Ask the user only when you cannot answer it.",
-      "In the terminal and in RPC mode, subagents run in the background: the tool returns at once, and each run's result arrives later as a message. Continue with work that does not depend on the results. When nothing else is left, end your turn with a short reply that says what you are waiting for, and call no tool: each result starts a new turn. Never assume a subagent's result before it arrives. In print and JSON mode, the tool waits and returns the results.",
-      "Each background subagent run sends its own result, even when launched in parallel. Use subagent_status to check a run only when needed.",
-      "Use subagent_stop to stop a background run you no longer need.",
-    ],
+    promptGuidelines: PROMPT_GUIDELINES,
     parameters: ParamsSchema,
-    async execute(
+    execute(
       _toolCallId: string,
-      params: Static<typeof ParamsSchema>,
+      params: ToolParams,
       signal: AbortSignal | undefined,
-      onUpdate:
-        | ((result: {
-            content: { type: "text"; text: string }[];
-            details: SubagentDetails;
-          }) => void)
-        | undefined,
-      ctx: {
-        cwd: string;
-        model?: { provider: string; id: string };
-        modelRegistry: {
-          getAvailable: () => { provider: string; id: string }[];
-        };
-        mode: "tui" | "rpc" | "json" | "print";
-        hasUI: boolean;
-        ui: ParentUI;
-      },
-    ) {
-      // The terminal and RPC clients stay open for later messages. Print and
-      // JSON mode exit after the answer, which would stop a background run.
-      const background = ctx.mode === "tui" || ctx.mode === "rpc";
-      const hasParallel = Boolean(params.tasks?.length);
-      const hasSingle = Boolean(params.task && (params.agent || params.session));
-      if (Number(hasParallel) + Number(hasSingle) !== 1) {
-        throw new Error("Provide exactly one mode: agent or session + task, or tasks");
-      }
-      const mode = hasParallel ? "parallel" : "single";
-      const requests: TaskRequest[] = (
-        params.tasks?.length
-          ? params.tasks
-          : [
-              {
-                agent: params.agent,
-                task: params.task as string,
-                cwd: params.cwd,
-                session: params.session,
-                scope: params.scope,
-              },
-            ]
-      ).map((request) => ({
-        ...request,
-        model: request.model ?? params.model,
-        skills: request.skills ?? params.skills,
-      }));
-      if (requests.length > config.maxParallelTasks) {
-        throw new Error(`At most ${config.maxParallelTasks} parallel subagent tasks are allowed`);
-      }
-      const availableModels = new Set(
-        ctx.modelRegistry.getAvailable().map((model) => `${model.provider}/${model.id}`),
-      );
-      for (const { model } of requests) {
-        if (model) {
-          assertAvailableModel(model, availableModels, enabledModels);
-        }
-      }
-      const skills = requests.map((request) => namedSkills(request.skills ?? [], loadedSkills()));
-      const plans = requests.map((request, index) => ({
-        ...planRun(request, agents, ctx.cwd),
-        skills: skills[index],
-      }));
-      const claimed = registry
-        .list()
-        .filter((run) => isActive(run) && run.result.scope)
-        .map((run) => ({
-          owner: `running implementer ${run.result.sessionId}`,
-          scope: run.result.scope as string[],
-        }));
-      const running = claimed.length;
-      const starting = plans.filter((plan) => plan.scope).length;
-      if (starting && running + starting > config.maxImplementers) {
-        throw new Error(
-          `At most ${config.maxImplementers} implementers may run at once; ${running} already run and this call starts ${starting}`,
-        );
-      }
-      // Writers stay out of each other's files: a scope may not overlap the
-      // scope of a running implementer or of another task in this call.
-      plans.forEach((plan, index) => {
-        if (!plan.scope) {
-          return;
-        }
-        for (const other of claimed) {
-          const overlap = scopeOverlap(plan.scope, other.scope);
-          if (!overlap) {
-            continue;
-          }
-          const [mine, theirs] = overlap.map((path) => relative(ctx.cwd, path));
-          throw new Error(
-            `Scope ${mine || "."} overlaps ${theirs || "."} of ${other.owner}. Give each implementer separate files and directories.`,
-          );
-        }
-        claimed.push({ owner: `task ${index + 1}`, scope: plan.scope });
-      });
-      const ids = plans.map((plan) => plan.target.id);
-      ids.forEach((id, index) => {
-        if (registry.active(id) || ids.indexOf(id) !== index) {
-          throw new Error(`Subagent session ${id} is already running`);
-        }
-      });
-
-      const parentModel = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
-      const runs: SubagentRun[] = plans.map((plan) => ({
-        result: {
-          ...pendingResult(
-            plan.agent.name,
-            plan.task,
-            plan.target.id,
-            background ? randomUUID() : undefined,
-          ),
-          ...(plan.scope && { scope: plan.scope }),
-        },
-        stop: new AbortController(),
-      }));
-      const update = () => {
-        registry.changed();
-        onUpdate?.({
-          content: [
-            {
-              type: "text",
-              text: mode === "parallel" ? `Running ${plans.length} subagents` : "Running subagent",
-            },
-          ],
-          details: { mode, results: runs.map((run) => run.result) },
-        });
-      };
-
-      for (const run of runs) {
-        registry.add(run);
-      }
-      const context: RunContext = {
-        parentModel,
-        availableModels,
-        recordUsage,
-        signal,
-        ui: ctx.hasUI ? ctx.ui : undefined,
-      };
-
-      const timeouts = requests.map(
-        (request) => request.timeoutMs ?? params.timeoutMs ?? DEFAULT_BUDGET_MS,
-      );
-      if (background) {
-        // The runs outlive this tool call, so its signal must not stop them.
-        const detached = { ...context, signal: undefined };
-        const started = runs.map((run, index) => {
-          const token = delivery.start();
-          // A run's notifications end with its session, like its delivery.
-          const parent = context.ui;
-          const ui: ParentUI | undefined = parent && {
-            notify: (message, type) => {
-              if (!token.cancelled) {
-                parent.notify(message, type);
-              }
-            },
-          };
-          void runOne(
-            plans[index],
-            run,
-            limiter,
-            { ...detached, ui },
-            {
-              timeoutMs: timeouts[index],
-              onUpdate: () => registry.changed(),
-              onOverrun: (result) => delivery.overrun(token, result, timeouts[index]),
-            },
-          ).then((result) =>
-            // A stopped run does not wake the parent: the user chose to
-            // stop it, or subagent_stop already reported the outcome.
-            delivery.deliver(
-              token,
-              { mode: "single", results: [result] },
-              { triggerTurn: stoppedBy(run) === undefined },
-            ),
-          );
-          const { agent, task, sessionId, runId } = run.result;
-          return pendingResult(agent, task, sessionId, runId);
-        });
-        return {
-          content: [{ type: "text" as const, text: backgroundText(started) }],
-          details: {
-            mode,
-            background: true,
-            results: started,
-          } as SubagentDetails,
-        };
-      }
-
-      const results = await Promise.all(
-        plans.map((plan, index) =>
-          runOne(plan, runs[index], limiter, context, {
-            timeoutMs: timeouts[index],
-            onUpdate: update,
-          }),
-        ),
-      );
-      const details: SubagentDetails = { mode, results };
-      return {
-        content: [{ type: "text" as const, text: combinedText(details) }],
-        details,
-      };
+      onUpdate: ((result: ToolResult) => void) | undefined,
+      ctx: ExtensionToolContext,
+    ): Promise<ToolResult> {
+      return executeTool({ config, agents, services }, params, signal, onUpdate, ctx);
     },
-    renderCall(
-      args: {
-        agent?: string;
-        task?: string;
-        tasks?: TaskRequest[];
-        session?: string;
-      },
-      theme: {
-        bold: (text: string) => string;
-        fg: (color: "toolTitle" | "accent" | "dim", text: string) => string;
-      },
-    ) {
-      if (args.tasks?.length) {
-        return new Text(
-          `${theme.fg("toolTitle", theme.bold("subagent"))} ${theme.fg("accent", "parallel")} ${theme.fg("dim", `(${args.tasks.length} tasks)`)}`,
-          0,
-          0,
-        );
-      }
-      const agent = args.agent ?? (args.session ? sessionAgent(args.session) : undefined);
-      const resume = args.session ? ` ${theme.fg("dim", `(continues ${args.session})`)}` : "";
-      return new Text(
-        `${theme.fg("toolTitle", theme.bold("subagent"))} ${theme.fg("accent", agent ?? "")}${resume}`,
-        0,
-        0,
-      );
-    },
+    renderCall,
     renderResult(
       result: {
         content: { type: string; text?: string }[];
@@ -386,4 +183,287 @@ export function extensionTool(
       });
     },
   };
+}
+
+type RunPlan = ReturnType<typeof planRun>;
+
+/** The runs of one call, and what each needs to run. */
+interface Launch {
+  mode: SubagentDetails["mode"];
+  plans: RunPlan[];
+  runs: SubagentRun[];
+  timeouts: number[];
+  context: RunContext;
+}
+
+async function executeTool(
+  { config, agents, services }: ToolSetup,
+  params: ToolParams,
+  signal: AbortSignal | undefined,
+  onUpdate: ((result: ToolResult) => void) | undefined,
+  ctx: ExtensionToolContext,
+): Promise<ToolResult> {
+  const { registry, enabledModels, recordUsage, loadedSkills } = services;
+  // The terminal and RPC clients stay open for later messages. Print and
+  // JSON mode exit after the answer, which would stop a background run.
+  const background = ctx.mode === "tui" || ctx.mode === "rpc";
+  const { mode, requests } = taskRequests(params, config.maxParallelTasks);
+  const availableModels = new Set(
+    ctx.modelRegistry.getAvailable().map((model) => `${model.provider}/${model.id}`),
+  );
+  for (const { model } of requests) {
+    if (model) {
+      assertAvailableModel(model, availableModels, enabledModels);
+    }
+  }
+  const skills = requests.map((request) => namedSkills(request.skills ?? [], loadedSkills()));
+  const plans = requests.map((request, index) => ({
+    ...planRun(request, agents, ctx.cwd),
+    skills: skills[index],
+  }));
+  assertScopesFree(plans, registry, config.maxImplementers, ctx.cwd);
+  assertSessionsFree(plans, registry);
+
+  const parentModel = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
+  const runs = newRuns(plans, background);
+  for (const run of runs) {
+    registry.add(run);
+  }
+  const context: RunContext = {
+    parentModel,
+    availableModels,
+    recordUsage,
+    signal,
+    ui: ctx.hasUI ? ctx.ui : undefined,
+  };
+  const launch: Launch = {
+    mode,
+    plans,
+    runs,
+    timeouts: requests.map((request) => request.timeoutMs ?? params.timeoutMs ?? DEFAULT_BUDGET_MS),
+    context,
+  };
+  return background
+    ? startInBackground(launch, services)
+    : runInForeground(launch, services, onUpdate);
+}
+
+/** The call's tasks, each with the call's model and skills unless it names its own. */
+function taskRequests(
+  params: ToolParams,
+  maxParallelTasks: number,
+): { mode: SubagentDetails["mode"]; requests: TaskRequest[] } {
+  const hasParallel = Boolean(params.tasks?.length);
+  const hasSingle = Boolean(params.task && (params.agent || params.session));
+  if (Number(hasParallel) + Number(hasSingle) !== 1) {
+    throw new Error("Provide exactly one mode: agent or session + task, or tasks");
+  }
+  const mode = hasParallel ? "parallel" : "single";
+  const requests: TaskRequest[] = (
+    params.tasks?.length
+      ? params.tasks
+      : [
+          {
+            agent: params.agent,
+            task: params.task as string,
+            cwd: params.cwd,
+            session: params.session,
+            scope: params.scope,
+          },
+        ]
+  ).map((request) => ({
+    ...request,
+    model: request.model ?? params.model,
+    skills: request.skills ?? params.skills,
+  }));
+  if (requests.length > maxParallelTasks) {
+    throw new Error(`At most ${maxParallelTasks} parallel subagent tasks are allowed`);
+  }
+  return { mode, requests };
+}
+
+/** Rejects implementers beyond the limit, and scopes that overlap. */
+function assertScopesFree(
+  plans: readonly RunPlan[],
+  registry: RunRegistry,
+  maxImplementers: number,
+  cwd: string,
+): void {
+  const claimed = registry
+    .list()
+    .filter((run) => isActive(run) && run.result.scope)
+    .map((run) => ({
+      owner: `running implementer ${run.result.sessionId}`,
+      scope: run.result.scope as string[],
+    }));
+  const running = claimed.length;
+  const starting = plans.filter((plan) => plan.scope).length;
+  if (starting && running + starting > maxImplementers) {
+    throw new Error(
+      `At most ${maxImplementers} implementers may run at once; ${running} already run and this call starts ${starting}`,
+    );
+  }
+  // Writers stay out of each other's files: a scope may not overlap the
+  // scope of a running implementer or of another task in this call.
+  plans.forEach((plan, index) => {
+    if (!plan.scope) {
+      return;
+    }
+    for (const other of claimed) {
+      const overlap = scopeOverlap(plan.scope, other.scope);
+      if (!overlap) {
+        continue;
+      }
+      const [mine, theirs] = overlap.map((path) => relative(cwd, path));
+      throw new Error(
+        `Scope ${mine || "."} overlaps ${theirs || "."} of ${other.owner}. Give each implementer separate files and directories.`,
+      );
+    }
+    claimed.push({ owner: `task ${index + 1}`, scope: plan.scope });
+  });
+}
+
+/** Rejects a session that is already running, or that two tasks continue. */
+function assertSessionsFree(plans: readonly RunPlan[], registry: RunRegistry): void {
+  const ids = plans.map((plan) => plan.target.id);
+  ids.forEach((id, index) => {
+    if (registry.active(id) || ids.indexOf(id) !== index) {
+      throw new Error(`Subagent session ${id} is already running`);
+    }
+  });
+}
+
+/** A pending run for each plan; background runs get a run ID. */
+function newRuns(plans: readonly RunPlan[], background: boolean): SubagentRun[] {
+  return plans.map((plan) => ({
+    result: {
+      ...pendingResult(
+        plan.agent.name,
+        plan.task,
+        plan.target.id,
+        background ? randomUUID() : undefined,
+      ),
+      ...(plan.scope && { scope: plan.scope }),
+    },
+    stop: new AbortController(),
+  }));
+}
+
+/** Starts the runs and returns at once; each run delivers its own result. */
+function startInBackground(
+  { mode, plans, runs, timeouts, context }: Launch,
+  { registry, delivery, limiter }: ToolServices,
+): ToolResult {
+  // The runs outlive this tool call, so its signal must not stop them.
+  const detached = { ...context, signal: undefined };
+  const started = runs.map((run, index) => {
+    const token = delivery.start();
+    const ui = uiUntilCancelled(context.ui, token);
+    void runOne(
+      plans[index],
+      run,
+      limiter,
+      { ...detached, ui },
+      {
+        timeoutMs: timeouts[index],
+        onUpdate: () => registry.changed(),
+        onOverrun: (result) => delivery.overrun(token, result, timeouts[index]),
+      },
+    ).then((result) =>
+      // A stopped run does not wake the parent: the user chose to
+      // stop it, or subagent_stop already reported the outcome.
+      delivery.deliver(
+        token,
+        { mode: "single", results: [result] },
+        { triggerTurn: stoppedBy(run) === undefined },
+      ),
+    );
+    const { agent, task, sessionId, runId } = run.result;
+    return pendingResult(agent, task, sessionId, runId);
+  });
+  return {
+    content: [{ type: "text" as const, text: backgroundText(started) }],
+    details: {
+      mode,
+      background: true,
+      results: started,
+    } as SubagentDetails,
+  };
+}
+
+// A run's notifications end with its session, like its delivery.
+function uiUntilCancelled(
+  parent: ParentUI | undefined,
+  token: { cancelled: boolean },
+): ParentUI | undefined {
+  return (
+    parent && {
+      notify: (message, type) => {
+        if (!token.cancelled) {
+          parent.notify(message, type);
+        }
+      },
+    }
+  );
+}
+
+/** Waits for the runs, reporting their progress, and returns their results. */
+async function runInForeground(
+  { mode, plans, runs, timeouts, context }: Launch,
+  { registry, limiter }: ToolServices,
+  onUpdate: ((result: ToolResult) => void) | undefined,
+): Promise<ToolResult> {
+  const update = () => {
+    registry.changed();
+    onUpdate?.({
+      content: [
+        {
+          type: "text",
+          text: mode === "parallel" ? `Running ${plans.length} subagents` : "Running subagent",
+        },
+      ],
+      details: { mode, results: runs.map((run) => run.result) },
+    });
+  };
+  const results = await Promise.all(
+    plans.map((plan, index) =>
+      runOne(plan, runs[index], limiter, context, {
+        timeoutMs: timeouts[index],
+        onUpdate: update,
+      }),
+    ),
+  );
+  const details: SubagentDetails = { mode, results };
+  return {
+    content: [{ type: "text" as const, text: combinedText(details) }],
+    details,
+  };
+}
+
+function renderCall(
+  args: {
+    agent?: string;
+    task?: string;
+    tasks?: TaskRequest[];
+    session?: string;
+  },
+  theme: {
+    bold: (text: string) => string;
+    fg: (color: "toolTitle" | "accent" | "dim", text: string) => string;
+  },
+) {
+  if (args.tasks?.length) {
+    return new Text(
+      `${theme.fg("toolTitle", theme.bold("subagent"))} ${theme.fg("accent", "parallel")} ${theme.fg("dim", `(${args.tasks.length} tasks)`)}`,
+      0,
+      0,
+    );
+  }
+  const agent = args.agent ?? (args.session ? sessionAgent(args.session) : undefined);
+  const resume = args.session ? ` ${theme.fg("dim", `(continues ${args.session})`)}` : "";
+  return new Text(
+    `${theme.fg("toolTitle", theme.bold("subagent"))} ${theme.fg("accent", agent ?? "")}${resume}`,
+    0,
+    0,
+  );
 }

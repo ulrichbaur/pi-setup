@@ -83,32 +83,57 @@ export function savedRuns(entries: readonly unknown[]): SubagentRun[] {
       message.role === "toolResult" &&
       message.toolName === SUBAGENT_TOOL
     ) {
-      const background = isRecord(message.details) && message.details.background === true;
-      for (const result of validResults(message.details)) {
-        const id = result.runId;
-        const run = {
-          ...finishedRun({ ...result }),
-          undelivered: background && Boolean(id),
-        };
-        runs.push(run);
-        if (background && id) {
-          undelivered.set(id, run);
-        }
-      }
+      addLaunches(runs, undelivered, message.details);
     } else if (entry.type === "custom_message" && entry.customType === RESULT_MESSAGE_TYPE) {
-      for (const result of validResults(entry.details)) {
-        const id = result.runId;
-        const placeholder = id ? undelivered.get(id) : undefined;
-        if (id && placeholder) {
-          runs.splice(runs.indexOf(placeholder), 1);
-          undelivered.delete(id);
-        }
-        runs.push(finishedRun(result));
-      }
+      addDeliveries(runs, undelivered, entry.details);
     }
   }
-  // A run read back from a saved session cannot still run in this process.
-  // That covers launches whose result never arrived, with or without a run ID.
+  markInterrupted(runs);
+  return runs;
+}
+
+/** Adds the runs of a subagent tool result. */
+function addLaunches(
+  runs: SubagentRun[],
+  undelivered: Map<string, SubagentRun>,
+  details: unknown,
+): void {
+  const background = isRecord(details) && details.background === true;
+  for (const result of validResults(details)) {
+    const id = result.runId;
+    const run = {
+      ...finishedRun({ ...result }),
+      undelivered: background && Boolean(id),
+    };
+    runs.push(run);
+    if (background && id) {
+      undelivered.set(id, run);
+    }
+  }
+}
+
+/** Adds delivered results, each in place of its launch's placeholder. */
+function addDeliveries(
+  runs: SubagentRun[],
+  undelivered: Map<string, SubagentRun>,
+  details: unknown,
+): void {
+  for (const result of validResults(details)) {
+    const id = result.runId;
+    const placeholder = id ? undelivered.get(id) : undefined;
+    if (id && placeholder) {
+      runs.splice(runs.indexOf(placeholder), 1);
+      undelivered.delete(id);
+    }
+    runs.push(finishedRun(result));
+  }
+}
+
+/**
+ * A run read back from a saved session cannot still run in this process.
+ * That covers launches whose result never arrived, with or without a run ID.
+ */
+function markInterrupted(runs: readonly SubagentRun[]): void {
   for (const run of runs) {
     if (!isActive(run)) {
       continue;
@@ -119,5 +144,4 @@ export function savedRuns(entries: readonly unknown[]): SubagentRun[] {
       error: "Interrupted when its session closed",
     };
   }
-  return runs;
 }
