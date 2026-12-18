@@ -19,40 +19,50 @@ const invocation = {
   },
 };
 
+/**
+ * Writes the sessions the scan test reads: a fork of `z-original.jsonl`, the
+ * original, unrelated, empty and legacy sessions, and three malformed files.
+ * Returns the original session's path and contents.
+ */
+async function writeScanSessions(directory: string): Promise<{ path: string; raw: string }> {
+  const originalPath = join(directory, "z-original.jsonl");
+  const save = async (
+    name: string,
+    id: string,
+    cwd: string,
+    entries: unknown[],
+    parentSession?: string,
+  ) => {
+    const path = join(directory, name);
+    const raw = [
+      JSON.stringify({ type: "session", id, cwd, parentSession }),
+      ...entries.map((entry) => JSON.stringify(entry)),
+    ].join("\n");
+    await writeFile(path, raw);
+    return { path, raw };
+  };
+  await save(
+    "a-fork.jsonl",
+    "fork",
+    "/other",
+    [invocation, { ...invocation, id: "new", timestamp: "2026-01-03T00:00:00Z" }],
+    originalPath,
+  );
+  const original = await save("z-original.jsonl", "origin", "/original", [invocation]);
+  // Unrelated short IDs do not establish inheritance.
+  await save("unrelated.jsonl", "unrelated", "/unrelated", [invocation]);
+  await save("empty.jsonl", "empty", "/empty", []);
+  await save("legacy.jsonl", "legacy", "/legacy", [{ ...invocation, id: undefined }]);
+  await writeFile(join(directory, "bad-header.jsonl"), "not json\n");
+  await writeFile(join(directory, "bad-tail.jsonl"), `${JSON.stringify({ type: "session" })}\n{`);
+  await writeFile(join(directory, "wrong-header.jsonl"), "{}\n");
+  return original;
+}
+
 test("scans all files, reports malformed files and deduplicates native fork inheritance", async () => {
   const directory = await mkdtemp(join(tmpdir(), "skill-scan-"));
   try {
-    const originalPath = join(directory, "z-original.jsonl");
-    const save = async (
-      name: string,
-      id: string,
-      cwd: string,
-      entries: unknown[],
-      parentSession?: string,
-    ) => {
-      const path = join(directory, name);
-      const raw = [
-        JSON.stringify({ type: "session", id, cwd, parentSession }),
-        ...entries.map((entry) => JSON.stringify(entry)),
-      ].join("\n");
-      await writeFile(path, raw);
-      return { path, raw };
-    };
-    await save(
-      "a-fork.jsonl",
-      "fork",
-      "/other",
-      [invocation, { ...invocation, id: "new", timestamp: "2026-01-03T00:00:00Z" }],
-      originalPath,
-    );
-    const original = await save("z-original.jsonl", "origin", "/original", [invocation]);
-    // Unrelated short IDs do not establish inheritance.
-    await save("unrelated.jsonl", "unrelated", "/unrelated", [invocation]);
-    await save("empty.jsonl", "empty", "/empty", []);
-    await save("legacy.jsonl", "legacy", "/legacy", [{ ...invocation, id: undefined }]);
-    await writeFile(join(directory, "bad-header.jsonl"), "not json\n");
-    await writeFile(join(directory, "bad-tail.jsonl"), `${JSON.stringify({ type: "session" })}\n{`);
-    await writeFile(join(directory, "wrong-header.jsonl"), "{}\n");
+    const original = await writeScanSessions(directory);
     const result = await collectSkillUsage(directory);
     const analyzedSessions = 5;
     assert.equal(result.sessionsAnalyzed, analyzedSessions);
@@ -67,7 +77,7 @@ test("scans all files, reports malformed files and deduplicates native fork inhe
     assert.equal(await readFile(original.path, "utf8"), original.raw);
     assert.deepEqual(await collectSkillUsage(directory), result);
     await writeFile(
-      originalPath,
+      original.path,
       `${original.raw}\n${JSON.stringify({ ...invocation, id: "another" })}`,
     );
     const collected = await collectSkillUsage(directory);

@@ -67,6 +67,18 @@
         "max": 5
       }
     ],
-    "max-depth": "error"
+    "max-depth": "error",
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 80
+      }
+    ],
+    "max-statements": [
+      "error",
+      {
+        "max": 25
+      }
+    ]
   }
 }

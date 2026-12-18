@@ -73,10 +73,8 @@ const theme = {
   },
 } as unknown as Theme;
 
-test("computeContextBreakdown categorizes active context and session stats", () => {
-  const reportedTokens = 8500;
-  const branchMessages = 5;
-  const costTolerance = 1e-12;
+/** A session whose context holds a compaction and a custom message. */
+function sessionWithCompaction(reportedTokens: number): ExtensionCommandContext {
   const assistant = entry("message", { message: assistantMessage() });
   const compacted = entry("message", {
     message: {
@@ -114,7 +112,7 @@ test("computeContextBreakdown categorizes active context and session stats", () 
       display: false,
     }),
   ];
-  const context = {
+  return {
     getContextUsage: () => ({
       tokens: reportedTokens,
       contextWindow: CONTEXT_WINDOW_TOKENS,
@@ -127,8 +125,13 @@ test("computeContextBreakdown categorizes active context and session stats", () 
       getBranch: () => [compacted, assistant, ...contextEntries],
     },
   } as unknown as ExtensionCommandContext;
+}
 
-  const breakdown = computeContextBreakdown(context);
+test("computeContextBreakdown categorizes active context and session stats", () => {
+  const reportedTokens = 8500;
+  const branchMessages = 5;
+  const costTolerance = 1e-12;
+  const breakdown = computeContextBreakdown(sessionWithCompaction(reportedTokens));
   assert.ok(breakdown);
   assert.equal(breakdown.totalTokens, reportedTokens);
   assert.equal(breakdown.contextWindow, CONTEXT_WINDOW_TOKENS);

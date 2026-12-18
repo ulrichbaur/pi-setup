@@ -116,6 +116,56 @@ function makeDirs(root: string): { project: string; agent: string } {
   return { project, agent };
 }
 
+type Pi = ReturnType<typeof startPi>;
+
+/** A fake model that opens the form for a user message and again after the first answer. */
+async function startFormModel() {
+  const seen: { toolResults: string[]; systemPrompt: string } = {
+    toolResults: [],
+    systemPrompt: "",
+  };
+  const { server, port } = await startFakeModel((messages) => {
+    seen.systemPrompt = text(messages[0]?.content);
+    const last = messages.at(-1);
+    if (last?.role === "user") {
+      return { tool: "ask_user", args: FORM };
+    }
+    if (last?.role === "tool") {
+      seen.toolResults.push(text(last.content));
+      if (seen.toolResults.length === 1) {
+        return { tool: "ask_user", args: FORM };
+      }
+      return { text: "Continuing in chat" };
+    }
+    return { text: "Unexpected model call" };
+  });
+  return { server, port, seen };
+}
+
+/** Sends the prompt, answers both questions, completes a file mention in a comment, and submits. */
+async function answerForm(pi: Pi): Promise<void> {
+  await pi.screen(/fake-model/u);
+  pi.type("Set up the cache");
+  pi.press("Enter");
+  const form = await pi.screen(/Where should the cache live\?/u);
+  assert.match(form, /○ Storage {2}│ {2}○ Scope {2}│ {2}Review/u);
+  assert.match(form, /1\. Memory \(recommended\)/u);
+
+  pi.press("Space", "Enter");
+  await pi.screen(/● Storage[\s\S]*Which commands should use it\?/u);
+  pi.press("Down", "Space", "Down");
+  await pi.screen(/› Comment/u);
+  pi.type("only in CI, see @alp");
+  await pi.screen(/alpha\.ts/u);
+  pi.press("Tab");
+  await pi.screen(/see @alpha\.ts/u);
+  pi.press("Enter");
+  const review = await pi.screen(/› Submit/u);
+  assert.match(review, /Storage: Where should the cache live\?\n\s+Selected: Memory/u);
+  assert.match(review, /Selected: Test\n\s+Comment: only in CI, see @alpha\.ts/u);
+  pi.press("Enter");
+}
+
 test(
   "a form collects answers, and a second form in the same turn is blocked",
   {
@@ -127,53 +177,18 @@ test(
       const { project } = makeDirs(root);
       writeFileSync(join(project, "alpha.ts"), "alpha\n");
 
-      const toolResults: string[] = [];
-      let systemPrompt = "";
-      const { server, port } = await startFakeModel((messages) => {
-        systemPrompt = text(messages[0]?.content);
-        const last = messages.at(-1);
-        if (last?.role === "user") {
-          return { tool: "ask_user", args: FORM };
-        }
-        if (last?.role === "tool") {
-          toolResults.push(text(last.content));
-          if (toolResults.length === 1) {
-            return { tool: "ask_user", args: FORM };
-          }
-          return { text: "Continuing in chat" };
-        }
-        return { text: "Unexpected model call" };
-      });
+      const { server, port, seen } = await startFormModel();
       const pi = startPi(root, port);
 
       try {
-        await pi.screen(/fake-model/u);
-        pi.type("Set up the cache");
-        pi.press("Enter");
-        const form = await pi.screen(/Where should the cache live\?/u);
-        assert.match(form, /○ Storage {2}│ {2}○ Scope {2}│ {2}Review/u);
-        assert.match(form, /1\. Memory \(recommended\)/u);
-
-        pi.press("Space", "Enter");
-        await pi.screen(/● Storage[\s\S]*Which commands should use it\?/u);
-        pi.press("Down", "Space", "Down");
-        await pi.screen(/› Comment/u);
-        pi.type("only in CI, see @alp");
-        await pi.screen(/alpha\.ts/u);
-        pi.press("Tab");
-        await pi.screen(/see @alpha\.ts/u);
-        pi.press("Enter");
-        const review = await pi.screen(/› Submit/u);
-        assert.match(review, /Storage: Where should the cache live\?\n\s+Selected: Memory/u);
-        assert.match(review, /Selected: Test\n\s+Comment: only in CI, see @alpha\.ts/u);
-        pi.press("Enter");
+        await answerForm(pi);
 
         const done = await pi.screen(/Continuing in chat/u);
         assert.match(done, /Storage: Memory/u);
         assert.match(done, /No form shown\. A form already opened/u);
-        assert.equal(toolResults.length, 2);
+        assert.equal(seen.toolResults.length, 2);
         assert.equal(
-          toolResults[0],
+          seen.toolResults[0],
           [
             "1. Storage: Where should the cache live?",
             "   Selected: Memory",
@@ -183,8 +198,8 @@ test(
             "Respond to the user's comments in chat.",
           ].join("\n"),
         );
-        assert.match(toolResults[1], /^No form shown\./u);
-        assert.match(systemPrompt, /Talk in chat by default\./u);
+        assert.match(seen.toolResults[1], /^No form shown\./u);
+        assert.match(seen.systemPrompt, /Talk in chat by default\./u);
       } finally {
         pi.stop();
         server.close();

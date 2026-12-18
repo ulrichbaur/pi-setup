@@ -47,77 +47,51 @@ if (!MODES.includes(mode)) {
 const seen: string[] = [];
 const send = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
-const splitter = createLineSplitter((line) => {
-  const record = JSON.parse(line);
-  seen.push(record.type);
-  if (record.type === "extension_ui_response") {
-    send({ type: "ui_answer", response: record });
-    send({ type: "agent_settled" });
-    return;
-  }
-  if (record.type === "abort") {
-    if (mode.startsWith("partial")) {
-      // An extension reports, and the cut-off message carries its cost.
-      send({
-        type: "extension_ui_request",
-        id: "notify-1",
-        method: "notify",
-        message: "stopping",
-        notifyType: process.env.FAKE_PI_NOTIFY_TYPE ?? "info",
-      });
-      send({
-        type: "message_end",
-        message: {
-          role: "assistant",
-          content: [{ type: "text", text: STREAMED }],
-          stopReason: "aborted",
-          usage: { cost: { total: 0.01 } },
-        },
-      });
-    }
-    send({ id: record.id, type: "response", command: "abort", success: true });
-    send({ type: "agent_settled" });
-    return;
-  }
-  if (record.type !== "prompt") {
-    return;
-  }
-  if (mode === "crash") {
-    process.stderr.write("boom\n");
-    process.exit(CRASH_EXIT_CODE);
-  }
+// An extension reports, and the cut-off message carries its cost.
+function sendPartialAbort(): void {
   send({
-    id: record.id,
-    type: "response",
-    command: "prompt",
-    success: true,
-    data: { disposition: "started" },
+    type: "extension_ui_request",
+    id: "notify-1",
+    method: "notify",
+    message: "stopping",
+    notifyType: process.env.FAKE_PI_NOTIFY_TYPE ?? "info",
   });
-  if (mode === "hang") {
-    return;
-  }
-  if (mode === "exit-mid-run") {
-    // Exit only once the accepted prompt has reached the parent.
-    process.stderr.write("boom\n");
-    process.stdout.write("", () => process.exit(CRASH_EXIT_CODE));
-    return;
-  }
+  send({
+    type: "message_end",
+    message: {
+      role: "assistant",
+      content: [{ type: "text", text: STREAMED }],
+      stopReason: "aborted",
+      usage: { cost: { total: 0.01 } },
+    },
+  });
+}
+
+function handleAbort(id: unknown): void {
   if (mode.startsWith("partial")) {
-    if (mode === "partial-after-message") {
-      send({
-        type: "message_end",
-        message: { role: "assistant", content: "first finding" },
-      });
-    }
-    send({ type: "message_start", message: { role: "assistant" } });
-    for (const update of [{ type: "text_start" }, { type: "text_delta", delta: STREAMED }]) {
-      send({
-        type: "message_update",
-        assistantMessageEvent: { ...update, contentIndex: 0 },
-      });
-    }
-    return;
+    sendPartialAbort();
   }
+  send({ id, type: "response", command: "abort", success: true });
+  send({ type: "agent_settled" });
+}
+
+function streamPartial(): void {
+  if (mode === "partial-after-message") {
+    send({
+      type: "message_end",
+      message: { role: "assistant", content: "first finding" },
+    });
+  }
+  send({ type: "message_start", message: { role: "assistant" } });
+  for (const update of [{ type: "text_start" }, { type: "text_delta", delta: STREAMED }]) {
+    send({
+      type: "message_update",
+      assistantMessageEvent: { ...update, contentIndex: 0 },
+    });
+  }
+}
+
+function finishPrompt(): void {
   send({
     type: "message_end",
     message: {
@@ -134,6 +108,51 @@ const splitter = createLineSplitter((line) => {
     method: "confirm",
     title: "Allow?",
   });
+}
+
+function handlePrompt(id: unknown): void {
+  if (mode === "crash") {
+    process.stderr.write("boom\n");
+    process.exit(CRASH_EXIT_CODE);
+  }
+  send({
+    id,
+    type: "response",
+    command: "prompt",
+    success: true,
+    data: { disposition: "started" },
+  });
+  if (mode === "hang") {
+    return;
+  }
+  if (mode === "exit-mid-run") {
+    // Exit only once the accepted prompt has reached the parent.
+    process.stderr.write("boom\n");
+    process.stdout.write("", () => process.exit(CRASH_EXIT_CODE));
+    return;
+  }
+  if (mode.startsWith("partial")) {
+    streamPartial();
+    return;
+  }
+  finishPrompt();
+}
+
+const splitter = createLineSplitter((line) => {
+  const record = JSON.parse(line);
+  seen.push(record.type);
+  if (record.type === "extension_ui_response") {
+    send({ type: "ui_answer", response: record });
+    send({ type: "agent_settled" });
+    return;
+  }
+  if (record.type === "abort") {
+    handleAbort(record.id);
+    return;
+  }
+  if (record.type === "prompt") {
+    handlePrompt(record.id);
+  }
 });
 
 process.stdin.on("data", (chunk: Buffer) => splitter.write(chunk));

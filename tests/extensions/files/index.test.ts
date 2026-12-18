@@ -26,6 +26,37 @@ function gitOutput(command: string, root: string, listing: string): string {
   return "";
 }
 
+/** A fakePi whose Git reports `directory` as the repository root and lists `listed`. */
+function fakeGitPi(directory: string, listed: string[]) {
+  return fakePi({
+    async exec(_tool: string, args: string[]) {
+      const stdout = gitOutput(args[0], directory, listed.map((file) => `${file}\0`).join(""));
+      return { code: 0, stdout, stderr: "", killed: false, truncated: false };
+    },
+  });
+}
+
+/** A theme that leaves text unstyled. */
+const plainTheme = { fg: (_: string, text: string) => text, bold: (text: string) => text };
+
+/** The key the picker test sends for each picker action. */
+const PICKER_KEYS: Record<string, string> = {
+  "tui.select.down": "down",
+  "tui.select.confirm": "enter",
+  "tui.select.cancel": "esc",
+  "tui.input.tab": "tab",
+};
+
+/** Builds the picker with keybindings that match `PICKER_KEYS`. */
+function buildPicker(build: Build, done: (value: unknown) => void) {
+  return build(
+    { requestRender() {} },
+    plainTheme,
+    { matches: (data: string, action: string) => PICKER_KEYS[action] === data },
+    done,
+  );
+}
+
 test("files registers /files and alt+o", () => {
   const pi = fakePi();
   files(pi.api);
@@ -38,17 +69,7 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
   await withTempDir("files-picker-", async (directory) => {
     await writeFile(join(directory, "alpha.ts"), "alpha");
     await writeFile(join(directory, "beta.ts"), "beta");
-    const pi = fakePi({
-      async exec(_tool: string, args: string[]) {
-        return {
-          code: 0,
-          stdout: gitOutput(args[0], directory, "alpha.ts\0beta.ts\0"),
-          stderr: "",
-          killed: false,
-          truncated: false,
-        };
-      },
-    });
+    const pi = fakeGitPi(directory, ["alpha.ts", "beta.ts"]);
     files(pi.api);
     const shortcut = pi.shortcuts.get("alt+o") ?? assert.fail("alt+o was not registered");
     const original = "  Existing @alpha.ts draft\nwith exact whitespace\t";
@@ -80,23 +101,7 @@ test("confirmation appends once to the exact existing draft; cancel and reopen l
         custom: (build: Build) =>
           new Promise((resolve) => {
             opens += 1;
-            const component = build(
-              { requestRender() {} },
-              {
-                fg: (_: string, value: string) => value,
-                bold: (value: string) => value,
-              },
-              {
-                matches: (data: string, action: string) =>
-                  ({
-                    "tui.select.down": "down",
-                    "tui.select.confirm": "enter",
-                    "tui.select.cancel": "esc",
-                    "tui.input.tab": "tab",
-                  })[action] === data,
-              },
-              resolve,
-            );
+            const component = buildPicker(build, resolve);
             assert.match(component.render(SCREEN_WIDTH).join("\n"), /0 selected/u);
             component.handleInput("tab");
             component.handleInput("down");
@@ -150,12 +155,7 @@ test("a failed file discovery is shown as an error", async () => {
  * the given mode and draft. The picker, if it opens, confirms its first file.
  */
 async function runFiles(directory: string, listed: string[], { mode = "tui", draft = "" } = {}) {
-  const pi = fakePi({
-    async exec(_tool: string, args: string[]) {
-      const stdout = gitOutput(args[0], directory, listed.map((file) => `${file}\0`).join(""));
-      return { code: 0, stdout, stderr: "", killed: false, truncated: false };
-    },
-  });
+  const pi = fakeGitPi(directory, listed);
   files(pi.api);
   const notices: [string, string][] = [];
   let editor = draft;
@@ -172,7 +172,7 @@ async function runFiles(directory: string, listed: string[], { mode = "tui", dra
         new Promise((resolve) => {
           const picker = build(
             { requestRender() {} },
-            { fg: (_: string, text: string) => text, bold: (t: string) => t },
+            plainTheme,
             {
               matches: (data: string, action: string) =>
                 action === "tui.select.confirm" && data === "\r",

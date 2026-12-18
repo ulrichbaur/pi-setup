@@ -170,12 +170,18 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
   t.after(() => (globalThis.fetch = originalFetch));
   const adapter = createOpenCodeGoQuotaAdapter();
   const ctx = contextWithKey("secret");
+  /** Asks the adapter for the quota while fetch answers with `respond`. */
+  const quotaWhen = (respond: typeof fetch) => {
+    globalThis.fetch = respond;
+    return adapter.getQuota(ctx);
+  };
+  const rejectsWhen = (respond: typeof fetch, message: string) =>
+    assert.rejects(quotaWhen(respond), { message });
 
-  globalThis.fetch = async () => json({ type: "error" }, HTTP_UNAUTHORIZED);
-  const rejected = await adapter.getQuota(ctx);
+  const rejected = await quotaWhen(async () => json({ type: "error" }, HTTP_UNAUTHORIZED));
   assert.equal(rejected?.error, "opencode-go: API key rejected or expired");
 
-  globalThis.fetch = async () =>
+  const required = await quotaWhen(async () =>
     json(
       {
         type: "error",
@@ -185,53 +191,49 @@ test("OpenCode Go adapter reports each failure clearly", async (t) => {
         },
       },
       HTTP_FORBIDDEN,
-    );
-  const required = await adapter.getQuota(ctx);
+    ),
+  );
   assert.equal(required?.error, "opencode-go: OpenCode Go subscription required");
 
-  globalThis.fetch = async () =>
-    json({ type: "error", error: { type: "SomethingNew" } }, HTTP_FORBIDDEN);
-  const denied = await adapter.getQuota(ctx);
+  const denied = await quotaWhen(async () =>
+    json({ type: "error", error: { type: "SomethingNew" } }, HTTP_FORBIDDEN),
+  );
   assert.equal(denied?.error, "opencode-go: access denied (SomethingNew)");
 
-  globalThis.fetch = async () =>
-    new Response("<html>blocked</html>", {
-      status: HTTP_FORBIDDEN,
-      headers: { "content-type": "text/html" },
-    });
-  await assert.rejects(adapter.getQuota(ctx), {
-    message: "OpenCode Go usage error 403",
-  });
+  await rejectsWhen(
+    async () =>
+      new Response("<html>blocked</html>", {
+        status: HTTP_FORBIDDEN,
+        headers: { "content-type": "text/html" },
+      }),
+    "OpenCode Go usage error 403",
+  );
 
-  globalThis.fetch = async () => new Response("", { status: HTTP_NOT_FOUND });
-  await assert.rejects(adapter.getQuota(ctx), {
-    message: "OpenCode Go usage error 404",
-  });
+  await rejectsWhen(
+    async () => new Response("", { status: HTTP_NOT_FOUND }),
+    "OpenCode Go usage error 404",
+  );
 
-  globalThis.fetch = async () =>
-    new Response("<html>login</html>", {
-      headers: { "content-type": "text/html; charset=utf-8" },
-    });
-  await assert.rejects(adapter.getQuota(ctx), {
-    message: "OpenCode Go returned an unexpected response (text/html; charset=utf-8)",
-  });
+  await rejectsWhen(
+    async () =>
+      new Response("<html>login</html>", {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      }),
+    "OpenCode Go returned an unexpected response (text/html; charset=utf-8)",
+  );
 
-  globalThis.fetch = async () =>
-    new Response('{"usage": <html>', {
-      headers: { "content-type": "application/json" },
-    });
-  await assert.rejects(adapter.getQuota(ctx), {
-    message: "OpenCode Go returned invalid JSON",
-  });
+  await rejectsWhen(
+    async () =>
+      new Response('{"usage": <html>', {
+        headers: { "content-type": "application/json" },
+      }),
+    "OpenCode Go returned invalid JSON",
+  );
 
-  globalThis.fetch = async () => json({ usage: {} });
-  const empty = await adapter.getQuota(ctx);
+  const empty = await quotaWhen(async () => json({ usage: {} }));
   assert.equal(empty?.error, "opencode-go: no usage meters (no active plan, or the API changed)");
 
-  globalThis.fetch = async () => {
+  await rejectsWhen(async () => {
     throw new TypeError("fetch failed");
-  };
-  await assert.rejects(adapter.getQuota(ctx), {
-    message: "OpenCode Go quota fetch failed: fetch failed",
-  });
+  }, "OpenCode Go quota fetch failed: fetch failed");
 });

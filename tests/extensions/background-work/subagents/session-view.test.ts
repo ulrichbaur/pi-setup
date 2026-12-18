@@ -105,6 +105,56 @@ function continuous(text: string) {
   assert.ok(text.indexOf("Parent answer: blue") < text.indexOf("Newest response"));
 }
 
+type Fixture = ReturnType<typeof createFixture>;
+
+// The resumed run reports the parent's answer and streams its newest response.
+function resumeWithLiveEvents(registry: RunRegistry, fixture: Fixture): void {
+  registry.add(fixture.resumed);
+  const live = fixture.resumed.result.live ?? assert.fail("no live transcript");
+  live.messages.push(fixture.answer);
+  live.streaming = fixture.newest;
+  // The file already holds messages the live events also report.
+  fixture.save([...fixture.earlier, fixture.answer, fixture.newest]);
+}
+
+function assertLiveEventsOnly(running: string): void {
+  assert.match(running, /Parent answer: blue/u);
+  assert.equal(running.match(/Newest response/gu)?.length, 1);
+  assert.doesNotMatch(running, /Original task/u);
+}
+
+function finishResumed(fixture: Fixture): void {
+  fixture.resumed.result.live = undefined;
+  fixture.resumed.result.progress.status = "completed";
+}
+
+// Saved results of both runs restore as one session row with the whole transcript.
+function assertSavedRunsShowOneSession(fixture: Fixture): void {
+  const entries = [fixture.first, fixture.resumed].map((run) => ({
+    type: "message",
+    message: {
+      role: "toolResult",
+      toolName: "subagent",
+      details: { results: [run.result] },
+    },
+  }));
+  const restored = sessionRows(savedRuns(entries).toReversed());
+  assert.equal(restored.length, 1);
+  const sessionCost = 0.05;
+  assert.equal(restored[0].result.usage.cost, sessionCost);
+  continuous(
+    (transcriptView(restored[0].result, display) ?? assert.fail("no transcript view"))
+      .render(WIDTH)
+      .join("\n"),
+  );
+  // An expanded result of either run shows the whole session too.
+  continuous(
+    (transcriptView(fixture.first.result, display) ?? assert.fail("no transcript view"))
+      .render(WIDTH)
+      .join("\n"),
+  );
+}
+
 test("a continued session stays one row, live while running and whole once finished", () => {
   const fixture = createFixture();
   try {
@@ -114,22 +164,13 @@ test("a continued session stays one row, live while running and whole once finis
     const screen = () => overlay.render(WIDTH).join("\n");
     screen();
     overlay.handleInput("\r");
-    registry.add(fixture.resumed);
-    const live = fixture.resumed.result.live ?? assert.fail("no live transcript");
-    live.messages.push(fixture.answer);
-    live.streaming = fixture.newest;
-    // The file already holds messages the live events also report.
-    fixture.save([...fixture.earlier, fixture.answer, fixture.newest]);
+    resumeWithLiveEvents(registry, fixture);
     // While running, the transcript is the run's live events only.
-    const running = screen();
-    assert.match(running, /Parent answer: blue/u);
-    assert.equal(running.match(/Newest response/gu)?.length, 1);
-    assert.doesNotMatch(running, /Original task/u);
+    assertLiveEventsOnly(screen());
     overlay.handleInput("x");
     assert.equal(fixture.resumed.stop.signal.aborted, true);
     assert.equal(fixture.first.stop.signal.aborted, false);
-    fixture.resumed.result.live = undefined;
-    fixture.resumed.result.progress.status = "completed";
+    finishResumed(fixture);
     // Once finished, the transcript is the whole session file.
     continuous(screen());
     // The pane's header sums the session's runs.
@@ -140,29 +181,7 @@ test("a continued session stays one row, live while running and whole once finis
     assert.equal(screen().match(/agent {2}scout-12345678/gu)?.length, 1);
     assert.doesNotMatch(screen(), /asks the parent/u);
     assert.equal(registry.list().length, 2);
-    const entries = [fixture.first, fixture.resumed].map((run) => ({
-      type: "message",
-      message: {
-        role: "toolResult",
-        toolName: "subagent",
-        details: { results: [run.result] },
-      },
-    }));
-    const restored = sessionRows(savedRuns(entries).toReversed());
-    assert.equal(restored.length, 1);
-    const sessionCost = 0.05;
-    assert.equal(restored[0].result.usage.cost, sessionCost);
-    continuous(
-      (transcriptView(restored[0].result, display) ?? assert.fail("no transcript view"))
-        .render(WIDTH)
-        .join("\n"),
-    );
-    // An expanded result of either run shows the whole session too.
-    continuous(
-      (transcriptView(fixture.first.result, display) ?? assert.fail("no transcript view"))
-        .render(WIDTH)
-        .join("\n"),
-    );
+    assertSavedRunsShowOneSession(fixture);
   } finally {
     rmSync(fixture.directory, { recursive: true, force: true });
   }

@@ -21,92 +21,100 @@ const busyChild = Promise.withResolvers<Reply>();
 const busyParent = Promise.withResolvers<Reply>();
 const busyParentStreaming = Promise.withResolvers<void>();
 
-// The parent sees SCENARIO prompts; the child uses the built-in scout role.
-const script: Script = (messages) => {
-  const system = text(messages.find((m) => m.role === "system")?.content);
-  const users = messages.filter((m) => m.role === "user").map((m) => text(m.content));
-  const last = messages.at(-1);
-  const lastText = text(last?.content);
+type Messages = Parameters<Script>[0];
 
-  if (system.includes("You are a scout")) {
-    const task = users[0] ?? "";
-    if (task.includes("TASK busy")) {
-      return busyChild.promise;
-    }
-    if (task.includes("TASK wait")) {
-      return { tool: "ls", args: { path: "." } };
-    }
-    if (task.includes("TASK ask")) {
-      // A resumed session ends with the parent's answer.
-      return users.slice(1).some((user) => user.includes("blue"))
-        ? { text: "Scout chose blue" }
-        : { tool: "ask_parent", args: { question: "Which color?" } };
-    }
-    if (last?.role === "tool") {
-      return { text: "Scout found the files" };
-    }
+/** The scout child replies by its task. */
+function scoutReply(users: string[], lastRole: string | undefined): Reply | Promise<Reply> {
+  const task = users[0] ?? "";
+  if (task.includes("TASK busy")) {
+    return busyChild.promise;
+  }
+  if (task.includes("TASK wait")) {
     return { tool: "ls", args: { path: "." } };
   }
+  if (task.includes("TASK ask")) {
+    // A resumed session ends with the parent's answer.
+    return users.slice(1).some((user) => user.includes("blue"))
+      ? { text: "Scout chose blue" }
+      : { tool: "ask_parent", args: { question: "Which color?" } };
+  }
+  if (lastRole === "tool") {
+    return { text: "Scout found the files" };
+  }
+  return { tool: "ls", args: { path: "." } };
+}
 
-  const scenario = users.toReversed().find((user) => user.includes("SCENARIO"));
-  if (scenario?.includes("resumed")) {
-    const told = messages.some((message) =>
-      text(message.content).includes("Background subagent interrupted"),
+function resumedReply(messages: Messages): Reply {
+  const told = messages.some((message) =>
+    text(message.content).includes("Background subagent interrupted"),
+  );
+  return {
+    text: told ? "Parent knows about the interrupted run" : "Parent missed the interruption",
+  };
+}
+
+/** The busy parent starts its child, then holds its next reply until the test releases it. */
+function busyReply(
+  messages: Messages,
+  lastRole: string | undefined,
+  lastText: string,
+): Reply | Promise<Reply> {
+  if (lastText.includes("Background subagent result")) {
+    const readFinished = messages.some(
+      (message) => message.role === "tool" && text(message.content).includes("a file to list"),
     );
     return {
-      text: told ? "Parent knows about the interrupted run" : "Parent missed the interruption",
+      text: readFinished ? "Parent got the result after read" : "Parent lost read",
     };
   }
-  if (scenario?.includes("busy")) {
-    if (lastText.includes("Background subagent result")) {
-      const readFinished = messages.some(
-        (message) => message.role === "tool" && text(message.content).includes("a file to list"),
-      );
-      return {
-        text: readFinished ? "Parent got the result after read" : "Parent lost read",
-      };
-    }
-    if (last?.role !== "tool") {
-      return {
-        tool: "subagent",
-        args: { agent: "scout", task: "TASK busy" },
-      };
-    }
-    if (!lastText.includes("Started in the background:")) {
-      return { text: "Parent missed steering" };
-    }
-    busyParentStreaming.resolve();
-    return busyParent.promise;
-  }
-  if (lastText.includes("Background subagent result")) {
-    // A question arrives with the result; the parent answers by continuing.
-    const asked = /The subagent asks: .*\n.*session (scout-[0-9a-f]{8})/u.exec(lastText);
-    if (asked) {
-      return { tool: "subagent", args: { session: asked[1], task: "blue" } };
-    }
-    // A user stop must not start a turn, so this reply marks a bug.
-    if (scenario?.includes("live")) {
-      return { text: "Parent reacted to the stop" };
-    }
-    if (scenario?.includes("ask")) {
-      return { text: "Parent done asking" };
-    }
-    return { text: "Parent got the result" };
-  }
-  if (last?.role === "tool") {
-    if (scenario?.includes("live")) {
-      return { text: "Parent waits for live run" };
-    }
-    if (scenario?.includes("interrupt")) {
-      return { text: "Parent waits for the run to be interrupted" };
-    }
-    if (scenario?.includes("background")) {
-      return { text: "Parent waits" };
-    }
+  if (lastRole !== "tool") {
     return {
-      text: scenario?.includes("ask") ? "Parent waits for the answer" : "Parent done",
+      tool: "subagent",
+      args: { agent: "scout", task: "TASK busy" },
     };
   }
+  if (!lastText.includes("Started in the background:")) {
+    return { text: "Parent missed steering" };
+  }
+  busyParentStreaming.resolve();
+  return busyParent.promise;
+}
+
+/** The parent's reply to a background result. */
+function resultReply(lastText: string, scenario: string | undefined): Reply {
+  // A question arrives with the result; the parent answers by continuing.
+  const asked = /The subagent asks: .*\n.*session (scout-[0-9a-f]{8})/u.exec(lastText);
+  if (asked) {
+    return { tool: "subagent", args: { session: asked[1], task: "blue" } };
+  }
+  // A user stop must not start a turn, so this reply marks a bug.
+  if (scenario?.includes("live")) {
+    return { text: "Parent reacted to the stop" };
+  }
+  if (scenario?.includes("ask")) {
+    return { text: "Parent done asking" };
+  }
+  return { text: "Parent got the result" };
+}
+
+/** The parent's reply to its own subagent tool call. */
+function toolResultReply(scenario: string | undefined): Reply {
+  if (scenario?.includes("live")) {
+    return { text: "Parent waits for live run" };
+  }
+  if (scenario?.includes("interrupt")) {
+    return { text: "Parent waits for the run to be interrupted" };
+  }
+  if (scenario?.includes("background")) {
+    return { text: "Parent waits" };
+  }
+  return {
+    text: scenario?.includes("ask") ? "Parent waits for the answer" : "Parent done",
+  };
+}
+
+/** The parent's first reply to a SCENARIO prompt. */
+function startReply(scenario: string | undefined): Reply {
   if (scenario?.includes("foreground")) {
     return { tool: "subagent", args: { agent: "scout", task: "TASK list" } };
   }
@@ -126,6 +134,33 @@ const script: Script = (messages) => {
     };
   }
   return { text: "Nothing to do" };
+}
+
+// The parent sees SCENARIO prompts; the child uses the built-in scout role.
+const script: Script = (messages) => {
+  const system = text(messages.find((m) => m.role === "system")?.content);
+  const users = messages.filter((m) => m.role === "user").map((m) => text(m.content));
+  const last = messages.at(-1);
+  const lastText = text(last?.content);
+
+  if (system.includes("You are a scout")) {
+    return scoutReply(users, last?.role);
+  }
+
+  const scenario = users.toReversed().find((user) => user.includes("SCENARIO"));
+  if (scenario?.includes("resumed")) {
+    return resumedReply(messages);
+  }
+  if (scenario?.includes("busy")) {
+    return busyReply(messages, last?.role, lastText);
+  }
+  if (lastText.includes("Background subagent result")) {
+    return resultReply(lastText, scenario);
+  }
+  if (last?.role === "tool") {
+    return toolResultReply(scenario);
+  }
+  return startReply(scenario);
 };
 
 let root = "";

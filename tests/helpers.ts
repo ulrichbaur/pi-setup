@@ -82,23 +82,37 @@ interface FakePiOptions {
   thinkingLevel?: ReturnType<ExtensionAPI["getThinkingLevel"]>;
 }
 
-/**
- * A stand-in for the ExtensionAPI an extension registers with. It records the
- * registrations, calls them the way Pi does, and records what the extension
- * sends. It supports only the members tests use; any other member throws.
- */
-export function fakePi(options: FakePiOptions = {}) {
-  const tools = new Map<string, ToolDefinition>();
-  const commands = new Map<string, Command>();
-  const shortcuts = new Map<string, Shortcut>();
-  const renderers = new Map<string, Renderer>();
-  const flags = new Map<string, Flag>();
-  const handlers = new Map<string, Handler[]>();
-  const sent: Parameters<ExtensionAPI["sendMessage"]>[] = [];
-  const entries: [customType: string, data: unknown][] = [];
-  let activeTools = options.activeTools ?? [];
+/** What the extension registered and sent, and the active tools it set. */
+interface FakePiRecords {
+  tools: Map<string, ToolDefinition>;
+  commands: Map<string, Command>;
+  shortcuts: Map<string, Shortcut>;
+  renderers: Map<string, Renderer>;
+  flags: Map<string, Flag>;
+  handlers: Map<string, Handler[]>;
+  sent: Parameters<ExtensionAPI["sendMessage"]>[];
+  entries: [customType: string, data: unknown][];
+  activeTools: string[];
+}
 
-  const members: Record<string, unknown> = {
+function emptyRecords(activeTools: string[]): FakePiRecords {
+  return {
+    tools: new Map(),
+    commands: new Map(),
+    shortcuts: new Map(),
+    renderers: new Map(),
+    flags: new Map(),
+    handlers: new Map(),
+    sent: [],
+    entries: [],
+    activeTools,
+  };
+}
+
+/** The ExtensionAPI members fakePi supports, writing into `records`. */
+function supportedMembers(records: FakePiRecords, options: FakePiOptions): Record<string, unknown> {
+  const { tools, commands, shortcuts, renderers, flags, handlers, sent, entries } = records;
+  return {
     registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
     registerCommand: (name: string, command: Command) => commands.set(name, command),
     registerShortcut: (key: string, shortcut: Shortcut) => shortcuts.set(key, shortcut),
@@ -115,9 +129,9 @@ export function fakePi(options: FakePiOptions = {}) {
         );
     },
     events: createEventBus(),
-    getActiveTools: () => [...activeTools],
+    getActiveTools: () => [...records.activeTools],
     setActiveTools(names: string[]) {
-      activeTools = [...names];
+      records.activeTools = [...names];
     },
     sendMessage: (...args: Parameters<ExtensionAPI["sendMessage"]>) => sent.push(args),
     appendEntry: (customType: string, data: unknown) => entries.push([customType, data]),
@@ -125,7 +139,11 @@ export function fakePi(options: FakePiOptions = {}) {
     getThinkingLevel: () => options.thinkingLevel ?? "off",
     ...(options.exec && { exec: options.exec }),
   };
-  const api = new Proxy(members, {
+}
+
+/** An ExtensionAPI that serves `members` and throws for any other member. */
+function guardedApi(members: Record<string, unknown>): ExtensionAPI {
+  return new Proxy(members, {
     get(target, property) {
       // Symbols and `then` are probed by Node and promises, not by extensions.
       if (typeof property === "symbol" || property === "then") {
@@ -137,17 +155,11 @@ export function fakePi(options: FakePiOptions = {}) {
       return target[property];
     },
   }) as unknown as ExtensionAPI;
+}
 
+/** The members that inspect and call the recorded handlers, commands, and tools. */
+function dispatchers({ handlers, commands, tools }: FakePiRecords) {
   return {
-    api,
-    tools,
-    commands,
-    shortcuts,
-    renderers,
-    flags,
-    sent,
-    entries,
-    activeTools: () => [...activeTools],
     /** The events that have at least one handler. */
     subscribed: () => [...handlers].filter(([, list]) => list.length > 0).map(([event]) => event),
     /**
@@ -172,5 +184,27 @@ export function fakePi(options: FakePiOptions = {}) {
       const tool = tools.get(name) ?? assert.fail(`no tool ${name}`);
       return tool.execute("call", params as never, signal, undefined, ctx as never);
     },
+  };
+}
+
+/**
+ * A stand-in for the ExtensionAPI an extension registers with. It records the
+ * registrations, calls them the way Pi does, and records what the extension
+ * sends. It supports only the members tests use; any other member throws.
+ */
+export function fakePi(options: FakePiOptions = {}) {
+  const records = emptyRecords(options.activeTools ?? []);
+  const { tools, commands, shortcuts, renderers, flags, sent, entries } = records;
+  return {
+    api: guardedApi(supportedMembers(records, options)),
+    tools,
+    commands,
+    shortcuts,
+    renderers,
+    flags,
+    sent,
+    entries,
+    activeTools: () => [...records.activeTools],
+    ...dispatchers(records),
   };
 }

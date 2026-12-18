@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { mkdir, readdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -14,13 +14,111 @@ import {
   readJob,
 } from "../../../../extensions/background-work/tasks/runner.ts";
 import { fakePi, waitUntil, withTempDir } from "../../../helpers.ts";
-import { startFakeModel, text } from "../../../tui/fake-model.ts";
+import { type Script, text } from "../../../tui/fake-model.ts";
+import {
+  createPiDirs,
+  type PiDirs,
+  piCli,
+  piEnv,
+  piFlags,
+  withFakeModel,
+  writeFakeModels,
+} from "../real-pi.ts";
 import { record } from "./fake-jobs.ts";
 
-const repo = resolve(import.meta.dirname, "../../../..");
-const piCli = join(repo, "node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
-const extension = join(repo, "extensions/background-work/index.ts");
 const NO_NOTICE_WAIT_MS = 200;
+const PROMPT = "Start the test job";
+const RESUME_PROMPT = "Read the background job log";
+
+// Starts a job on PROMPT and collects the log paths of the jobs it submits;
+// on RESUME_PROMPT, reads the log of the job the session started.
+function jobModel(cwd: string, logPaths: string[]): Script {
+  return (messages) => {
+    const last = messages.at(-1);
+    if (last?.role === "user" && text(last.content) === PROMPT) {
+      return {
+        tool: "task_start",
+        args: {
+          command: String.raw`echo $$ > job.pid; printf 'job output\n'; sleep 30`,
+          label: "Test job",
+        },
+      };
+    }
+    if (last?.role === "tool" && text(last.content).includes("Submitted background job")) {
+      const logPath = text(last.content).match(/^Output log: (.+)$/mu)?.[1];
+      if (logPath) {
+        logPaths.push(logPath);
+      }
+      // Pi exits after this reply, so the reply waits until the job runs.
+      return waitUntil(() => existsSync(join(cwd, "job.pid")), {
+        timeoutMs: 5000,
+        describe: () => "the job to start",
+      }).then(() => ({ text: "Job submitted" }));
+    }
+    if (last?.role === "user" && text(last.content) === RESUME_PROMPT) {
+      const originalResult = messages.find(
+        (message) =>
+          message.role === "tool" && text(message.content).includes("Submitted background job"),
+      );
+      const path = text(originalResult?.content).match(/^Output log: (.+)$/mu)?.[1];
+      return path ? { tool: "read", args: { path } } : { text: "No job in this session" };
+    }
+    return {
+      text: last?.role === "tool" ? text(last.content) : "Unexpected request",
+    };
+  };
+}
+
+// The task tools are offered only where Pi stays open, so Pi runs in
+// RPC mode. Closing stdin after the run makes Pi exit.
+async function runPi(
+  { agentDir, sessions, cwd }: PiDirs,
+  message: string,
+  ...args: string[]
+): Promise<string> {
+  const rpc = spawn(process.execPath, [piCli, ...piFlags(sessions), "--mode", "rpc", ...args], {
+    cwd,
+    env: piEnv(agentDir),
+    timeout: 7000,
+  });
+  let output = "";
+  rpc.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+    output += chunk;
+  });
+  const exited = once(rpc, "exit");
+  rpc.stdin.write(`${JSON.stringify({ type: "prompt", message })}\n`);
+  await waitUntil(() => output.includes('"type":"agent_settled"'));
+  rpc.stdin.end();
+  await exited;
+  return output;
+}
+
+// The only session Pi saved, with its ID.
+async function onlySession(sessions: string): Promise<{ sessionFile: string; sessionId: string }> {
+  const files = await readdir(sessions);
+  assert.equal(files.length, 1);
+  const sessionFile = join(sessions, files[0]);
+  const saved = await readFile(sessionFile, "utf8");
+  const { id: sessionId } = JSON.parse(saved.split("\n")[0]);
+  return { sessionFile, sessionId };
+}
+
+// Waits until the job is recorded as interrupted and its shell has stopped.
+async function waitForInterruptedJob(cwd: string, dir: string): Promise<void> {
+  const shell = Number(await readFile(join(cwd, "job.pid"), "utf8"));
+  const alive = () => {
+    try {
+      process.kill(shell, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  await waitUntil(() => readJob(dir).state === "interrupted" && !alive(), {
+    timeoutMs: 8000,
+    describe: () => `an interrupted job (${readJob(dir).state}, shell alive: ${alive()})`,
+  });
+}
 
 test(
   "a job stops with Pi, ends as interrupted, and keeps its log for a resume",
@@ -30,110 +128,15 @@ test(
   },
   async () => {
     await withTempDir("pi-background-tool-", async (root) => {
-      const agentDir = join(root, "agent");
-      const sessions = join(root, "sessions");
-      const cwd = join(root, "project");
-      await Promise.all([mkdir(agentDir), mkdir(sessions), mkdir(cwd)]);
-
-      const prompt = "Start the test job";
-      const resumePrompt = "Read the background job log";
+      const dirs = await createPiDirs(root);
+      const { agentDir, cwd } = dirs;
       const logPaths: string[] = [];
-      const { server, port } = await startFakeModel((messages) => {
-        const last = messages.at(-1);
-        if (last?.role === "user" && text(last.content) === prompt) {
-          return {
-            tool: "task_start",
-            args: {
-              command: String.raw`echo $$ > job.pid; printf 'job output\n'; sleep 30`,
-              label: "Test job",
-            },
-          };
-        }
-        if (last?.role === "tool" && text(last.content).includes("Submitted background job")) {
-          const logPath = text(last.content).match(/^Output log: (.+)$/mu)?.[1];
-          if (logPath) {
-            logPaths.push(logPath);
-          }
-          // Pi exits after this reply, so the reply waits until the job runs.
-          return waitUntil(() => existsSync(join(cwd, "job.pid")), {
-            timeoutMs: 5000,
-            describe: () => "the job to start",
-          }).then(() => ({ text: "Job submitted" }));
-        }
-        if (last?.role === "user" && text(last.content) === resumePrompt) {
-          const originalResult = messages.find(
-            (message) =>
-              message.role === "tool" && text(message.content).includes("Submitted background job"),
-          );
-          const path = text(originalResult?.content).match(/^Output log: (.+)$/mu)?.[1];
-          return path ? { tool: "read", args: { path } } : { text: "No job in this session" };
-        }
-        return {
-          text: last?.role === "tool" ? text(last.content) : "Unexpected request",
-        };
-      });
-
-      try {
-        await writeFile(
-          join(agentDir, "models.json"),
-          JSON.stringify({
-            providers: {
-              fake: {
-                baseUrl: `http://127.0.0.1:${port}/v1`,
-                api: "openai-completions",
-                apiKey: "fake",
-                models: [{ id: "fake-model", contextWindow: 100_000 }],
-              },
-            },
-          }),
-        );
-        const piArgs = [
-          piCli,
-          "--provider",
-          "fake",
-          "--model",
-          "fake-model",
-          "--no-skills",
-          "--no-extensions",
-          "--extension",
-          extension,
-          "--session-dir",
-          sessions,
-        ];
-        // Pi loads the extension through its own TypeScript loader. Coverage
-        // from that process would corrupt the merged coverage report.
-        const env = {
-          ...process.env,
-          PI_CODING_AGENT_DIR: agentDir,
-          NODE_V8_COVERAGE: undefined,
-        };
-        // The task tools are offered only where Pi stays open, so Pi runs in
-        // RPC mode. Closing stdin after the run makes Pi exit.
-        const runPi = async (message: string, ...args: string[]) => {
-          const rpc = spawn(process.execPath, [...piArgs, "--mode", "rpc", ...args], {
-            cwd,
-            env,
-            timeout: 7000,
-          });
-          let output = "";
-          rpc.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-            output += chunk;
-          });
-          const exited = once(rpc, "exit");
-          rpc.stdin.write(`${JSON.stringify({ type: "prompt", message })}\n`);
-          await waitUntil(() => output.includes('"type":"agent_settled"'));
-          rpc.stdin.end();
-          await exited;
-          return output;
-        };
-        assert.match(await runPi(prompt), /Job submitted/u);
+      await withFakeModel(jobModel(cwd, logPaths), async (port) => {
+        await writeFakeModels(agentDir, port);
+        assert.match(await runPi(dirs, PROMPT), /Job submitted/u);
         const [logPath] = logPaths;
         assert.ok(logPath, "Pi did not return a log path");
-        const files = await readdir(sessions);
-        assert.equal(files.length, 1);
-        const sessionFile = join(sessions, files[0]);
-        const saved = await readFile(sessionFile, "utf8");
-        const { id: sessionId } = JSON.parse(saved.split("\n")[0]);
+        const { sessionFile, sessionId } = await onlySession(dirs.sessions);
         const dir = dirname(logPath);
         const initialJob = readJob(dir);
         assert.equal(dir, jobDir(join(agentDir, "background-tasks"), sessionId, initialJob.id));
@@ -141,24 +144,9 @@ test(
         assert.equal(initialJob.timeoutMs, DEFAULT_TIMEOUT_MS);
         assert.equal(initialJob.label, "Test job");
         // Pi has exited, so the job's worker records the end and stops it.
-        const shell = Number(await readFile(join(cwd, "job.pid"), "utf8"));
-        const alive = () => {
-          try {
-            process.kill(shell, 0);
-            return true;
-          } catch {
-            return false;
-          }
-        };
-        await waitUntil(() => readJob(dir).state === "interrupted" && !alive(), {
-          timeoutMs: 8000,
-          describe: () => `an interrupted job (${readJob(dir).state}, shell alive: ${alive()})`,
-        });
-        assert.match(await runPi(resumePrompt, "--session", sessionFile), /job output/u);
-      } finally {
-        server.closeAllConnections();
-        await new Promise<void>((done) => server.close(() => done()));
-      }
+        await waitForInterruptedJob(cwd, dir);
+        assert.match(await runPi(dirs, RESUME_PROMPT, "--session", sessionFile), /job output/u);
+      });
     });
   },
 );

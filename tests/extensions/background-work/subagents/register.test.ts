@@ -166,6 +166,51 @@ test("malformed own config fails at load with its path and stays unchanged", () 
   }
 });
 
+type Loaded = ReturnType<typeof load>;
+
+// The status tool finds a started run by its run ID and by its session.
+async function assertPeekFindsRun(peek: Loaded["peek"], details: SubagentDetails): Promise<void> {
+  const [{ runId }] = details.results;
+  const byRun = await peek({ runId });
+  const [status] = byRun.details;
+  assert.equal(status.runId, runId);
+  const sessionId = details.results[0].sessionId as string;
+  const bySessionId = await peek({ session: sessionId });
+  const bySession = bySessionId.details;
+  assert.deepEqual(
+    bySession.map((item) => item.runId),
+    [runId],
+  );
+  assert.match(status.status, /^(pending|running)$/u);
+  assert.ok(status.elapsedMs >= 0);
+  await assert.rejects(peek({ runId: "unknown" }), /Unknown background subagent run/u);
+}
+
+function assertStartedRow(details: SubagentDetails): void {
+  const row = renderDetails(details, false, theme, {
+    invalidate: () => {},
+    hideThinking: false,
+  })
+    .render(WIDTH)
+    .map((line) => line.trim());
+  assert.match(row[0], /^⇢ scout scout-[0-9a-f]{8} started in the background$/u);
+  assert.deepEqual(row.slice(1), ["Task: look around", "Follow it with /tasks."]);
+}
+
+function assertResultDelivered(sent: Loaded["sent"], runId: string | undefined): void {
+  const [[message, options]] = sent;
+  assert.deepEqual(options, { triggerTurn: true, deliverAs: "steer" });
+  assert.equal(message.customType, RESULT_MESSAGE_TYPE);
+  assert.equal(message.display, true);
+  assert.ok(
+    String(message.content).startsWith("Background subagent result:\n\nline\u2028same line"),
+  );
+  const details = message.details as SubagentDetails;
+  assert.equal(details.results[0].progress.status, "completed");
+  assert.equal(details.results[0].live, undefined);
+  assert.equal(details.results[0].runId, runId);
+}
+
 test("a background run returns at once and delivers its result later", async () => {
   const { run, sent, arrived, peek } = load();
   const none = await peek();
@@ -180,41 +225,12 @@ test("a background run returns at once and delivers its result later", async () 
   const [{ runId }] = started.details.results;
   assert.ok(runId);
   assert.match(started.content[0].text, new RegExp(runId, "u"));
-  const byRun = await peek({ runId });
-  const [status] = byRun.details;
-  assert.equal(status.runId, runId);
-  const sessionId = started.details.results[0].sessionId as string;
-  const bySessionId = await peek({ session: sessionId });
-  const bySession = bySessionId.details;
-  assert.deepEqual(
-    bySession.map((item) => item.runId),
-    [runId],
-  );
-  assert.match(status.status, /^(pending|running)$/u);
-  assert.ok(status.elapsedMs >= 0);
-  await assert.rejects(peek({ runId: "unknown" }), /Unknown background subagent run/u);
+  await assertPeekFindsRun(peek, started.details);
   assert.equal(sent.length, 0);
-  const row = renderDetails(started.details, false, theme, {
-    invalidate: () => {},
-    hideThinking: false,
-  })
-    .render(WIDTH)
-    .map((line) => line.trim());
-  assert.match(row[0], /^⇢ scout scout-[0-9a-f]{8} started in the background$/u);
-  assert.deepEqual(row.slice(1), ["Task: look around", "Follow it with /tasks."]);
+  assertStartedRow(started.details);
 
   await arrived();
-  const [[message, options]] = sent;
-  assert.deepEqual(options, { triggerTurn: true, deliverAs: "steer" });
-  assert.equal(message.customType, RESULT_MESSAGE_TYPE);
-  assert.equal(message.display, true);
-  assert.ok(
-    String(message.content).startsWith("Background subagent result:\n\nline\u2028same line"),
-  );
-  const details = message.details as SubagentDetails;
-  assert.equal(details.results[0].progress.status, "completed");
-  assert.equal(details.results[0].live, undefined);
-  assert.equal(details.results[0].runId, runId);
+  assertResultDelivered(sent, runId);
   const byRunId = await peek({ runId });
   assert.equal(byRunId.details[0].result, "line same line");
   assert.equal(sent.length, 1);
@@ -831,6 +847,25 @@ test(
   },
 );
 
+// The run that waited in the queue runs, overruns its budget, and times out.
+async function assertQueuedRunTimesOut(
+  peek: Loaded["peek"],
+  sent: Loaded["sent"],
+  runId: string | undefined,
+): Promise<void> {
+  const secondStatus = await peek({ runId });
+  assert.equal(secondStatus.details[0].status, "running");
+  // The budget sends a notice; twice the budget stops the run.
+  const expectedMessages = 3;
+  await waitUntil(() => sent.length === expectedMessages);
+  assert.equal(sent[1][0].customType, OVERRUN_MESSAGE_TYPE);
+  const secondFinal = await peek({ runId });
+  const [final] = secondFinal.details;
+  assert.equal(final.status, "timed_out");
+  assert.match(final.error ?? "", /80 ms runtime limit/u);
+  assert.match(String(sent[2][0].content), /Timed out/u);
+}
+
 test(
   "parallel background runs notify independently and get a full runtime after queuing",
   {
@@ -879,17 +914,7 @@ test(
       await arrived();
       const [[delivered]] = sent;
       assert.equal((delivered.details as SubagentDetails).results[0].runId, first.runId);
-      const secondStatus = await peek({ runId: second.runId });
-      assert.equal(secondStatus.details[0].status, "running");
-      // The budget sends a notice; twice the budget stops the run.
-      const expectedMessages = 3;
-      await waitUntil(() => sent.length === expectedMessages);
-      assert.equal(sent[1][0].customType, OVERRUN_MESSAGE_TYPE);
-      const secondFinal = await peek({ runId: second.runId });
-      const [final] = secondFinal.details;
-      assert.equal(final.status, "timed_out");
-      assert.match(final.error ?? "", /80 ms runtime limit/u);
-      assert.match(String(sent[2][0].content), /Timed out/u);
+      await assertQueuedRunTimesOut(peek, sent, second.runId);
       assert.equal(footer.at(-1), undefined);
     } finally {
       await emit("session_shutdown", undefined, {});
