@@ -75,6 +75,13 @@ interface TaskDetailOptions {
   displayId: (id: string) => string;
 }
 
+interface MotionKeys {
+  up: boolean;
+  down: boolean;
+  pageUp: boolean;
+  pageDown: boolean;
+}
+
 /** A job's status, command, and log, with search and stop. */
 export class TaskDetail implements DetailPane {
   private row: TaskRow;
@@ -237,76 +244,108 @@ export class TaskDetail implements DetailPane {
 
   handleInput(data: string): "back" | "handled" {
     if (this.searchInput) {
-      if (this.keys.matches(data, "tui.select.cancel")) {
-        this.searchInput = undefined;
-      } else if (this.keys.matches(data, "tui.select.confirm")) {
-        this.searchQuery = terminalText(this.searchInput.getValue());
-        this.searchInput = undefined;
-        this.searchLine = undefined;
-        this.searchStatus = undefined;
-        if (this.searchQuery) {
-          void this.search(
-            this.searchQuery,
-            this.viewport.firstVisibleLine(),
-            this.searchDirection,
-          );
-        }
-      } else {
-        this.searchInput.handleInput(data);
-      }
+      this.editSearch(this.searchInput, data);
       return "handled";
     }
-    const up = this.keys.matches(data, "tui.select.up");
-    const down = this.keys.matches(data, "tui.select.down");
-    // Pi can reserve PageUp and PageDown for transcript scrolling.
-    const pageUp = this.keys.matches(data, "tui.select.pageUp") || matchesKey(data, "u");
-    const pageDown = this.keys.matches(data, "tui.select.pageDown") || matchesKey(data, "d");
     if (this.keys.matches(data, "tui.select.cancel")) {
       return "back";
     }
+    const motion = this.motionKeys(data);
     if (matchesKey(data, "c")) {
       this.commandOffset = this.commandOffset === undefined ? 0 : undefined;
     } else if (matchesKey(data, "x")) {
       void this.stop();
     } else if (this.commandOffset !== undefined && this.logRows === 0) {
-      let step = 0;
-      if (pageUp) {
-        step = -this.commandHeight();
-      } else if (pageDown) {
-        step = this.commandHeight();
-      } else if (up) {
-        step = -1;
-      } else if (down) {
-        step = 1;
+      this.commandOffset = Math.max(
+        0,
+        Math.min(this.commandScroll, this.commandOffset + this.commandStep(motion)),
+      );
+    } else {
+      this.handleLogKey(data, motion);
+    }
+    return "handled";
+  }
+
+  private editSearch(input: Input, data: string): void {
+    if (this.keys.matches(data, "tui.select.cancel")) {
+      this.searchInput = undefined;
+    } else if (this.keys.matches(data, "tui.select.confirm")) {
+      this.searchQuery = terminalText(input.getValue());
+      this.searchInput = undefined;
+      this.searchLine = undefined;
+      this.searchStatus = undefined;
+      if (this.searchQuery) {
+        void this.search(this.searchQuery, this.viewport.firstVisibleLine(), this.searchDirection);
       }
-      this.commandOffset = Math.max(0, Math.min(this.commandScroll, this.commandOffset + step));
-    } else if (matchesKey(data, "w")) {
+    } else {
+      input.handleInput(data);
+    }
+  }
+
+  private motionKeys(data: string): MotionKeys {
+    return {
+      up: this.keys.matches(data, "tui.select.up"),
+      down: this.keys.matches(data, "tui.select.down"),
+      // Pi can reserve PageUp and PageDown for transcript scrolling.
+      pageUp: this.keys.matches(data, "tui.select.pageUp") || matchesKey(data, "u"),
+      pageDown: this.keys.matches(data, "tui.select.pageDown") || matchesKey(data, "d"),
+    };
+  }
+
+  private commandStep({ up, down, pageUp, pageDown }: MotionKeys): number {
+    if (pageUp) {
+      return -this.commandHeight();
+    }
+    if (pageDown) {
+      return this.commandHeight();
+    }
+    if (up) {
+      return -1;
+    }
+    if (down) {
+      return 1;
+    }
+    return 0;
+  }
+
+  private handleLogKey(data: string, { up, down, pageUp, pageDown }: MotionKeys): void {
+    if (matchesKey(data, "w")) {
       this.viewport.toggleWrap();
     } else if (matchesKey(data, "/") || matchesKey(data, "?") || matchesKey(data, "shift+/")) {
-      this.searchDirection = matchesKey(data, "/") ? 1 : -1;
-      this.searchRequest?.abort();
-      this.logRequest++;
-      this.logBusy = false;
-      this.searchInput = new Input();
-      this.searchInput.focused = true;
+      this.openSearch(matchesKey(data, "/") ? 1 : -1);
     } else if (this.searchQuery && (matchesKey(data, "n") || matchesKey(data, "shift+n"))) {
-      const direction = matchesKey(data, "shift+n") ? -1 : 1;
-      const start =
-        this.searchLine === undefined
-          ? this.viewport.firstVisibleLine()
-          : this.searchLine + direction;
-      void this.search(this.searchQuery, start, direction);
+      this.nextMatch(this.searchQuery, matchesKey(data, "shift+n") ? -1 : 1);
     } else if (up || pageUp) {
       this.scrollLog(pageUp ? -this.viewport.scrollHeight : -1);
     } else if (down || pageDown) {
       this.scrollLog(pageDown ? this.viewport.scrollHeight : 1);
     } else if (matchesKey(data, "end")) {
-      this.searchRequest?.abort();
-      this.searchStatus = undefined;
-      this.viewport.resume();
-      void this.loadLog();
+      this.follow();
     }
-    return "handled";
+  }
+
+  private openSearch(direction: 1 | -1): void {
+    this.searchDirection = direction;
+    this.searchRequest?.abort();
+    this.logRequest++;
+    this.logBusy = false;
+    this.searchInput = new Input();
+    this.searchInput.focused = true;
+  }
+
+  private nextMatch(query: string, direction: 1 | -1): void {
+    const start =
+      this.searchLine === undefined
+        ? this.viewport.firstVisibleLine()
+        : this.searchLine + direction;
+    void this.search(query, start, direction);
+  }
+
+  private follow(): void {
+    this.searchRequest?.abort();
+    this.searchStatus = undefined;
+    this.viewport.resume();
+    void this.loadLog();
   }
 
   render(width: number, height: number): PaneView {
@@ -324,6 +363,25 @@ export class TaskDetail implements DetailPane {
       `${taskStatusLabel(row)} · ${elapsed(row)} · Task ${this.options.displayId(job.id)}`,
     ];
     const expanded = this.commandOffset !== undefined;
+    const command = this.commandLines(width, expanded);
+    lines.push(
+      ...command.visible,
+      `Log: …/${terminalText(join(basename(dirname(row.dir)), job.id, "output.log"))}`,
+    );
+    this.logRows = Math.max(0, height - LINES_BESIDES_LOG - command.lineCount);
+    this.viewport.layout(width - FRAME_WIDTH, this.logRows, this.logQuery());
+    const stop = canStop(row) ? " · x stop" : "";
+    if (expanded && this.logRows === 0) {
+      const scroll = this.commandScroll ? " · ↑↓ scroll command · u/d page" : "";
+      return view(lines, this.theme.fg("dim", `c collapse command${scroll}${stop} · Esc back`));
+    }
+    lines.push(...this.logLines());
+    return view(lines, this.hint(width, expanded, stop));
+  }
+
+  /** The command, wrapped when expanded, and the part of it in view; clamps its scroll. */
+  private commandLines(width: number, expanded: boolean): { visible: string[]; lineCount: number } {
+    const { job } = this.row;
     const command = expanded
       ? wrapTextWithAnsi(
           `Command: ${job.command
@@ -339,20 +397,18 @@ export class TaskDetail implements DetailPane {
     if (expanded) {
       this.commandOffset = commandOffset;
     }
-    lines.push(
-      ...command.slice(commandOffset, commandOffset + commandHeight),
-      `Log: …/${terminalText(join(basename(dirname(row.dir)), job.id, "output.log"))}`,
-    );
-    this.logRows = Math.max(0, height - LINES_BESIDES_LOG - command.length);
-    this.viewport.layout(width - FRAME_WIDTH, this.logRows, this.logQuery());
+    return {
+      visible: command.slice(commandOffset, commandOffset + commandHeight),
+      lineCount: command.length,
+    };
+  }
+
+  /** The output header and rows, or why there are none, and the search status. */
+  private logLines(): string[] {
     const { page } = this.viewport;
     const position = this.viewport.following ? "following" : "paused";
     const searchStatus = this.searchStatus && !this.searchInput ? ` · ${this.searchStatus}` : "";
-    const stop = canStop(row) ? " · x stop" : "";
-    if (expanded && this.logRows === 0) {
-      const scroll = this.commandScroll ? " · ↑↓ scroll command · u/d page" : "";
-      return view(lines, this.theme.fg("dim", `c collapse command${scroll}${stop} · Esc back`));
-    }
+    const lines: string[] = [];
     if (!page) {
       lines.push("Loading log…");
     } else if (page.lines.length === 0) {
@@ -376,15 +432,16 @@ export class TaskDetail implements DetailPane {
     if (searchStatus && !page?.lines.length) {
       lines.push(this.theme.fg("muted", this.searchStatus ?? ""));
     }
-    return view(
-      lines,
-      this.searchInput
-        ? `${this.searchPrompt()}${this.searchInput.render(Math.max(1, width - FRAME_WIDTH - this.searchPrompt().length))[0] ?? ""}`
-        : this.theme.fg(
-            "dim",
-            `${expanded ? "c collapse command" : "c full command"} · ${this.viewport.wrapping ? "w unwrap" : "w wrap"} · /? search${this.searchQuery ? " · n/N match" : ""} · ↑↓ scroll · End follow${stop} · Esc back`,
-          ),
-    );
+    return lines;
+  }
+
+  private hint(width: number, expanded: boolean, stop: string): string {
+    return this.searchInput
+      ? `${this.searchPrompt()}${this.searchInput.render(Math.max(1, width - FRAME_WIDTH - this.searchPrompt().length))[0] ?? ""}`
+      : this.theme.fg(
+          "dim",
+          `${expanded ? "c collapse command" : "c full command"} · ${this.viewport.wrapping ? "w unwrap" : "w wrap"} · /? search${this.searchQuery ? " · n/N match" : ""} · ↑↓ scroll · End follow${stop} · Esc back`,
+        );
   }
 
   dispose(): void {

@@ -212,37 +212,47 @@ export class BackgroundView {
       this.tui.requestRender();
       return;
     }
-    const up = this.keys.matches(data, "tui.select.up");
-    const down = this.keys.matches(data, "tui.select.down");
-    // Pi can reserve PageUp and PageDown for transcript scrolling.
-    const pageUp = this.keys.matches(data, "tui.select.pageUp") || matchesKey(data, "u");
-    const pageDown = this.keys.matches(data, "tui.select.pageDown") || matchesKey(data, "d");
     if (this.keys.matches(data, "tui.select.cancel")) {
       this.dispose();
       this.done();
       return;
     }
+    this.handleListKey(data);
+    this.tui.requestRender();
+  }
+
+  private handleListKey(data: string): void {
     const items = this.items();
     const index = items.findIndex((item) => item.key === this.selected);
+    const step = this.selectionStep(data);
     if (matchesKey(data, "x")) {
       const item = items[index];
       if (item) {
         this.stop(item);
       }
-    } else if (up || down || pageUp || pageDown) {
-      let step = 1;
-      if (pageUp) {
-        step = -PAGE_STEP;
-      } else if (pageDown) {
-        step = PAGE_STEP;
-      } else if (up) {
-        step = -1;
-      }
+    } else if (step !== 0) {
       this.selected = items[Math.max(0, Math.min(items.length - 1, index + step))]?.key;
     } else if (this.selected && this.keys.matches(data, "tui.select.confirm")) {
       this.open(this.selected);
     }
-    this.tui.requestRender();
+  }
+
+  /** How far the key moves the selection; 0 for a key that does not move it. */
+  private selectionStep(data: string): number {
+    // Pi can reserve PageUp and PageDown for transcript scrolling.
+    if (this.keys.matches(data, "tui.select.pageUp") || matchesKey(data, "u")) {
+      return -PAGE_STEP;
+    }
+    if (this.keys.matches(data, "tui.select.pageDown") || matchesKey(data, "d")) {
+      return PAGE_STEP;
+    }
+    if (this.keys.matches(data, "tui.select.up")) {
+      return -1;
+    }
+    if (this.keys.matches(data, "tui.select.down")) {
+      return 1;
+    }
+    return 0;
   }
 
   private rowLine(item: Item, widths: { id: number; status: number }, selected: boolean): string {

@@ -237,6 +237,51 @@ export class LogLineIndex {
   }
 }
 
+interface PageRange {
+  /** Whether the page reads forward from an `after` anchor. */
+  forward: boolean;
+  start: number;
+  limit: number;
+}
+
+/** The bytes to read: forward from an `after` anchor, otherwise back from the anchor or the end. */
+function pageRange(size: number, anchor?: LogAnchor): PageRange {
+  const forward = anchor !== undefined && "after" in anchor;
+  const edge = anchor ? Math.min(size, "after" in anchor ? anchor.after : anchor.before) : size;
+  return {
+    forward,
+    start: forward ? edge : Math.max(0, edge - LOG_PAGE_BYTES),
+    limit: forward ? Math.min(size, edge + LOG_PAGE_BYTES) : edge,
+  };
+}
+
+/**
+ * Cuts the bytes read at `range.start` to whole lines on the side where the
+ * read may have split one: forward, after the last newline unless the read
+ * reached the end of the file; backward, before the first newline unless the
+ * read began at the start of the file.
+ */
+function wholeLines(
+  read: Buffer,
+  { forward, start }: PageRange,
+  size: number,
+): { start: number; end: number; bytes: Buffer } {
+  const end = start + read.length;
+  if (forward && end < size) {
+    const newline = read.lastIndexOf(NEWLINE);
+    if (newline !== -1) {
+      const bytes = read.subarray(0, newline + 1);
+      return { start, end: start + bytes.length, bytes };
+    }
+  } else if (!forward && start > 0) {
+    const newline = read.indexOf(NEWLINE);
+    if (newline !== -1 && newline + 1 < read.length) {
+      return { start: start + newline + 1, end, bytes: read.subarray(newline + 1) };
+    }
+  }
+  return { start, end, bytes: read };
+}
+
 /** Bound each page while still letting the user scroll through the whole file. */
 export async function readLogPage(
   dir: string,
@@ -262,27 +307,10 @@ export async function readLogPage(
   try {
     const { size, dev, ino } = await file.stat();
     index.prepare(`${dev}:${ino}`, size);
-    const forward = anchor !== undefined && "after" in anchor;
-    const edge = anchor ? Math.min(size, "after" in anchor ? anchor.after : anchor.before) : size;
-    let start = forward ? edge : Math.max(0, edge - LOG_PAGE_BYTES);
-    const limit = forward ? Math.min(size, edge + LOG_PAGE_BYTES) : edge;
-    let bytes = Buffer.alloc(limit - start);
-    const { bytesRead } = await file.read(bytes, 0, bytes.length, start);
-    bytes = bytes.subarray(0, bytesRead);
-    let end = start + bytesRead;
-    if (forward && end < size) {
-      const newline = bytes.lastIndexOf(NEWLINE);
-      if (newline !== -1) {
-        bytes = bytes.subarray(0, newline + 1);
-        end = start + bytes.length;
-      }
-    } else if (!forward && start > 0) {
-      const newline = bytes.indexOf(NEWLINE);
-      if (newline !== -1 && newline + 1 < bytes.length) {
-        start += newline + 1;
-        bytes = bytes.subarray(newline + 1);
-      }
-    }
+    const range = pageRange(size, anchor);
+    const buffer = Buffer.alloc(range.limit - range.start);
+    const { bytesRead } = await file.read(buffer, 0, buffer.length, range.start);
+    const { start, end, bytes } = wholeLines(buffer.subarray(0, bytesRead), range, size);
     const lines =
       bytes.length > 0
         ? bytes

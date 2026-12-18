@@ -47,22 +47,30 @@ export async function findLogMatch(
     }
   }
 
+  // Consumes each line the chunk ends and keeps the rest for the next chunk.
+  function feed(bytes: Buffer): Match | undefined {
+    let from = 0;
+    for (let end = bytes.indexOf(NEWLINE); end !== -1; end = bytes.indexOf(NEWLINE, from)) {
+      parts.push(bytes.subarray(from, end));
+      length += end - from;
+      const found = consume(true);
+      if (found) {
+        return found;
+      }
+      from = end + 1;
+    }
+    if (from < bytes.length) {
+      parts.push(bytes.subarray(from));
+      length += bytes.length - from;
+    }
+    return undefined;
+  }
+
   try {
     for await (const chunk of stream) {
-      const bytes = chunk as Buffer;
-      let from = 0;
-      for (let end = bytes.indexOf(NEWLINE); end !== -1; end = bytes.indexOf(NEWLINE, from)) {
-        parts.push(bytes.subarray(from, end));
-        length += end - from;
-        const found = consume(true);
-        if (found) {
-          return found;
-        }
-        from = end + 1;
-      }
-      if (from < bytes.length) {
-        parts.push(bytes.subarray(from));
-        length += bytes.length - from;
+      const found = feed(chunk as Buffer);
+      if (found) {
+        return found;
       }
     }
     return (length ? consume(false) : undefined) ?? previous ?? fallback;

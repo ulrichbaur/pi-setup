@@ -1,6 +1,10 @@
 import { join, resolve, sep } from "node:path";
 
-import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
+import {
+  type ExtensionAPI,
+  type ExtensionContext,
+  getAgentDir,
+} from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 import { MS_PER_SECOND } from "../../../lib/units.ts";
@@ -50,9 +54,20 @@ function sessionPrefix(root: string, sessionId: string): string | Error {
   }
 }
 
-export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
-  // A reload hands over the previous runtime's registry with its jobs.
-  const registry = takeOver();
+type Announce = (rows: TaskRow[], sessionId: string, triggerTurn: boolean) => Promise<void>;
+
+/** What a session's task wiring shares with the handlers it registers. */
+interface TaskSession {
+  ctx: ExtensionContext;
+  registry: JobRegistry;
+  root: string;
+  sessionId: string;
+  announce: Announce;
+  /** Whether this runtime has shut down. */
+  closed: () => boolean;
+}
+
+function registerStartTool(pi: ExtensionAPI, registry: JobRegistry): void {
   pi.registerTool({
     name: "task_start",
     label: "Background task",
@@ -118,7 +133,9 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       };
     },
   });
+}
 
+function registerStopTool(pi: ExtensionAPI, registry: JobRegistry): void {
   pi.registerTool({
     name: "task_stop",
     label: "Stop background task",
@@ -153,7 +170,9 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       };
     },
   });
+}
 
+function registerStatusTool(pi: ExtensionAPI): void {
   pi.registerTool({
     name: "task_status",
     label: "Background task status",
@@ -193,19 +212,18 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       };
     },
   });
+}
 
-  // After shutdown, this runtime's pi and ctx are no longer valid.
-  let closed = false;
-
-  // Each notice names the job by its shortest unique ID prefix
-  // and ends with the tail of its log.
-  async function announce(rows: TaskRow[], sessionId: string, triggerTurn: boolean): Promise<void> {
-    if (closed) {
+// Each notice names the job by its shortest unique ID prefix
+// and ends with the tail of its log.
+function createAnnouncer(pi: ExtensionAPI, closed: () => boolean): Announce {
+  return async (rows, sessionId, triggerTurn) => {
+    if (closed()) {
       return;
     }
     const snapshot = await sessionTasks(storageRoot(), sessionId);
     const tails = await Promise.all(rows.map((row) => outputTail(row.dir)));
-    if (closed) {
+    if (closed()) {
       return;
     }
     sendTaskNotice(
@@ -217,83 +235,108 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       })),
       triggerTurn,
     );
-  }
+  };
+}
 
+/** Announces each job of the session that ends; returns the disposer. */
+function announceJobEnds(session: TaskSession, own: string): () => void {
+  const { ctx, registry, sessionId, announce, closed } = session;
+  return registry.onEnd((job: Job, dir: string) => {
+    if (!dir.startsWith(own)) {
+      return;
+    }
+    const row = { job, state: job.state, dir };
+    // A stop was requested on purpose, so it does not wake the agent.
+    void announce([row], sessionId, job.state !== "stopped").catch((error: unknown) => {
+      if (closed()) {
+        return;
+      }
+      ctx.ui.notify(`Background task notice failed: ${terminalText(String(error))}`, "error");
+    });
+  });
+}
+
+/** Marks and announces the jobs this session's last run cut off. */
+function announceInterrupted(session: TaskSession): void {
+  const { ctx, registry, root, sessionId, announce, closed } = session;
+  void interruptedTasks(root, sessionId, (id) => registry.owns(id))
+    .then(async ({ rows, errors }) => {
+      if (closed()) {
+        return;
+      }
+      for (const error of errors) {
+        ctx.ui.notify(`Background task record unavailable: ${terminalText(error)}`, "warning");
+      }
+      if (rows.length === 0) {
+        return;
+      }
+      await announce(rows, sessionId, false);
+      for (const row of rows) {
+        markNoticeSent(row);
+      }
+    })
+    .catch((error: unknown) => {
+      if (closed()) {
+        return;
+      }
+      ctx.ui.notify(
+        `Could not check for interrupted background tasks: ${terminalText(String(error))}`,
+        "error",
+      );
+    });
+}
+
+/** Wires the task feature into a starting session; returns its disposers. */
+function startSession(
+  pi: ExtensionAPI,
+  session: Omit<TaskSession, "root" | "sessionId">,
+): (() => void)[] {
+  const { ctx, registry } = session;
+  // Without a notice, a job would end unseen, and Pi's exit stops every
+  // job, so the model never sees the task tools. Other active tools stay
+  // as the user chose them. A later start in the terminal or in RPC mode
+  // marks and announces the jobs this session's last run cut off.
+  if (!announces(ctx.mode)) {
+    pi.setActiveTools(pi.getActiveTools().filter((name) => !TASK_TOOLS.has(name)));
+    return [];
+  }
+  const sessionId = ctx.sessionManager.getSessionId();
+  const root = storageRoot();
+  // Each session announces only its own jobs.
+  const own = sessionPrefix(root, sessionId);
+  if (own instanceof Error) {
+    ctx.ui.notify(
+      `Background tasks unavailable for this session: ${terminalText(String(own))}`,
+      "error",
+    );
+    return [];
+  }
+  const footer = ctx.mode === "tui" ? [watchTaskFooter(ctx.ui, registry)] : [];
+  const current = { ...session, root, sessionId };
+  const jobEnds = announceJobEnds(current, own);
+  announceInterrupted(current);
+  return [...footer, jobEnds];
+}
+
+function registerSessionEvents(pi: ExtensionAPI, registry: JobRegistry): void {
+  // After shutdown, this runtime's pi and ctx are no longer valid.
+  let closed = false;
+  const isClosed = () => closed;
+  const announce = createAnnouncer(pi, isClosed);
   let disposers: (() => void)[] = [];
-  pi.on("session_start", (_event, ctx) => {
+  const disposeAll = () => {
     for (const dispose of disposers) {
       dispose();
     }
     disposers = [];
-    // Without a notice, a job would end unseen, and Pi's exit stops every
-    // job, so the model never sees the task tools. Other active tools stay
-    // as the user chose them. A later start in the terminal or in RPC mode
-    // marks and announces the jobs this session's last run cut off.
-    if (!announces(ctx.mode)) {
-      pi.setActiveTools(pi.getActiveTools().filter((name) => !TASK_TOOLS.has(name)));
-      return;
-    }
-    const sessionId = ctx.sessionManager.getSessionId();
-    const root = storageRoot();
-    // Each session announces only its own jobs.
-    const own = sessionPrefix(root, sessionId);
-    if (own instanceof Error) {
-      ctx.ui.notify(
-        `Background tasks unavailable for this session: ${terminalText(String(own))}`,
-        "error",
-      );
-      return;
-    }
-    if (ctx.mode === "tui") {
-      disposers.push(watchTaskFooter(ctx.ui, registry));
-    }
-    disposers.push(
-      registry.onEnd((job: Job, dir: string) => {
-        if (!dir.startsWith(own)) {
-          return;
-        }
-        const row = { job, state: job.state, dir };
-        // A stop was requested on purpose, so it does not wake the agent.
-        void announce([row], sessionId, job.state !== "stopped").catch((error: unknown) => {
-          if (closed) {
-            return;
-          }
-          ctx.ui.notify(`Background task notice failed: ${terminalText(String(error))}`, "error");
-        });
-      }),
-    );
-    void interruptedTasks(root, sessionId, (id) => registry.owns(id))
-      .then(async ({ rows, errors }) => {
-        if (closed) {
-          return;
-        }
-        for (const error of errors) {
-          ctx.ui.notify(`Background task record unavailable: ${terminalText(error)}`, "warning");
-        }
-        if (rows.length === 0) {
-          return;
-        }
-        await announce(rows, sessionId, false);
-        for (const row of rows) {
-          markNoticeSent(row);
-        }
-      })
-      .catch((error: unknown) => {
-        if (closed) {
-          return;
-        }
-        ctx.ui.notify(
-          `Could not check for interrupted background tasks: ${terminalText(String(error))}`,
-          "error",
-        );
-      });
+  };
+  pi.on("session_start", (_event, ctx) => {
+    disposeAll();
+    disposers = startSession(pi, { ctx, registry, announce, closed: isClosed });
   });
   pi.on("session_shutdown", (event) => {
     closed = true;
-    for (const dispose of disposers) {
-      dispose();
-    }
-    disposers = [];
+    disposeAll();
     // A reload keeps the session, so its jobs keep running. On quit, Pi's
     // exit closes each worker's channel, and the worker stops its job and
     // records it as interrupted. A stop requested here would race with the
@@ -304,6 +347,14 @@ export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
       registry.stopAll();
     }
   });
+}
 
+export async function registerTasks(pi: ExtensionAPI): Promise<TasksHandle> {
+  // A reload hands over the previous runtime's registry with its jobs.
+  const registry = takeOver();
+  registerStartTool(pi, registry);
+  registerStopTool(pi, registry);
+  registerStatusTool(pi);
+  registerSessionEvents(pi, registry);
   return { registry, root: storageRoot };
 }

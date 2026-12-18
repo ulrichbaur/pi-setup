@@ -37,76 +37,64 @@ function sectionsOf(view: ViewSources, snapshot: Snapshot | undefined) {
   );
 }
 
-/** Background shell tasks and subagents, shown together by /tasks. */
-export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
-  const unavailable: string[] = [];
-  const tasks = await registerFeature<TasksHandle>(pi, "Background tasks", unavailable, () =>
-    registerTasks(pi),
-  );
-  const subagents = await registerFeature<SubagentsHandle>(pi, "Subagents", unavailable, () =>
-    registerSubagents(pi),
-  );
+/** The view's sources for a session. */
+type SourcesFor = (sessionId: string) => ViewSources;
 
-  const sources = (sessionId: string): ViewSources => ({
-    ...(tasks && {
-      tasks: {
-        registry: tasks.registry,
-        load: () => sessionTasks(tasks.root(), sessionId),
-      },
-    }),
-    ...(subagents && { subagents }),
-    unavailable,
-  });
-
-  async function openView(args: string, ctx: ExtensionContext): Promise<void> {
-    if (ctx.mode !== "tui") {
-      ctx.ui.notify("/tasks requires interactive mode", "error");
-      return;
-    }
-    const prefix = args.trim();
-    if (prefix && !ITEM_ID_PREFIX.test(prefix)) {
-      ctx.ui.notify("Usage: /tasks [job ID, subagent session ID, or a unique prefix]", "error");
-      return;
-    }
-    const view = sources(ctx.sessionManager.getSessionId());
-    let snapshot: Snapshot | undefined;
-    try {
-      snapshot = await view.tasks?.load();
-    } catch (error) {
-      // The shell section shows the error; subagents still list.
-      view.unavailable = [
-        ...view.unavailable,
-        `Shell tasks unavailable: ${terminalText(String(error))}`,
-      ];
-    }
-    let component: BackgroundView | undefined;
-    try {
-      let openKey: string | undefined;
-      if (prefix) {
-        const found = resolveItem(sectionsOf(view, snapshot), snapshot, prefix);
-        if ("error" in found) {
-          ctx.ui.notify(found.error, "error");
-          return;
-        }
-        openKey = found.item.key;
-      }
-      await ctx.ui.custom<void>(
-        (tui, theme, keys, done) => {
-          component = new BackgroundView({ tui, theme, keys, done }, view, snapshot, openKey);
-          return component;
-        },
-        {
-          overlay: true,
-          overlayOptions: { anchor: "center", width: "90%", margin: 1 },
-        },
-      );
-    } catch (error) {
-      ctx.ui.notify(`Could not open /tasks: ${terminalText(String(error))}`, "error");
-    } finally {
-      component?.dispose();
-    }
+/** The session's shell tasks; a failure to load them joins the view's unavailable messages. */
+async function loadSnapshot(view: ViewSources): Promise<Snapshot | undefined> {
+  try {
+    return await view.tasks?.load();
+  } catch (error) {
+    // The shell section shows the error; subagents still list.
+    view.unavailable = [
+      ...view.unavailable,
+      `Shell tasks unavailable: ${terminalText(String(error))}`,
+    ];
+    return undefined;
   }
+}
 
+async function openView(sources: SourcesFor, args: string, ctx: ExtensionContext): Promise<void> {
+  if (ctx.mode !== "tui") {
+    ctx.ui.notify("/tasks requires interactive mode", "error");
+    return;
+  }
+  const prefix = args.trim();
+  if (prefix && !ITEM_ID_PREFIX.test(prefix)) {
+    ctx.ui.notify("Usage: /tasks [job ID, subagent session ID, or a unique prefix]", "error");
+    return;
+  }
+  const view = sources(ctx.sessionManager.getSessionId());
+  const snapshot = await loadSnapshot(view);
+  let component: BackgroundView | undefined;
+  try {
+    let openKey: string | undefined;
+    if (prefix) {
+      const found = resolveItem(sectionsOf(view, snapshot), snapshot, prefix);
+      if ("error" in found) {
+        ctx.ui.notify(found.error, "error");
+        return;
+      }
+      openKey = found.item.key;
+    }
+    await ctx.ui.custom<void>(
+      (tui, theme, keys, done) => {
+        component = new BackgroundView({ tui, theme, keys, done }, view, snapshot, openKey);
+        return component;
+      },
+      {
+        overlay: true,
+        overlayOptions: { anchor: "center", width: "90%", margin: 1 },
+      },
+    );
+  } catch (error) {
+    ctx.ui.notify(`Could not open /tasks: ${terminalText(String(error))}`, "error");
+  } finally {
+    component?.dispose();
+  }
+}
+
+function registerTasksCommand(pi: ExtensionAPI, sources: SourcesFor): void {
   let completionSession: string | undefined;
   pi.on("session_start", (_event, ctx) => {
     completionSession = ctx.mode === "tui" ? ctx.sessionManager.getSessionId() : undefined;
@@ -131,13 +119,37 @@ export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
       const items = completions(sectionsOf(view, snapshot), prefix);
       return items.length > 0 ? items : null;
     },
-    handler: openView,
+    handler: (args, ctx) => openView(sources, args, ctx),
   });
+}
+
+/** Background shell tasks and subagents, shown together by /tasks. */
+export default async function backgroundWork(pi: ExtensionAPI): Promise<void> {
+  const unavailable: string[] = [];
+  const tasks = await registerFeature<TasksHandle>(pi, "Background tasks", unavailable, () =>
+    registerTasks(pi),
+  );
+  const subagents = await registerFeature<SubagentsHandle>(pi, "Subagents", unavailable, () =>
+    registerSubagents(pi),
+  );
+
+  const sources: SourcesFor = (sessionId) => ({
+    ...(tasks && {
+      tasks: {
+        registry: tasks.registry,
+        load: () => sessionTasks(tasks.root(), sessionId),
+      },
+    }),
+    ...(subagents && { subagents }),
+    unavailable,
+  });
+
+  registerTasksCommand(pi, sources);
 
   registerGuards(pi, () => runningWork(tasks, subagents));
 
   pi.registerShortcut("alt+t", {
     description: "Open background jobs and subagents for this session",
-    handler: (ctx) => openView("", ctx),
+    handler: (ctx) => openView(sources, "", ctx),
   });
 }
