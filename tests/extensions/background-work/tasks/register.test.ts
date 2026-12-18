@@ -267,6 +267,27 @@ test("a job from another session is not announced in this one", unix, async () =
   });
 });
 
+test("an interrupted job counts as announced only once its notice went out", unix, async () => {
+  await withFeature("rpc", async ({ sessionId, jobs, pi }) => {
+    const dir = record(jobs(), "c5000000-0000-4000-8000-000000000005", {
+      label: "Lost",
+      startedAt: new Date().toISOString(),
+    });
+    const ctx = {
+      mode: "rpc",
+      sessionManager: { getSessionId: () => sessionId },
+      ui: { notify: () => {}, setStatus: () => {} },
+    };
+    await pi.emit("session_start", {}, ctx);
+    // The scan has marked the job interrupted and is now preparing its notice.
+    await waitUntil(() => readJob(dir).state === "interrupted", { intervalMs: 1 });
+    await pi.emit("session_shutdown", { reason: "reload" }, ctx);
+    await delay(NO_NOTICE_WAIT_MS);
+    // A job counts as announced only when its notice went out.
+    assert.equal(readJob(dir).noticeSent === true, pi.sent.length === 1);
+  });
+});
+
 test("session starts in quick succession announce an interrupted job once", unix, async () => {
   await withFeature("rpc", async ({ sessionId, jobs, pi }) => {
     const dir = record(jobs(), "c4000000-0000-4000-8000-000000000004", {

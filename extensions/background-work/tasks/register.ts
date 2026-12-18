@@ -54,7 +54,8 @@ function sessionPrefix(root: string, sessionId: string): string | Error {
   }
 }
 
-type Announce = (rows: TaskRow[], sessionId: string, triggerTurn: boolean) => Promise<void>;
+/** Sends a notice about the rows; resolves to false when the runtime closed before it could. */
+type Announce = (rows: TaskRow[], sessionId: string, triggerTurn: boolean) => Promise<boolean>;
 
 /** What a session's task wiring shares with the handlers it registers. */
 interface TaskSession {
@@ -221,12 +222,12 @@ function registerStatusTool(pi: ExtensionAPI): void {
 function createAnnouncer(pi: ExtensionAPI, closed: () => boolean): Announce {
   return async (rows, sessionId, triggerTurn) => {
     if (closed()) {
-      return;
+      return false;
     }
     const snapshot = await sessionTasks(storageRoot(), sessionId);
     const tails = await Promise.all(rows.map((row) => outputTail(row.dir)));
     if (closed()) {
-      return;
+      return false;
     }
     sendTaskNotice(
       pi,
@@ -237,6 +238,7 @@ function createAnnouncer(pi: ExtensionAPI, closed: () => boolean): Announce {
       })),
       triggerTurn,
     );
+    return true;
   };
 }
 
@@ -273,7 +275,10 @@ function announceInterrupted(session: TaskSession): void {
         if (rows.length === 0) {
           return;
         }
-        await announce(rows, sessionId, false);
+        // A notice that never went out leaves the jobs to the next session start.
+        if (!(await announce(rows, sessionId, false))) {
+          return;
+        }
         for (const row of rows) {
           markNoticeSent(row);
         }
