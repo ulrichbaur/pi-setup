@@ -3,7 +3,12 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+  ExtensionAPI,
+  ExtensionContext,
+  ReadonlyFooterDataProvider,
+  Theme,
+} from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 
 import {
@@ -29,94 +34,24 @@ export function createStatuslineRuntime(
   adapters: QuotaAdapter[],
 ): StatuslineRuntime {
   const lastQuotaByProvider = new Map<string, QuotaStatus>();
-  let footerInstalled = false;
   let latestSnapshot: StatusSnapshot = {};
   // Reported by the subagents extension; kept across snapshot rebuilds.
   let subagentCost: number | undefined;
-  let requestRender: (() => void) | undefined;
   let updateVersion = 0;
   let lastCtx: ExtensionContext | undefined;
-  let tick: ReturnType<typeof setInterval> | undefined;
   let refreshedResetAt = 0;
   // Quota requests outlive the turn that triggered them; only shutdown cancels them.
   const shutdown = new AbortController();
+  const footer = createFooterHost(() => latestSnapshot, onTick);
 
   // Redraw countdowns, and refresh once when a shown window has reset.
   function onTick(): void {
-    requestRender?.();
-    const now = Date.now();
-    const passed = (latestSnapshot.quota?.windows ?? [])
-      .map((window) => window.resetsAt?.getTime() ?? 0)
-      .filter((time) => time > 0 && time <= now);
-    const latest = Math.max(0, ...passed);
+    footer.requestRender();
+    const latest = latestPassedReset(latestSnapshot, Date.now());
     if (latest > refreshedResetAt && lastCtx) {
       refreshedResetAt = latest;
       void update(lastCtx);
     }
-  }
-
-  // Pi owns one footer; install it once and update the closed-over rendered values.
-  function installFooter(ctx: ExtensionContext): void {
-    if (footerInstalled || ctx.mode !== "tui") {
-      return;
-    }
-    footerInstalled = true;
-    tick = setInterval(onTick, TICK_MS);
-    // The timer only serves the footer; it must not keep Pi running.
-    tick.unref?.();
-    ctx.ui.setFooter((tui, theme, footerData) => {
-      requestRender = () => tui.requestRender();
-      const unsubscribe = footerData.onBranchChange?.(() => tui.requestRender());
-      return {
-        invalidate() {},
-        render(width: number): string[] {
-          const pad = width > 1 ? " " : "";
-          const avail = width > 1 ? width - 1 : width;
-          const styles: StatuslineStyles = {
-            dim: (text) => theme.fg("muted", text),
-            accent: (text) => theme.fg("accent", text),
-            success: (text) => theme.fg("success", text),
-            warning: (text) => theme.fg("warning", text),
-            error: (text) => theme.fg("error", text),
-          };
-          const stats = formatStatusStats(latestSnapshot, styles);
-          const model = formatModelStatus(latestSnapshot, styles);
-          const latestLine = alignStatusLine(stats, model, avail);
-          const latestQuotaLine = formatQuotaLine(latestSnapshot, styles);
-          const lines: string[] = [
-            pad +
-              truncateToWidth(
-                formatLocationLine(ctx, footerData.getGitBranch(), (text) =>
-                  theme.fg("muted", text),
-                ),
-                avail,
-                theme.fg("muted", "..."),
-              ),
-            pad + latestLine,
-          ];
-          const quota = truncateToWidth(latestQuotaLine, avail, "");
-          if (quota) {
-            lines.push(pad + quota);
-          }
-          const statuses = [...footerData.getExtensionStatuses()]
-            .toSorted(([left], [right]) => left.localeCompare(right))
-            .map(([, text]) => text.replaceAll(/\s+/gu, " ").trim())
-            .filter(Boolean)
-            // Statuses use "·" inside, so a different mark separates them.
-            .join(theme.fg("muted", " │ "));
-          if (statuses) {
-            lines.push(pad + truncateToWidth(statuses, avail, "..."));
-          }
-          return lines;
-        },
-        dispose() {
-          unsubscribe?.();
-          if (requestRender) {
-            requestRender = undefined;
-          }
-        },
-      };
-    });
   }
 
   async function update(ctx: ExtensionContext): Promise<void> {
@@ -135,8 +70,8 @@ export function createStatuslineRuntime(
       quota: provider ? lastQuotaByProvider.get(provider) : undefined,
       subagentCost,
     });
-    installFooter(ctx);
-    requestRender?.();
+    footer.install(ctx);
+    footer.requestRender();
 
     const quota = await resolveQuota(ctx, adapters, shutdown.signal).catch(() => undefined);
     // A model/session event may have started a newer update while quota I/O was pending.
@@ -152,28 +87,146 @@ export function createStatuslineRuntime(
     }
 
     latestSnapshot = createStatusSnapshot(pi, ctx, { quota, subagentCost });
-    requestRender?.();
+    footer.requestRender();
   }
 
   function setSubagentCost(cost: number): void {
     subagentCost = cost;
     latestSnapshot = { ...latestSnapshot, subagentCost };
-    requestRender?.();
+    footer.requestRender();
   }
 
   // Pi discards this runtime after shutdown, so nothing is reset for reuse.
   function dispose(ctx: ExtensionContext): void {
     updateVersion++;
-    clearInterval(tick);
+    footer.stopTick();
     lastCtx = undefined;
     shutdown.abort();
+    footer.remove(ctx);
+  }
+
+  return { update, setSubagentCost, dispose };
+}
+
+/** The latest reset time among the snapshot's windows that has passed, or 0. */
+function latestPassedReset(snapshot: StatusSnapshot, now: number): number {
+  const passed = (snapshot.quota?.windows ?? [])
+    .map((window) => window.resetsAt?.getTime() ?? 0)
+    .filter((time) => time > 0 && time <= now);
+  return Math.max(0, ...passed);
+}
+
+type FooterHost = {
+  install: (ctx: ExtensionContext) => void;
+  requestRender: () => void;
+  stopTick: () => void;
+  remove: (ctx: ExtensionContext) => void;
+};
+
+// Pi owns one footer; install it once and render the latest snapshot on each draw.
+function createFooterHost(snapshot: () => StatusSnapshot, onTick: () => void): FooterHost {
+  let footerInstalled = false;
+  let requestRender: (() => void) | undefined;
+  let tick: ReturnType<typeof setInterval> | undefined;
+
+  function install(ctx: ExtensionContext): void {
+    if (footerInstalled || ctx.mode !== "tui") {
+      return;
+    }
+    footerInstalled = true;
+    tick = setInterval(onTick, TICK_MS);
+    // The timer only serves the footer; it must not keep Pi running.
+    tick.unref?.();
+    ctx.ui.setFooter((tui, theme, footerData) => {
+      requestRender = () => tui.requestRender();
+      const unsubscribe = footerData.onBranchChange?.(() => tui.requestRender());
+      return {
+        invalidate() {},
+        render(width: number): string[] {
+          return renderFooter({ ctx, theme, footerData }, snapshot(), width);
+        },
+        dispose() {
+          unsubscribe?.();
+          if (requestRender) {
+            requestRender = undefined;
+          }
+        },
+      };
+    });
+  }
+
+  function remove(ctx: ExtensionContext): void {
     if (ctx.mode === "tui" && footerInstalled) {
       ctx.ui.setFooter(undefined);
       requestRender = undefined;
     }
   }
 
-  return { update, setSubagentCost, dispose };
+  return {
+    install,
+    requestRender: () => requestRender?.(),
+    stopTick: () => clearInterval(tick),
+    remove,
+  };
+}
+
+type FooterSources = {
+  ctx: ExtensionContext;
+  theme: Theme;
+  footerData: ReadonlyFooterDataProvider;
+};
+
+function renderFooter(
+  { ctx, theme, footerData }: FooterSources,
+  snapshot: StatusSnapshot,
+  width: number,
+): string[] {
+  const pad = width > 1 ? " " : "";
+  const avail = width > 1 ? width - 1 : width;
+  const styles = footerStyles(theme);
+  const stats = formatStatusStats(snapshot, styles);
+  const model = formatModelStatus(snapshot, styles);
+  const latestLine = alignStatusLine(stats, model, avail);
+  const latestQuotaLine = formatQuotaLine(snapshot, styles);
+  const lines: string[] = [
+    pad +
+      truncateToWidth(
+        formatLocationLine(ctx, footerData.getGitBranch(), (text) => theme.fg("muted", text)),
+        avail,
+        theme.fg("muted", "..."),
+      ),
+    pad + latestLine,
+  ];
+  const quota = truncateToWidth(latestQuotaLine, avail, "");
+  if (quota) {
+    lines.push(pad + quota);
+  }
+  const statuses = formatExtensionStatuses(footerData, theme);
+  if (statuses) {
+    lines.push(pad + truncateToWidth(statuses, avail, "..."));
+  }
+  return lines;
+}
+
+function footerStyles(theme: Theme): StatuslineStyles {
+  return {
+    dim: (text) => theme.fg("muted", text),
+    accent: (text) => theme.fg("accent", text),
+    success: (text) => theme.fg("success", text),
+    warning: (text) => theme.fg("warning", text),
+    error: (text) => theme.fg("error", text),
+  };
+}
+
+function formatExtensionStatuses(footerData: ReadonlyFooterDataProvider, theme: Theme): string {
+  return (
+    [...footerData.getExtensionStatuses()]
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .map(([, text]) => text.replaceAll(/\s+/gu, " ").trim())
+      .filter(Boolean)
+      // Statuses use "·" inside, so a different mark separates them.
+      .join(theme.fg("muted", " │ "))
+  );
 }
 
 async function resolveQuota(

@@ -327,25 +327,29 @@ function renderGrid(breakdown: ContextBreakdown, width: number, theme: Theme): s
   return lines;
 }
 
-/** Render the context breakdown as a bounded overlay. */
-export function renderContextOverlay(
-  breakdown: ContextBreakdown,
-  theme: Theme,
-  width: number,
-): string[] {
-  if (width < MIN_OVERLAY_WIDTH) {
-    return [truncateToWidth("Context", width, "")];
-  }
-  const innerWidth = width - 2;
-  const lines: string[] = [];
+/** Draws the overlay's bordered rows inside `innerWidth` columns. */
+type OverlayFrame = {
+  innerWidth: number;
+  border: (text: string) => string;
+  row: (content?: string) => string;
+  rule: () => string;
+};
+
+function createOverlayFrame(theme: Theme, innerWidth: number): OverlayFrame {
   const border = (text: string) => theme.fg("border", text);
   const row = (content = "") =>
     `${border("│")}${truncateToWidth(` ${content}`, innerWidth, "", true)}${border("│")}`;
   const rule = () => `${border("│")}${border("─".repeat(innerWidth))}${border("│")}`;
+  return { innerWidth, border, row, rule };
+}
 
-  lines.push(border(`╭${"─".repeat(innerWidth)}╮`));
+function renderOverlayHeader(
+  breakdown: ContextBreakdown,
+  theme: Theme,
+  { row }: OverlayFrame,
+): string[] {
   const percent = breakdown.percent === null ? "" : ` (${breakdown.percent.toFixed(1)}%)`;
-  lines.push(
+  return [
     row(theme.bold(theme.fg("accent", `Context Window Usage${percent}`))),
     row(
       theme.fg(
@@ -355,14 +359,14 @@ export function renderContextOverlay(
     ),
     row(theme.fg("dim", "Estimated category breakdown")),
     row(),
-  );
+  ];
+}
 
-  for (const gridLine of renderGrid(breakdown, innerWidth, theme)) {
-    lines.push(`${border("│")}${truncateToWidth(gridLine, innerWidth, "", true)}${border("│")}`);
-  }
-
-  lines.push(row(), rule(), row());
-
+function renderLegend(
+  breakdown: ContextBreakdown,
+  theme: Theme,
+  { innerWidth, row }: OverlayFrame,
+): string[] {
   const legend = breakdown.categories.filter((category) => category.tokens > 0);
   const twoColumns = innerWidth >= MIN_TWO_COLUMN_WIDTH;
   const columnWidth = twoColumns
@@ -374,14 +378,39 @@ export function renderContextOverlay(
     return truncateToWidth(text, columnWidth, "", true);
   };
 
+  const lines: string[] = [];
   for (let index = 0; index < legend.length; index += twoColumns ? 2 : 1) {
     const left = legendEntry(legend[index]);
     const right = twoColumns && legend[index + 1] ? legendEntry(legend[index + 1]) : "";
     lines.push(row(`${left}${twoColumns ? `${COLUMN_GAP}${right}` : ""}`));
   }
+  return lines;
+}
 
-  lines.push(row(), rule(), row(), row(theme.bold(theme.fg("accent", "Session Stats"))));
+/** Joins the stats into as few rows as fit in `width`. */
+function wrapStats(stats: readonly string[], width: number): string[] {
+  const rows: string[] = [];
+  let current = "";
+  for (const stat of stats) {
+    const next = current ? `${current}  │  ${stat}` : stat;
+    if (current && visibleWidth(next) > width) {
+      rows.push(current);
+      current = stat;
+    } else {
+      current = next;
+    }
+  }
+  if (current) {
+    rows.push(current);
+  }
+  return rows;
+}
 
+function renderSessionStats(
+  breakdown: ContextBreakdown,
+  theme: Theme,
+  { innerWidth, row }: OverlayFrame,
+): string[] {
   const stats = [
     `Turns: ${breakdown.turnCount}`,
     `Messages: ${breakdown.messageCount}`,
@@ -389,20 +418,10 @@ export function renderContextOverlay(
     `Cache write: ${formatTokens(breakdown.cacheWrite)}`,
     `Cost: $${breakdown.totalCost.toFixed(COST_DECIMALS)}`,
   ];
-  let current = "";
-  for (const stat of stats) {
-    const next = current ? `${current}  │  ${stat}` : stat;
-    if (current && visibleWidth(next) > innerWidth - 2) {
-      lines.push(row(theme.fg("muted", current)));
-      current = stat;
-    } else {
-      current = next;
-    }
-  }
-  if (current) {
-    lines.push(row(theme.fg("muted", current)));
-  }
+  return wrapStats(stats, innerWidth - 2).map((line) => row(theme.fg("muted", line)));
+}
 
+function contextSuggestions(breakdown: ContextBreakdown): string[] {
   const suggestions: string[] = [];
   if (breakdown.percent !== null && breakdown.percent > COMPACT_PERCENT) {
     suggestions.push("Context usage is above 80%. Consider /compact.");
@@ -419,19 +438,54 @@ export function renderContextOverlay(
       `${biggestTool.label} uses ${percentage}% of context. Consider summarizing large outputs.`,
     );
   }
+  return suggestions;
+}
 
-  if (suggestions.length > 0) {
-    lines.push(row(), rule(), row());
-    for (const suggestion of suggestions) {
-      lines.push(row(theme.fg("warning", suggestion)));
-    }
+function renderSuggestions(
+  breakdown: ContextBreakdown,
+  theme: Theme,
+  { row, rule }: OverlayFrame,
+): string[] {
+  const suggestions = contextSuggestions(breakdown);
+  if (suggestions.length === 0) {
+    return [];
   }
+  return [row(), rule(), row(), ...suggestions.map((text) => row(theme.fg("warning", text)))];
+}
 
-  lines.push(
+/** Render the context breakdown as a bounded overlay. */
+export function renderContextOverlay(
+  breakdown: ContextBreakdown,
+  theme: Theme,
+  width: number,
+): string[] {
+  if (width < MIN_OVERLAY_WIDTH) {
+    return [truncateToWidth("Context", width, "")];
+  }
+  const frame = createOverlayFrame(theme, width - 2);
+  const { innerWidth, border, row, rule } = frame;
+  const grid = renderGrid(breakdown, innerWidth, theme).map(
+    (gridLine) => `${border("│")}${truncateToWidth(gridLine, innerWidth, "", true)}${border("│")}`,
+  );
+
+  const lines = [
+    border(`╭${"─".repeat(innerWidth)}╮`),
+    ...renderOverlayHeader(breakdown, theme, frame),
+    ...grid,
+    row(),
+    rule(),
+    row(),
+    ...renderLegend(breakdown, theme, frame),
+    row(),
+    rule(),
+    row(),
+    row(theme.bold(theme.fg("accent", "Session Stats"))),
+    ...renderSessionStats(breakdown, theme, frame),
+    ...renderSuggestions(breakdown, theme, frame),
     row(),
     row(theme.fg("dim", "Press Escape, q, or Enter to close")),
     border(`╰${"─".repeat(innerWidth)}╯`),
-  );
+  ];
   return lines.map((line) => truncateToWidth(line, width, ""));
 }
 

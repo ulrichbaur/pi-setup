@@ -62,6 +62,45 @@ async function loadSessions(directory: string, sessionsDirectory: string): Promi
   return loaded.flat();
 }
 
+function findForkRoot(
+  path: string,
+  sessions: Map<string, Session>,
+): { root: string; depth: number } {
+  let root = path;
+  let depth = 0;
+  const seen = new Set<string>();
+  while (!seen.has(root)) {
+    seen.add(root);
+    const parent = sessions.get(root)?.parent;
+    if (!parent) {
+      break;
+    }
+    root = parent;
+    depth += 1;
+  }
+  return { root, depth };
+}
+
+/** Keeps one copy of each event that forks share, the one from the shallowest session. */
+function dedupeEvents(sessions: Map<string, Session>): SkillUsageEvent[] {
+  const unique = new Map<string, { event: SkillUsageEvent; depth: number }>();
+  for (const session of sessions.values()) {
+    const { root, depth } = findForkRoot(session.path, sessions);
+    for (const [index, event] of session.events.entries()) {
+      // IDs survive native forks. Missing legacy IDs cannot prove inheritance.
+      const key =
+        event.entryId === null
+          ? JSON.stringify([session.path, index])
+          : JSON.stringify([root, event.entryId, event.timestamp, event.skill]);
+      const previous = unique.get(key);
+      if (!previous || depth < previous.depth) {
+        unique.set(key, { event, depth });
+      }
+    }
+  }
+  return [...unique.values()].map(({ event }) => event);
+}
+
 /** Scans saved JSONL files directly so listing cannot silently hide bad files. */
 export async function collectSkillUsage(
   sessionsDirectory = join(getAgentDir(), "sessions"),
@@ -81,38 +120,10 @@ export async function collectSkillUsage(
     }
   }
 
-  const unique = new Map<string, { event: SkillUsageEvent; depth: number }>();
-  for (const session of sessions.values()) {
-    let root = session.path;
-    let depth = 0;
-    const seen = new Set<string>();
-    while (!seen.has(root)) {
-      seen.add(root);
-      const parent = sessions.get(root)?.parent;
-      if (!parent) {
-        break;
-      }
-      root = parent;
-      depth += 1;
-    }
-    for (const [index, event] of session.events.entries()) {
-      // IDs survive native forks. Missing legacy IDs cannot prove inheritance.
-      const key =
-        event.entryId === null
-          ? JSON.stringify([session.path, index])
-          : JSON.stringify([root, event.entryId, event.timestamp, event.skill]);
-      const previous = unique.get(key);
-      if (!previous || depth < previous.depth) {
-        unique.set(key, { event, depth });
-      }
-    }
-  }
-  result.events = [...unique.values()]
-    .map(({ event }) => event)
-    .toSorted(
-      (left, right) =>
-        left.timestamp.localeCompare(right.timestamp) ||
-        JSON.stringify(left).localeCompare(JSON.stringify(right)),
-    );
+  result.events = dedupeEvents(sessions).toSorted(
+    (left, right) =>
+      left.timestamp.localeCompare(right.timestamp) ||
+      JSON.stringify(left).localeCompare(JSON.stringify(right)),
+  );
   return result;
 }

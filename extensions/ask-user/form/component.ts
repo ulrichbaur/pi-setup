@@ -141,53 +141,73 @@ export class AskForm implements Component, Focusable {
     }
 
     if (isCancel(data)) {
-      if (isDirty(state) && !state.cancelArmed) {
-        state.cancelArmed = true;
-        return;
-      }
-      this.done({ kind: "cancel" });
+      this.handleCancel();
       return;
     }
     state.cancelArmed = false;
 
     if (onReviewTab(state)) {
-      if (matchesKey(data, "up")) {
-        moveCursor(state, -1);
-      } else if (matchesKey(data, "down")) {
-        moveCursor(state, 1);
-      } else if (isPrevious(data)) {
-        previousTab(state);
-      } else if (matchesKey(data, "enter")) {
-        this.done(
-          state.reviewCursor === 0
-            ? { kind: "submit", answers: answers(state) }
-            : { kind: "cancel" },
-        );
-      }
+      this.handleReviewKey(data);
+    } else if (editing) {
+      this.handleCommentKey(data, editor);
+    } else {
+      this.handleOptionKey(data);
+    }
+  }
+
+  /** The first cancel of a dirty form only arms it; the second closes. */
+  private handleCancel(): void {
+    const { state } = this;
+    if (isDirty(state) && !state.cancelArmed) {
+      state.cancelArmed = true;
       return;
     }
+    this.done({ kind: "cancel" });
+  }
 
-    if (editing) {
-      if (matchesKey(data, "enter")) {
-        nextTab(state);
-      } else if (editor.getText() === "") {
-        if (matchesKey(data, "up")) {
-          moveCursor(state, -1);
-        } else if (isNext(data)) {
-          nextTab(state);
-        } else if (isPrevious(data)) {
-          previousTab(state);
-        } else if (!matchesKey(data, "down")) {
-          editor.handleInput(data);
-        }
-      } else if (matchesKey(data, "up") && editor.getCursor().line === 0) {
-        moveCursor(state, -1);
-      } else {
-        editor.handleInput(data);
-      }
-      return;
+  private handleReviewKey(data: string): void {
+    const { state } = this;
+    if (matchesKey(data, "up")) {
+      moveCursor(state, -1);
+    } else if (matchesKey(data, "down")) {
+      moveCursor(state, 1);
+    } else if (isPrevious(data)) {
+      previousTab(state);
+    } else if (matchesKey(data, "enter")) {
+      this.done(
+        state.reviewCursor === 0 ? { kind: "submit", answers: answers(state) } : { kind: "cancel" },
+      );
     }
+  }
 
+  private handleCommentKey(data: string, editor: Editor): void {
+    const { state } = this;
+    if (matchesKey(data, "enter")) {
+      nextTab(state);
+    } else if (editor.getText() === "") {
+      this.handleEmptyCommentKey(data, editor);
+    } else if (matchesKey(data, "up") && editor.getCursor().line === 0) {
+      moveCursor(state, -1);
+    } else {
+      editor.handleInput(data);
+    }
+  }
+
+  private handleEmptyCommentKey(data: string, editor: Editor): void {
+    const { state } = this;
+    if (matchesKey(data, "up")) {
+      moveCursor(state, -1);
+    } else if (isNext(data)) {
+      nextTab(state);
+    } else if (isPrevious(data)) {
+      previousTab(state);
+    } else if (!matchesKey(data, "down")) {
+      editor.handleInput(data);
+    }
+  }
+
+  private handleOptionKey(data: string): void {
+    const { state } = this;
     const number = digit(data);
     if (matchesKey(data, "up")) {
       moveCursor(state, -1);
