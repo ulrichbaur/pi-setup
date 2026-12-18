@@ -267,6 +267,25 @@ test("a job from another session is not announced in this one", unix, async () =
   });
 });
 
+test("session starts in quick succession announce an interrupted job once", unix, async () => {
+  await withFeature("rpc", async ({ sessionId, jobs, pi }) => {
+    const dir = record(jobs(), "c4000000-0000-4000-8000-000000000004", {
+      label: "Lost",
+      startedAt: new Date().toISOString(),
+    });
+    const ctx = {
+      mode: "rpc",
+      sessionManager: { getSessionId: () => sessionId },
+      ui: { notify: () => {}, setStatus: () => {} },
+    };
+    // Neither start waits for the other's scan to finish.
+    await Promise.all([pi.emit("session_start", {}, ctx), pi.emit("session_start", {}, ctx)]);
+    await waitUntil(() => readJob(dir).noticeSent === true);
+    await delay(NO_NOTICE_WAIT_MS);
+    assert.equal(pi.sent.length, 1);
+  });
+});
+
 test("interrupted jobs are announced once, without starting a turn", unix, async () => {
   await withFeature("rpc", async ({ sessionId, jobs, pi }) => {
     // A job Pi never saw end, from a run of Pi that has closed.

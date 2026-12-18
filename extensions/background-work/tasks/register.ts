@@ -65,6 +65,8 @@ interface TaskSession {
   announce: Announce;
   /** Whether this runtime has shut down. */
   closed: () => boolean;
+  /** Runs `scan` after this runtime's earlier scans for interrupted jobs. */
+  queueScan: (scan: () => Promise<void>) => void;
 }
 
 function registerStartTool(pi: ExtensionAPI, registry: JobRegistry): void {
@@ -259,31 +261,33 @@ function announceJobEnds(session: TaskSession, own: string): () => void {
 /** Marks and announces the jobs this session's last run cut off. */
 function announceInterrupted(session: TaskSession): void {
   const { ctx, registry, root, sessionId, announce, closed } = session;
-  void interruptedTasks(root, sessionId, (id) => registry.owns(id))
-    .then(async ({ rows, errors }) => {
-      if (closed()) {
-        return;
-      }
-      for (const error of errors) {
-        ctx.ui.notify(`Background task record unavailable: ${terminalText(error)}`, "warning");
-      }
-      if (rows.length === 0) {
-        return;
-      }
-      await announce(rows, sessionId, false);
-      for (const row of rows) {
-        markNoticeSent(row);
-      }
-    })
-    .catch((error: unknown) => {
-      if (closed()) {
-        return;
-      }
-      ctx.ui.notify(
-        `Could not check for interrupted background tasks: ${terminalText(String(error))}`,
-        "error",
-      );
-    });
+  session.queueScan(() =>
+    interruptedTasks(root, sessionId, (id) => registry.owns(id))
+      .then(async ({ rows, errors }) => {
+        if (closed()) {
+          return;
+        }
+        for (const error of errors) {
+          ctx.ui.notify(`Background task record unavailable: ${terminalText(error)}`, "warning");
+        }
+        if (rows.length === 0) {
+          return;
+        }
+        await announce(rows, sessionId, false);
+        for (const row of rows) {
+          markNoticeSent(row);
+        }
+      })
+      .catch((error: unknown) => {
+        if (closed()) {
+          return;
+        }
+        ctx.ui.notify(
+          `Could not check for interrupted background tasks: ${terminalText(String(error))}`,
+          "error",
+        );
+      }),
+  );
 }
 
 /** Wires the task feature into a starting session; returns its disposers. */
@@ -324,6 +328,12 @@ function registerSessionEvents(pi: ExtensionAPI, registry: JobRegistry): void {
   const isClosed = () => closed;
   const announce = createAnnouncer(pi, isClosed);
   let disposers: (() => void)[] = [];
+  // Scans for interrupted jobs run one at a time: a session start's scan reads
+  // the job records only after the previous scan has marked what it announced.
+  let scans = Promise.resolve();
+  const queueScan = (scan: () => Promise<void>) => {
+    scans = scans.then(scan);
+  };
   const disposeAll = () => {
     for (const dispose of disposers) {
       dispose();
@@ -332,7 +342,7 @@ function registerSessionEvents(pi: ExtensionAPI, registry: JobRegistry): void {
   };
   pi.on("session_start", (_event, ctx) => {
     disposeAll();
-    disposers = startSession(pi, { ctx, registry, announce, closed: isClosed });
+    disposers = startSession(pi, { ctx, registry, announce, closed: isClosed, queueScan });
   });
   pi.on("session_shutdown", (event) => {
     closed = true;
